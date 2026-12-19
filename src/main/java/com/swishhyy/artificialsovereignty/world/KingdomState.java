@@ -57,12 +57,16 @@ public final class KingdomState {
     public TemplateHistory templateHistory() {
         if (templateHistory == null) templateHistory = new TemplateHistory();
         return templateHistory;
+    }
+
     public com.swishhyy.artificialsovereignty.governance.CivicRecords civic = new com.swishhyy.artificialsovereignty.governance.CivicRecords();
 
     /** Older saves may hold null here; records start empty rather than failing. */
     public com.swishhyy.artificialsovereignty.governance.CivicRecords civic() {
         if (civic == null) civic = new com.swishhyy.artificialsovereignty.governance.CivicRecords();
         return civic;
+    }
+
     /** Optional task board and departments; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.management.Management management;
 

@@ -31,3 +31,5 @@ replay_*.log
 
 # Disposable server smoke test
 /smoke-run/
+
+/.claude/worktrees/
