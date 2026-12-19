@@ -1,55 +1,216 @@
 package com.swishhyy.artificialsovereignty.behavior;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * LLM-authored data, never executable code. Every state performs at most one allowed primitive.
- * Transitions occur only on primitive success/failure; the runtime owns survival overrides.
+ * Every field beyond id/initialState/states and action/arguments/onSuccess/onFailure is optional,
+ * so templates written before the advanced engine stay valid. The runtime owns survival overrides.
  */
-public record BehaviorMachine(String id, String initialState, Map<String, State> states) {
+public record BehaviorMachine(String id, String initialState, Map<String, State> states,
+                              Map<String, String> parameters, List<Interrupt> interrupts, int interruptEveryTicks) {
     private static final Gson GSON = new Gson();
     public static final Set<String> PRIMITIVES = PrimitiveCatalog.names();
+    public static final String STOP = "STOP";
+    public static final int MAX_STATES = 128;
+    public static final int MAX_ARGUMENTS = 16;
+    public static final int MAX_ARGUMENT_LENGTH = 512;
+    public static final int MAX_TRANSITIONS = 8;
+    public static final int MAX_INTERRUPTS = 8;
+    public static final int MAX_PARAMETERS = 16;
+    public static final int MAX_PARAMETER_LENGTH = 128;
+    public static final int MAX_RETRIES = 10;
+    // Below the runtime's 130-attempt failsafe (130 x 20 game ticks) so the King's timeout fires first.
+    public static final int MAX_TIMEOUT_TICKS = 2400;
+    public static final int MAX_COOLDOWN_TICKS = 24000;
+    public static final int MIN_INTERRUPT_INTERVAL = 20;
+    public static final int MAX_INTERRUPT_INTERVAL = 2400;
+    public static final int DEFAULT_INTERRUPT_INTERVAL = 100;
+    private static final String NAME = "[a-zA-Z0-9_-]{1,64}";
+    private static final String PARAMETER_NAME = "[a-zA-Z0-9_]{1,32}";
+    static final Pattern REFERENCE = Pattern.compile("\\$\\{([a-zA-Z0-9_]{1,32})}");
+    private static final Set<String> MACHINE_FIELDS = Set.of("id", "initialState", "states", "parameters",
+        "interrupts", "interruptEveryTicks");
+    private static final Set<String> STATE_FIELDS = Set.of("action", "arguments", "onSuccess", "onFailure",
+        "timeoutTicks", "onTimeout", "maxRetries", "cooldownTicks", "transitions");
 
-    public record State(String action, Map<String, String> arguments,
-                        String onSuccess, String onFailure) {}
+    /** Zero means "not set" for the numeric options. */
+    public record State(String action, Map<String, String> arguments, String onSuccess, String onFailure,
+                        int timeoutTicks, String onTimeout, int maxRetries, int cooldownTicks,
+                        List<Transition> transitions) {
+        public State(String action, Map<String, String> arguments, String onSuccess, String onFailure) {
+            this(action, arguments, onSuccess, onFailure, 0, null, 0, 0, null);
+        }
+    }
+
+    /** Taken on success, in order, when its check_condition-style condition holds. */
+    public record Transition(Map<String, String> when, String to) {}
+
+    /** Machine-wide check evaluated periodically in list order; the first that holds jumps to its state. */
+    public record Interrupt(Map<String, String> when, String to) {}
+
+    public Map<String, String> parametersOrEmpty() {
+        return parameters == null ? Map.of() : parameters;
+    }
+
+    public List<Interrupt> interruptsOrEmpty() {
+        return interrupts == null ? List.of() : interrupts;
+    }
+
+    public int interruptInterval() {
+        return interruptEveryTicks == 0 ? DEFAULT_INTERRUPT_INTERVAL : interruptEveryTicks;
+    }
 
     public static BehaviorMachine parse(String json) {
-        BehaviorMachine machine = GSON.fromJson(json, BehaviorMachine.class);
+        JsonElement tree = JsonParser.parseString(json);
+        if (!tree.isJsonObject()) throw new IllegalArgumentException("A behavior must be a JSON object");
+        rejectUnknownFields(tree.getAsJsonObject());
+        BehaviorMachine machine = GSON.fromJson(tree, BehaviorMachine.class);
         validate(machine);
         return machine;
     }
 
+    private static void rejectUnknownFields(JsonObject machine) {
+        for (String key : machine.keySet())
+            if (!MACHINE_FIELDS.contains(key))
+                throw new IllegalArgumentException("Behavior has unknown field '" + key + "'; allowed: " + MACHINE_FIELDS);
+        if (!machine.has("states") || !machine.get("states").isJsonObject()) return;
+        for (var state : machine.getAsJsonObject("states").entrySet()) {
+            if (!state.getValue().isJsonObject()) throw new IllegalArgumentException("State '" + state.getKey() + "' must be an object");
+            for (String key : state.getValue().getAsJsonObject().keySet())
+                if (!STATE_FIELDS.contains(key))
+                    throw new IllegalArgumentException("State '" + state.getKey() + "' has unknown field '" + key + "'; allowed: " + STATE_FIELDS);
+        }
+    }
+
     public static void validate(BehaviorMachine machine) {
         Objects.requireNonNull(machine, "machine");
-        if (machine.id == null || !machine.id.matches("[a-zA-Z0-9_-]{1,64}")) {
-            throw new IllegalArgumentException("Invalid behavior ID");
+        if (machine.id == null || !machine.id.matches(NAME))
+            throw new IllegalArgumentException("Behavior field 'id' must match " + NAME);
+        if (machine.states == null || machine.states.isEmpty() || machine.states.size() > MAX_STATES)
+            throw new IllegalArgumentException("Behavior field 'states' must hold 1-" + MAX_STATES + " states");
+        if (machine.initialState == null || !machine.states.containsKey(machine.initialState))
+            throw new IllegalArgumentException("Behavior field 'initialState' must name one of " + stateNames(machine));
+        validateParameters(machine);
+        Set<String> variables = declaredVariables(machine);
+        for (var entry : machine.states.entrySet()) validateState(machine, entry.getKey(), entry.getValue(), variables);
+        validateInterrupts(machine, variables);
+    }
+
+    private static void validateParameters(BehaviorMachine machine) {
+        var parameters = machine.parametersOrEmpty();
+        if (parameters.size() > MAX_PARAMETERS)
+            throw new IllegalArgumentException("Behavior field 'parameters' allows at most " + MAX_PARAMETERS + " entries");
+        for (var parameter : parameters.entrySet()) {
+            if (parameter.getKey() == null || !parameter.getKey().matches(PARAMETER_NAME))
+                throw new IllegalArgumentException("Parameter name '" + parameter.getKey() + "' must match " + PARAMETER_NAME);
+            if (parameter.getValue() == null || parameter.getValue().length() > MAX_PARAMETER_LENGTH)
+                throw new IllegalArgumentException("Parameter '" + parameter.getKey() + "' default must be text of at most "
+                    + MAX_PARAMETER_LENGTH + " characters");
         }
-        if (machine.states == null || machine.states.isEmpty() || machine.states.size() > 128) {
-            throw new IllegalArgumentException("A behavior must have 1–128 states");
-        }
-        if (machine.initialState == null || !machine.states.containsKey(machine.initialState)) {
-            throw new IllegalArgumentException("Initial state is missing");
-        }
-        for (var entry : machine.states.entrySet()) {
-            String name = entry.getKey();
-            State state = entry.getValue();
-            if (name == null || !name.matches("[a-zA-Z0-9_-]{1,64}") || state == null
-                    || !PRIMITIVES.contains(state.action)) {
-                throw new IllegalArgumentException("Invalid state or action: " + name);
+    }
+
+    /** Names a ${...} reference may use: declared parameters plus literal set_var targets. */
+    private static Set<String> declaredVariables(BehaviorMachine machine) {
+        Set<String> names = new HashSet<>(machine.parametersOrEmpty().keySet());
+        for (State state : machine.states.values())
+            if (state != null && "set_var".equals(state.action) && state.arguments != null && state.arguments.get("name") != null)
+                names.add(state.arguments.get("name"));
+        return names;
+    }
+
+    private static void validateState(BehaviorMachine machine, String name, State state, Set<String> variables) {
+        if (name == null || !name.matches(NAME))
+            throw new IllegalArgumentException("State name '" + name + "' must match " + NAME);
+        String where = "State '" + name + "'";
+        if (state == null) throw new IllegalArgumentException(where + " is empty");
+        if (!PRIMITIVES.contains(state.action))
+            throw new IllegalArgumentException(where + " field 'action': unknown primitive '" + state.action + "'; allowed: " + PRIMITIVES);
+        validateArguments(where + " field 'arguments'", state.arguments, variables);
+        validateTarget(machine, where, "onSuccess", state.onSuccess);
+        validateTarget(machine, where, "onFailure", state.onFailure);
+        validateTarget(machine, where, "onTimeout", state.onTimeout);
+        requireRange(where, "timeoutTicks", state.timeoutTicks, 20, MAX_TIMEOUT_TICKS);
+        requireRange(where, "maxRetries", state.maxRetries, 1, MAX_RETRIES);
+        requireRange(where, "cooldownTicks", state.cooldownTicks, 20, MAX_COOLDOWN_TICKS);
+        if (state.onTimeout != null && state.timeoutTicks == 0)
+            throw new IllegalArgumentException(where + " field 'onTimeout' needs 'timeoutTicks' (20-" + MAX_TIMEOUT_TICKS + ")");
+        if (state.transitions != null) {
+            if (state.transitions.size() > MAX_TRANSITIONS)
+                throw new IllegalArgumentException(where + " field 'transitions' allows at most " + MAX_TRANSITIONS + " entries");
+            for (int i = 0; i < state.transitions.size(); i++) {
+                Transition transition = state.transitions.get(i);
+                String item = where + " transitions[" + i + "]";
+                if (transition == null) throw new IllegalArgumentException(item + " is empty");
+                validateCondition(item + " field 'when'", transition.when, variables);
+                validateTarget(machine, item, "to", Objects.requireNonNullElse(transition.to, ""));
             }
-            if (state.arguments != null && (state.arguments.size() > 16
-                    || state.arguments.keySet().stream().anyMatch(k -> k == null || k.length() > 80)
-                    || state.arguments.values().stream().anyMatch(v -> v == null || v.length() > 512))) {
-                throw new IllegalArgumentException("Invalid arguments for " + name);
-            }
-            for (String next : new String[] {state.onSuccess, state.onFailure}) {
-                if (next != null && !next.equals("STOP") && !machine.states.containsKey(next)) {
-                    throw new IllegalArgumentException("Unknown transition " + next + " from " + name);
-                }
-            }
         }
+    }
+
+    private static void validateInterrupts(BehaviorMachine machine, Set<String> variables) {
+        if (machine.interrupts != null && machine.interrupts.size() > MAX_INTERRUPTS)
+            throw new IllegalArgumentException("Behavior field 'interrupts' allows at most " + MAX_INTERRUPTS + " entries");
+        if (machine.interruptEveryTicks != 0)
+            requireRange("Behavior", "interruptEveryTicks", machine.interruptEveryTicks, MIN_INTERRUPT_INTERVAL, MAX_INTERRUPT_INTERVAL);
+        var interrupts = machine.interruptsOrEmpty();
+        for (int i = 0; i < interrupts.size(); i++) {
+            Interrupt interrupt = interrupts.get(i);
+            String item = "interrupts[" + i + "]";
+            if (interrupt == null) throw new IllegalArgumentException(item + " is empty");
+            validateCondition(item + " field 'when'", interrupt.when, variables);
+            if (interrupt.to == null || !machine.states.containsKey(interrupt.to))
+                throw new IllegalArgumentException(item + " field 'to' must name one of " + stateNames(machine));
+        }
+    }
+
+    private static void validateCondition(String where, Map<String, String> condition, Set<String> variables) {
+        if (condition == null || !condition.containsKey("condition"))
+            throw new IllegalArgumentException(where + " needs check_condition arguments, e.g. {\"condition\":\"hostile_nearby\",\"radius\":\"12\"}"
+                + " or {\"condition\":\"var\",\"name\":\"n\",\"equals\":\"x\"}");
+        validateArguments(where, condition, variables);
+    }
+
+    private static void validateArguments(String where, Map<String, String> arguments, Set<String> variables) {
+        if (arguments == null) return;
+        if (arguments.size() > MAX_ARGUMENTS)
+            throw new IllegalArgumentException(where + " allows at most " + MAX_ARGUMENTS + " entries");
+        for (var argument : arguments.entrySet()) {
+            if (argument.getKey() == null || argument.getKey().isEmpty() || argument.getKey().length() > 80)
+                throw new IllegalArgumentException(where + " key must be 1-80 characters");
+            if (argument.getValue() == null || argument.getValue().length() > MAX_ARGUMENT_LENGTH)
+                throw new IllegalArgumentException(where + " '" + argument.getKey() + "' must be text of at most " + MAX_ARGUMENT_LENGTH + " characters");
+            Matcher reference = REFERENCE.matcher(argument.getValue());
+            while (reference.find())
+                if (!variables.contains(reference.group(1)))
+                    throw new IllegalArgumentException(where + " '" + argument.getKey() + "' references ${" + reference.group(1)
+                        + "}, which is neither a declared parameter nor set by a set_var state; known: " + variables);
+        }
+    }
+
+    private static void validateTarget(BehaviorMachine machine, String where, String field, String target) {
+        if (target != null && !target.equals(STOP) && !machine.states.containsKey(target))
+            throw new IllegalArgumentException(where + " field '" + field + "': unknown state '" + target
+                + "'; allowed: STOP or one of " + stateNames(machine));
+    }
+
+    private static void requireRange(String where, String field, int value, int min, int max) {
+        if (value != 0 && (value < min || value > max))
+            throw new IllegalArgumentException(where + " field '" + field + "' must be " + min + "-" + max + " (omit to disable), got " + value);
+    }
+
+    private static String stateNames(BehaviorMachine machine) {
+        var names = machine.states.keySet().stream().limit(24).toList();
+        return names + (machine.states.size() > names.size() ? " (+" + (machine.states.size() - names.size()) + " more)" : "");
     }
 }

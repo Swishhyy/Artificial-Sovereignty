@@ -47,6 +47,8 @@ public final class PrimitiveCatalog {
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
+        add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
+            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
     }
 
     private PrimitiveCatalog() {}
