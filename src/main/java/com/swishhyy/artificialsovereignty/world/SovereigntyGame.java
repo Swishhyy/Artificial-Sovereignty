@@ -1347,7 +1347,7 @@ public final class SovereigntyGame {
             + "; day: " + king.level().getGameTime() / 24000L
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
-            + "; behavior templates: " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
+            + "; jobs (behavior templates): " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
@@ -1361,7 +1361,8 @@ public final class SovereigntyGame {
             + "; generation: " + state.generation + "; other kingdoms you know of: " + com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.others(id, state, kingdoms)
             + "; their standing offers: " + safe(com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.offers(id, state, kingdoms), 3000)
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox
-            + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()))
+            + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()),
+                providers.settings().maxObservationSectionCharacters())
             + "; trigger: " + safe(reason, 500);
         send(server, settings, state, prompt, observation, replyTo, sentInbox, false);
     }

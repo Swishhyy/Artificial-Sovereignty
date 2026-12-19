@@ -31,7 +31,7 @@ final class CitizenRows {
         fields.put("rank", rank(management, citizen.uuid));
         String department = management.departmentOf(citizen.uuid);
         if (department != null) fields.put("managers", String.join(" ", management.departments.get(department).officers));
-        fields.put("template", citizen.template == null ? "none" : citizen.template);
+        fields.put("job", citizen.template == null ? "none" : citizen.template);
         fields.put("state", citizen.completed ? "stopped" : citizen.interpreter == null ? "idle" : citizen.interpreter.currentState());
         if (citizen.currentAction != null) fields.put("action", citizen.currentAction + " (" + citizen.actionTicks + " steps)");
         if (citizen.targetBlock != null) fields.put("target", target(citizen.targetBlock));

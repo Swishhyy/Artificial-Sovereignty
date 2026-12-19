@@ -9,7 +9,9 @@ public enum AdminPage {
     PROVIDERS("Providers"),
     CIVILIZATION("Civilization"),
     CITIZENS("Citizens"),
-    TEMPLATES("Templates"),
+    /** Citizen jobs: the King's behavior templates. The wire name stays "templates" for compatibility. */
+    TEMPLATES("Jobs"),
+    BLUEPRINTS("Blueprints"),
     JOURNAL("Journal"),
     PERFORMANCE("Performance"),
     SETTINGS("Settings");

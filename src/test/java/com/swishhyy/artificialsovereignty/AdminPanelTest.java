@@ -189,7 +189,7 @@ class AdminPanelTest {
         assertEquals("unloaded", view.rows().getFirst().fields().get("inventory"));
         assertEquals("{minecraft:bread=3}", view.rows().get(1).fields().get("inventory"));
         assertEquals("idle", view.rows().get(1).fields().get("state"));
-        assertEquals("none", view.rows().get(1).fields().get("template"));
+        assertEquals("none", view.rows().get(1).fields().get("job"));
         assertEquals(5, build(world, "citizens", "north", 40, "", "").rows().size());
     }
 

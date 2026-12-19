@@ -127,13 +127,13 @@ final class SovereigntyScreen extends Screen {
                     new Action("Health to chat", () -> command("provider " + id + " health"), !id.isEmpty()));
                 return y + ROW;
             }
-            case CITIZENS, CIVILIZATION -> { return kingSelector(y, view); }
+            case CITIZENS, CIVILIZATION, BLUEPRINTS -> { return kingSelector(y, view); }
             case TEMPLATES -> {
                 y = kingSelector(y, view);
                 String template = AdminPanelState.template();
                 if (template.isEmpty()) return y;
                 boolean ready = view != null && template.equals(view.subject());
-                row(y, new Action("All templates", () -> showTemplate("")),
+                row(y, new Action("All jobs", () -> showTemplate("")),
                     new Action("Draw graph", () -> minecraft.setScreenAndShow(new TemplateGraphScreen(this, template, view)), ready));
                 return y + ROW;
             }
@@ -297,7 +297,7 @@ final class SovereigntyScreen extends Screen {
         else list.show(rows);
         if (view.total() > 0 && tab != AdminPage.SETTINGS)
             statusLine = "Rows " + (view.offset() + 1) + "-" + (view.offset() + view.rows().size()) + " of " + view.total()
-                + (tab == AdminPage.TEMPLATES && view.subject().isEmpty() ? ". Click a template to inspect its graph." : ". Click a row for full text.");
+                + (tab == AdminPage.TEMPLATES && view.subject().isEmpty() ? ". Click a job to inspect its behavior graph." : ". Click a row for full text.");
     }
 
     private void row(int y, Action... actions) {

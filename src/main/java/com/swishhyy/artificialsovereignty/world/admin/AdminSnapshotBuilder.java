@@ -64,6 +64,7 @@ public final class AdminSnapshotBuilder {
             case CIVILIZATION -> all = kingdom == null ? List.of() : CivilizationRows.rows(king, kingdom, world);
             case TEMPLATES -> all = kingdom == null ? List.of()
                 : query.subject().isEmpty() ? templates(kingdom) : TemplateInspector.rows(kingdom, query.subject());
+            case BLUEPRINTS -> all = kingdom == null ? List.of() : BlueprintRows.rows(kingdom.blueprints);
             case PERFORMANCE -> all = world.performanceReport().lines().map(line -> row("", line, Map.of(), Map.of())).toList();
             case SETTINGS -> {
                 all = List.of();
