@@ -46,11 +46,9 @@ public final class PrimitiveCatalog {
         add("unequip", "return the main hand item to inventory.");
         add("build", "blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,\n"
             + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
-            + "  (clockwise) and mirror=none/x/z turn positions and facings. Builds one physical block per step; no creative resources.");
-        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; bread (and server-listed upkeep foods) also ends hunger.");
             + "  (clockwise) and mirror=none/x/z turn positions and facings. Optional scale=1-3, params=\"name=value,...\" and\n"
             + "  substitute=\"item=item,...\" expand parameterised/composed blueprints. One physical block per step; no creative resources.");
-        add("eat", "consume bread and recover.");
+        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; bread (and server-listed upkeep foods) also ends hunger.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
