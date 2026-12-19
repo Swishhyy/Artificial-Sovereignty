@@ -23,6 +23,8 @@ public final class DecisionHandlers {
         register(com.swishhyy.artificialsovereignty.military.MilitaryField.NAME, new com.swishhyy.artificialsovereignty.world.military.MilitaryHandler());
         register(com.swishhyy.artificialsovereignty.world.succession.SuccessionField.NAME, new com.swishhyy.artificialsovereignty.world.succession.SuccessionHandler());
         register("projects", new com.swishhyy.artificialsovereignty.world.construction.ProjectsHandler());
+        register(com.swishhyy.artificialsovereignty.construction.ZonesField.NAME, new com.swishhyy.artificialsovereignty.world.construction.ZonesHandler());
+        register(com.swishhyy.artificialsovereignty.construction.OutpostsField.NAME, new com.swishhyy.artificialsovereignty.world.construction.OutpostsHandler());
         register("storage", new com.swishhyy.artificialsovereignty.world.logistics.StorageHandler());
         register(com.swishhyy.artificialsovereignty.memory.RecallField.NAME, new com.swishhyy.artificialsovereignty.world.memory.RecallHandler());
         register(com.swishhyy.artificialsovereignty.identity.IdentityField.NAME, new com.swishhyy.artificialsovereignty.world.identity.IdentityHandler());

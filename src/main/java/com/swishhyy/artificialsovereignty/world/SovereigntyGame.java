@@ -154,6 +154,8 @@ public final class SovereigntyGame {
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(
+            com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -233,12 +235,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var constructionSettings = com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(constructionSettings);
         invalidatePendingDecisions();
     }
 
@@ -768,7 +772,8 @@ public final class SovereigntyGame {
 
     private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
-            && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
+            && (Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()))
+            || com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ()));
     }
 
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position) {
