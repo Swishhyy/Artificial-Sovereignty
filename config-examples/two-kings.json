@@ -64,5 +64,6 @@
     "communication": "instant",
     "protectedAreas": [],
     "membershipMode": "invitation"
-  }
+  },
+  "configVersion": 1
 }

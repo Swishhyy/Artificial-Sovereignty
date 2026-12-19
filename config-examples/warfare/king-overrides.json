@@ -1,0 +1,16 @@
+{
+  "kings": {
+    "north": {
+      "succession": {
+        "memory": "inherit_facts",
+        "inheritGovernment": true
+      }
+    },
+    "south": {
+      "players": {
+        "allowContracts": false
+      }
+    }
+  },
+  "configVersion": 1
+}

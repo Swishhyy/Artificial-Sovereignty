@@ -1,0 +1,69 @@
+{
+  "rules": {
+    "recruitmentBread": 5,
+    "dailyUpkeepBread": 1,
+    "minimumBedLight": 5,
+    "requireDedicatedBed": true,
+    "requireSafeBed": true,
+    "allowPlayerHostility": true,
+    "allowKingWarfare": true,
+    "allowPlayerJoining": true
+  },
+  "limits": {
+    "maxTotalVillagers": 32,
+    "maxVillagersPerKing": 16,
+    "maxRequestsPerMinute": 4,
+    "reviewIntervalDays": 1,
+    "maxBehaviorStepsPerTick": 4
+  },
+  "kings": [
+    {
+      "id": "north",
+      "enabled": true,
+      "provider": "ollama",
+      "model": "llama3.2",
+      "endpoint": "http://127.0.0.1:11434",
+      "apiKeyEnvironmentVariable": "",
+      "cliCommand": [],
+      "startingVillagers": 2,
+      "startingBread": 20,
+      "deathPolicy": "succession",
+      "startingItems": {
+        "oak_log": 8,
+        "wheat_seeds": 8,
+        "cobblestone": 12,
+        "coal": 4
+      },
+      "starterBeds": 2
+    },
+    {
+      "id": "south",
+      "enabled": true,
+      "provider": "ollama",
+      "model": "llama3.2",
+      "endpoint": "http://127.0.0.1:11434",
+      "apiKeyEnvironmentVariable": "",
+      "cliCommand": [],
+      "startingVillagers": 2,
+      "startingBread": 20,
+      "deathPolicy": "succession",
+      "startingItems": {
+        "oak_log": 8,
+        "wheat_seeds": 8,
+        "cobblestone": 12,
+        "coal": 4
+      },
+      "starterBeds": 2
+    }
+  ],
+  "world": {
+    "allowWorldEdits": true,
+    "maxClaimRadius": 96,
+    "inheritHistory": true,
+    "automaticSpawn": true,
+    "communication": "instant",
+    "protectedAreas": [],
+    "membershipMode": "invitation"
+  },
+  "configVersion": 1
+}

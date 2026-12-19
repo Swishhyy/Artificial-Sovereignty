@@ -1,0 +1,12 @@
+{
+  "citizenUpdatesPerTick": 2,
+  "nearDistance": 48,
+  "nearIntervalTicks": 40,
+  "farIntervalTicks": 200,
+  "unloadedRecheckTicks": 400,
+  "elevatedMspt": 35.0,
+  "severeMspt": 45.0,
+  "elevatedSlowdown": 2,
+  "severeSlowdown": 6,
+  "configVersion": 1
+}

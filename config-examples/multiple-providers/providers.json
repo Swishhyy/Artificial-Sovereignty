@@ -1,0 +1,44 @@
+{
+  "maxRetries": 2,
+  "baseBackoffMillis": 1000,
+  "maxBackoffMillis": 30000,
+  "requestTimeoutSeconds": 90,
+  "unhealthyAfterFailures": 3,
+  "fallbackCooldownSeconds": 300,
+  "kings": {
+    "north": {
+      "dailyRequestBudget": 0,
+      "dailyTokenBudget": 0,
+      "fallback": {
+        "provider": "openai_compatible",
+        "model": "local-model",
+        "endpoint": "http://127.0.0.1:1234/v1",
+        "apiKeyEnvironmentVariable": "",
+        "cliCommand": []
+      }
+    },
+    "south": {
+      "dailyRequestBudget": 200,
+      "dailyTokenBudget": 400000,
+      "fallback": {
+        "provider": "ollama",
+        "model": "llama3.2",
+        "endpoint": "http://127.0.0.1:11434",
+        "apiKeyEnvironmentVariable": "",
+        "cliCommand": []
+      }
+    },
+    "east": {
+      "dailyRequestBudget": 200,
+      "dailyTokenBudget": 400000,
+      "fallback": {
+        "provider": "ollama",
+        "model": "llama3.2",
+        "endpoint": "http://127.0.0.1:11434",
+        "apiKeyEnvironmentVariable": "",
+        "cliCommand": []
+      }
+    }
+  },
+  "configVersion": 1
+}
