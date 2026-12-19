@@ -58,3 +58,15 @@ A blueprint is a reusable relative block list (max 256 positions). Example:
 ```
 
 The King chooses whether to use, revise or discard any design. The runtime bounds distances, checks resource costs and returns failure instead of inventing materials.
+
+## Harvesting and barter
+
+Use `find_block` with a mature wheat, carrot, potato or beetroot crop and then `harvest`. The actor uses the crop's real drops, replants one seed and carries the surplus. Overflow stays in the world.
+
+A King can publish a complete replacement list of offers with a decision such as
+`{"offers":{"lunch":{"give":"bread","quantity":1,"receive":"wheat","price":3}}}`.
+An empty list expressed as `{"offers":{}}` closes the market. Citizens can approach a King and run `trade` with arguments `king` and `offer`. Players can type `@king_1 offers` and then `@king_1 trade lunch` within four blocks. Both parties need stock and space for the incoming goods. Only ordinary stacks are supported.
+
+## Smelting
+
+Target a nearby furnace and use `furnace` with `operation` set to `input`, `fuel` or `collect` and `item` set to the corresponding item ID. Each successful action transfers one item. For example, load raw iron, supply coal, then collect an iron ingot. Minecraft handles processing time and fuel. Collection waits for output and fails if the product differs.

@@ -64,9 +64,11 @@ final class WorldActions {
                 case "find_block" -> find(args);
                 case "move_to" -> move(args);
                 case "observe" -> observe();
+                case "harvest" -> harvest(args);
                 case "mine_block" -> mine(args);
                 case "place_block" -> place(args);
                 case "collect_items" -> collect(args);
+                case "furnace" -> furnace(args);
                 case "craft" -> craft(args);
                 case "transfer_items" -> transfer(args);
                 case "equip" -> equip(args);
@@ -189,6 +191,33 @@ final class WorldActions {
             if (!s.isEmpty()) counts.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
         }
         return counts.toString();
+    }
+
+    private Outcome harvest(Map<String, String> args) {
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        var drops = Block.getDrops(state, level, pos, null, actor, actor.getMainHandItem());
+        Item seed = switch (BuiltInRegistries.BLOCK.getKey(crop).toString()) {
+            case "minecraft:wheat" -> Items.WHEAT_SEEDS;
+            case "minecraft:carrots" -> Items.CARROT;
+            case "minecraft:potatoes" -> Items.POTATO;
+            case "minecraft:beetroots" -> Items.BEETROOT_SEEDS;
+            default -> null;
+        };
+        if (seed == null) return Outcome.FAILURE;
+        var replant = drops.stream().filter(s -> s.is(seed) && !s.isEmpty()).findFirst();
+        if (replant.isEmpty() || !level.setBlock(pos, crop.defaultBlockState(), 3)) return Outcome.FAILURE;
+        replant.get().shrink(1);
+        for (ItemStack stack : drops) {
+            if (stack.isEmpty()) continue;
+            ItemStack remainder = actor.getInventory().addItem(stack);
+            if (!remainder.isEmpty()) Block.popResource(level, pos, remainder);
+        }
+        return Outcome.SUCCESS;
     }
 
     private Outcome mine(Map<String, String> args) {
@@ -321,6 +350,15 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
+    private Outcome furnace(Map<String, String> args) {
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).is(Blocks.FURNACE)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
+        return FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+    }
+
     private Outcome transfer(Map<String, String> args) {
         Item item = item(args.get("item"));
         int count = number(args, "count", 1, 1, 64);
@@ -347,9 +385,14 @@ final class WorldActions {
 
     private Outcome equip(Map<String, String> args) {
         Item item = item(args.get("item"));
-        if (!actor.getMainHandItem().isEmpty() || !PhysicalInventory.take(actor.getInventory(), item, 1)) return Outcome.FAILURE;
-        actor.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
-        return Outcome.SUCCESS;
+        if (!actor.getMainHandItem().isEmpty()) return Outcome.FAILURE;
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (!inventory.getItem(slot).is(item)) continue;
+            actor.setItemSlot(EquipmentSlot.MAINHAND, inventory.removeItem(slot, 1));
+            return Outcome.SUCCESS;
+        }
+        return Outcome.FAILURE;
     }
 
     private Outcome build(Map<String, String> args) {
@@ -380,8 +423,7 @@ final class WorldActions {
     private Outcome unequip() {
         var stack = actor.getMainHandItem();
         if (stack.isEmpty()) return Outcome.SUCCESS;
-        if (!ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem()))
-            || !PhysicalInventory.put(actor.getInventory(), stack.getItem(), stack.getCount())) return Outcome.FAILURE;
+        if (!actor.getInventory().addItem(stack.copy()).isEmpty()) return Outcome.FAILURE;
         actor.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         return Outcome.SUCCESS;
     }
@@ -394,7 +436,8 @@ final class WorldActions {
     }
 
     private Outcome sleep() {
-        if (citizen.bed == null) return Outcome.FAILURE;
+        if (citizen.bed == null || (citizen.bedDimension != null
+            && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
         BlockPos pos = BlockPos.of(Long.parseLong(citizen.bed));
         if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 2);

@@ -25,6 +25,18 @@ final class DecisionExecutor {
                        String raw, ServerPlayer replyTo) {
         try {
             JsonObject response = KingDecision.parse(raw);
+            if (response.has("offers")) {
+                var offers = response.getAsJsonObject("offers");
+                if (offers.size() > 12) throw new IllegalArgumentException("Too many offers");
+                var validated = new java.util.LinkedHashMap<String, Barter>();
+                for (var entry : offers.entrySet()) {
+                    if (!entry.getKey().matches("[a-z0-9_-]{1,32}")) throw new IllegalArgumentException("Invalid offer ID");
+                    Barter offer = GSON.fromJson(entry.getValue(), Barter.class);
+                    offer.validate();
+                    validated.put(entry.getKey(), offer);
+                }
+                state.offers = validated;
+            }
             if (response.has("knowledge")) {
                 StringBuilder notes = new StringBuilder();
                 for (var query : response.getAsJsonArray("knowledge")) {

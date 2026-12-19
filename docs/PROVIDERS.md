@@ -13,10 +13,12 @@ The mod creates `config/artificial-sovereignty/config.json` on first launch. Eve
 
 For Ollama, install the selected model (e.g. `ollama pull llama3.2`), run Ollama on the server's machine, then enable the King in `/sovereignty panel`. On a dedicated server, localhost means the **server machine**, not the player's desktop. Use a reachable HTTP(S) host for a remote inference service.
 
-For Anthropic, set provider to `anthropic`, model to an available model ID, and key environment-variable name to `ANTHROPIC_API_KEY`. Configure the actual key **on the server process**. OpenAI and Gemini are analogous. Never put secrets, userinfo, or tokens in endpoint URLs or repository files.
+For Anthropic, set provider to `anthropic`, model to an available model ID, and in the server file set the key environment-variable name to `ANTHROPIC_API_KEY`. Configure the actual key **on the server process**. OpenAI and Gemini are analogous. Never put secrets, userinfo, or tokens in endpoint URLs or repository files.
 
 CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in.
 
 Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Exact pricing depends on the selected model and provider; monetary cost is not automatically estimated.
 
 Native live services and arbitrary third-party CLI tools need real-provider testing. The dedicated-server smoke test uses a local mock Ollama-compatible HTTP service and does not spend tokens.
+
+Secret environment bindings and authenticated endpoint/provider changes are file-only. This prevents an in-game settings edit from forwarding server credentials elsewhere.

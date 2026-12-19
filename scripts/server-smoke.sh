@@ -17,7 +17,7 @@ config = {
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
-               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1}, "starterBeds":1},
+               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1,"raw_iron":1,"coal":1}, "starterBeds":1},
               {"id":"rival", "enabled":True, "provider":"ollama", "model":"test-rival",
                "endpoint":"http://127.0.0.1:25577", "apiKeyEnvironmentVariable":"", "cliCommand":[],
                "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
@@ -31,10 +31,23 @@ class MockModel(http.server.BaseHTTPRequestHandler):
         calls.append(request)
         decision = {"objective":"smoke-test-passed","message":"Mock sovereign initialized",
                     "behavior":{"id":"smoke_craft","initialState":"craft","states":{
-                        "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"STOP","onFailure":"STOP"}}},
+                        "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"find","onFailure":"find"},
+                        "find":{"action":"find_block","arguments":{"block":"wheat","mature":"true"},"onSuccess":"crop","onFailure":"pause"},
+                        "pause":{"action":"wait","arguments":{"ticks":"40"},"onSuccess":"find"},
+                        "crop":{"action":"harvest","onSuccess":"buy","onFailure":"pause"},
+                        "buy":{"action":"trade","arguments":{"king":"rival","offer":"seed"},"onSuccess":"oven","onFailure":"buy"},
+                        "oven":{"action":"find_block","arguments":{"block":"furnace"},"onSuccess":"load","onFailure":"oven"},
+                        "load":{"action":"furnace","arguments":{"operation":"input","item":"raw_iron"},"onSuccess":"fuel"},
+                        "fuel":{"action":"furnace","arguments":{"operation":"fuel","item":"coal"},"onSuccess":"collect"},
+                        "collect":{"action":"furnace","arguments":{"operation":"collect","item":"iron_ingot"},"onSuccess":"STOP"}}},
                     "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
         if request.get("model") == "test-rival":
-            decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized"}
+            decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized",
+                        "offers":{"seed":{"give":"bread","quantity":1,"receive":"oak_planks","price":1}}}
+        elif sum(c.get("model") == "test-model" for c in calls) > 1:
+            # A review should not interrupt a pending furnace operation.
+            decision.pop("behavior")
+            decision.pop("kingBehavior")
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -60,16 +73,19 @@ def command(cmd):
         if ident != 11: raise RuntimeError("RCON auth failed")
         return packet(s,12,2,cmd)[1]
 
-p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
-                     stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
-q=queue.Queue()
-def read():
-    with (run/"smoke.log").open("w") as f:
-        for line in p.stdout:
-            print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
-    q.put(None)
-threading.Thread(target=read,daemon=True).start()
-try:
+def launch():
+    p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+    q=queue.Queue()
+    def read():
+        with (run/"smoke.log").open("a") as f:
+            for line in p.stdout:
+                print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
+        q.put(None)
+    threading.Thread(target=read,daemon=True).start()
+    return p,q
+
+def ready():
     deadline=time.monotonic()+180
     while time.monotonic()<deadline:
         try: line=q.get(timeout=1)
@@ -77,6 +93,10 @@ try:
         if line is None: raise RuntimeError("Dedicated server exited before startup")
         if "Done (" in line: break
     else: raise RuntimeError("Dedicated server startup timeout")
+
+p,q=launch()
+try:
+    ready()
     # Generate a fresh region in a disposable flat world; no player/client or real API needed.
     for _ in range(15):
         try:
@@ -96,6 +116,19 @@ try:
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
+    # Bring the parties together in the test fixture and provide one real mature crop.
+    king="@e[tag=as_smoke,tag=artificial_sovereignty_king,limit=1]"
+    rival="@e[tag=as_rival,tag=artificial_sovereignty_king,limit=1]"
+    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~ ~ ~-2 furnace", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
+        print(command("execute at "+king+" run "+action))
+    for _ in range(45):
+        time.sleep(1)
+        buyer=command("sovereignty inspect smoke")
+        seller=command("sovereignty inspect rival")
+        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+            print("Physical harvest, barter and smelting passed",buyer,seller)
+            break
+    else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0
@@ -106,6 +139,27 @@ try:
     assert snapshot["rival"]["kingUuid"] and snapshot["rival"]["objective"] == "rival-smoke-passed"
     assert snapshot["rival"]["kingUuid"] != snapshot["smoke"]["kingUuid"]
     assert any(call.get("model") == "test-rival" for call in calls)
+    mock.shutdown()
+    mock.server_close()
+    p,q=launch()
+    ready()
+    for _ in range(30):
+        time.sleep(1)
+        buyer=command("sovereignty inspect smoke")
+        seller=command("sovereignty inspect rival")
+        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+            break
+    else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
+    command("stop")
+    p.wait(timeout=60)
+    assert p.returncode == 0
+    restored=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    for name in ("smoke","rival"):
+        assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
+        assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
+    assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
+    assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
+    print("Offline restart passed")
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()

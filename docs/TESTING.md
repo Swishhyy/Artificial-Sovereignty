@@ -13,6 +13,6 @@ Use a **disposable world**: the mod can break/place real blocks and citizens can
 ## Verification
 
 - `./gradlew build`: Java 25 compile, client compile, JUnit unit regressions, normal and sources JARs.
-- `bash scripts/server-smoke.sh`: dedicated development server and mock local-provider smoke test in an isolated smoke-run directory (fresh generated chunks, separate Kings, paid recruitment, physical crafting, decision application and persistence). This is not a substitute for in-game client testing.
+- `bash scripts/server-smoke.sh`: dedicated development server and mock local-provider smoke test in an isolated smoke-run directory (fresh generated chunks, separate Kings, paid recruitment, physical crafting, crop harvest, bilateral barter, furnace smelting, decision application and an offline server restart). This is not a substitute for in-game client testing.
 - Test the following in a disposable world: provider failure/recovery, duplicate spawns, actual gathering/crafting and upkeep, reload persistence, citizen and King death, state machine transitions, skin rendering, hostile/peaceful relations, protected zones and multi-King correspondence.
 - A successful build does not certify the navigation, rendering, model quality, or every vanilla block/recipe interaction.
