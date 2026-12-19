@@ -10,6 +10,7 @@ import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
@@ -66,6 +67,11 @@ final class DecisionExecutor {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
                         notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
+                        continue;
+                    }
+                    var liveAnswer = RecipeKnowledge.answer(server, term);
+                    if (liveAnswer.isPresent()) {
+                        notes.append(liveAnswer.get()).append('\n');
                         continue;
                     }
                     notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));

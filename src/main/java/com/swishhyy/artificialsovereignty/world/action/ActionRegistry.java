@@ -1,6 +1,9 @@
 package com.swishhyy.artificialsovereignty.world.action;
 
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
+import com.swishhyy.artificialsovereignty.world.crafting.ArmorActions;
+import com.swishhyy.artificialsovereignty.world.crafting.SmithAction;
+import com.swishhyy.artificialsovereignty.world.crafting.StonecutAction;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -12,6 +15,10 @@ public final class ActionRegistry {
     private static final Map<String, WorldAction> ACTIONS = new HashMap<>();
 
     static {
+        register("stonecut", new StonecutAction());
+        register("smith", new SmithAction());
+        register("equip_armor", ArmorActions.EQUIP);
+        register("unequip_armor", ArmorActions.UNEQUIP);
     }
 
     private ActionRegistry() {}

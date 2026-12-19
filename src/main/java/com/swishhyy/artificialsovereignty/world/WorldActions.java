@@ -23,6 +23,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import java.util.ArrayList;
 import java.util.HashMap;
+import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -380,7 +381,7 @@ final class WorldActions {
 
     private Outcome furnace(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).is(Blocks.FURNACE)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos) || !(level.getBlockState(pos).getBlock() instanceof AbstractFurnaceBlock)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
