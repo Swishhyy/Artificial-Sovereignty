@@ -245,7 +245,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(
             com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory));
-        ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()), playerPolicies);
+        ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -344,6 +344,7 @@ public final class SovereigntyGame {
     KingdomState kingdom(String id) { return kingdoms.get(id); }
     Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
     com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus integrity() { return integrity; }
+    String integritySummary() { return integrity.summary(journals.dropped()); }
 
     ProviderGateway providers() { return providers; }
     SuccessionSettings successionSettings() { return successionSettings; }
@@ -378,7 +379,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(navigationSettings);
         civic.apply(governanceSettings);
         com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.activate(dimensionSettings);
-        ConfigurationLayers.activateExtras(extras, playerPolicies);
+        ConfigurationLayers.activateExtras(extras);
         invalidatePendingDecisions();
     }
 
@@ -509,20 +510,6 @@ public final class SovereigntyGame {
     }
 
     private AdminWorld adminWorld(MinecraftServer server) {
-        return new AdminWorld() {
-            @Override public ModConfiguration configuration() { return config; }
-            @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
-            @Override public int population() { return SovereigntyGame.this.population(); }
-            @Override public long[] serverTickNanos() { return server.getTickTimesNanos(); }
-            @Override public float tickRate() { return server.tickRateManager().tickrate(); }
-            @Override public String providerHealth(ModConfiguration.King king) { return providers.healthReport(king); }
-            @Override public String performanceReport() { return SovereigntyGame.this.performanceReport(server); }
-            @Override public String integrity() { return integrity.summary(journals.dropped()); }
-            @Override public String inventory(String uuid) {
-                Villager villager = villagerEntity(server, uuid);
-                return villager == null ? null : WorldActions.describe(villager.getInventory());
-            }
-        };
         return new GameAdminWorld(this, server);
     }
 
@@ -902,7 +889,6 @@ public final class SovereigntyGame {
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
     }
 
-    private int population() {
     int population() {
         return kingdoms.values().stream().mapToInt(k -> k.workers.size() + (k.kingUuid == null ? 0 : 1)).sum();
     }

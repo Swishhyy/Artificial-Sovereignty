@@ -59,6 +59,8 @@ public final class TemplateHistory {
     public String summary(String id, int number) {
         return versions().getOrDefault(id, List.of()).stream().filter(v -> v.number() == number)
             .findFirst().map(Version::summary).orElse(null);
+    }
+
     /** Kept versions of a template, oldest first; empty when it has no recorded history. */
     public List<Version> versions(String id) {
         return List.copyOf(versions().getOrDefault(id, List.of()));

@@ -5,7 +5,6 @@ import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.config.KingOverrides;
 import com.swishhyy.artificialsovereignty.config.SettingsFile;
 import com.swishhyy.artificialsovereignty.config.WorldAccessSettings;
-import com.swishhyy.artificialsovereignty.governance.GovernanceSettings;
 import com.swishhyy.artificialsovereignty.players.PlayerSettings;
 import com.swishhyy.artificialsovereignty.world.succession.SuccessionSettings;
 import java.nio.file.Path;
@@ -17,13 +16,12 @@ import java.nio.file.Path;
  */
 final class ConfigurationLayers {
     /** Loaded, validated settings that are applied together. */
-    record Extras(GovernanceSettings governance, KingOverrides overrides, WorldAccessSettings access) {}
+    record Extras(KingOverrides overrides, WorldAccessSettings access) {}
 
     private ConfigurationLayers() {}
 
     /** Loads the extra files; per-King overrides are checked against the global files they modify. */
     static Extras loadExtras(Path directory, SuccessionSettings succession, PlayerSettings players) {
-        var governance = SettingsFile.load(directory, GovernanceSettings.FILE, GovernanceSettings.class, GovernanceSettings::defaults);
         var overrides = KingOverrides.load(directory);
         try {
             overrides.check(KingOverrides.SUCCESSION, succession, SuccessionSettings.class);
@@ -32,11 +30,10 @@ final class ConfigurationLayers {
             throw new IllegalStateException("Invalid " + SettingsFile.source(directory, KingOverrides.FILE_NAME) + ": "
                 + SettingsFile.reason(invalid), invalid);
         }
-        return new Extras(governance, overrides, WorldAccessSettings.load(directory));
+        return new Extras(overrides, WorldAccessSettings.load(directory));
     }
 
-    static void activateExtras(Extras extras, PlayerPolicies policies) {
-        policies.governance(extras.governance());
+    static void activateExtras(Extras extras) {
         KingOverrides.activate(extras.overrides());
         WorldAccessSettings.activate(extras.access());
     }

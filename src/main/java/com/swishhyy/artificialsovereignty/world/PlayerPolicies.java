@@ -20,14 +20,6 @@ final class PlayerPolicies {
     private final SovereigntyGame game;
     PlayerPolicies(SovereigntyGame game) { this.game = game; }
 
-    private GovernanceSettings settings = GovernanceSettings.defaults();
-    PlayerPolicies(SovereigntyGame game) { this.game = game; }
-
-    /** Applied with the other settings files at start and on every reload. */
-    void governance(GovernanceSettings updated) { settings = updated; }
-
-    private GovernanceSettings settings() { return settings; }
-
     private static long day(MinecraftServer server) {
         return server.overworld().getGameTime() / 24000L;
     }
@@ -40,8 +32,6 @@ final class PlayerPolicies {
     /** Ends due treaties, laws, sentences and bounties, and runs the daily civic sweep. */
     void dailyRecords(MinecraftServer server, String id, KingdomState state) {
         game.civic().daily(server, id, state);
-        for (Treaty treaty : state.civic().treaties.expire(day(server)))
-            game.appendEvent(server, id, "treaty_expired", treaty.toString());
     }
 
     private static boolean nearKing(ServerPlayer player, Villager king, double distanceSqr) {

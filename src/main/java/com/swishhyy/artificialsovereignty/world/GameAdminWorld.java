@@ -38,6 +38,7 @@ final class GameAdminWorld implements AdminWorld {
     @Override public int population() { return game.population(); }
     @Override public long[] serverTickNanos() { return server.getTickTimesNanos(); }
     @Override public float tickRate() { return server.tickRateManager().tickrate(); }
+    @Override public String integrity() { return game.integritySummary(); }
     @Override public String providerHealth(ModConfiguration.King king) { return game.providers().healthReport(king); }
     @Override public String performanceReport() { return game.performanceReport(server); }
     @Override public ProviderSettings providerSettings() { return game.providers().settings(); }

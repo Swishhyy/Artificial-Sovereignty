@@ -28,8 +28,6 @@ public interface AdminWorld {
         return "not reported";
     }
 
-    /** Item counts of a loaded villager, or null when it is not loaded (which never means it died). */
-    String inventory(String uuid);
     /**
      * Facts read from a loaded villager (position, health, equipment, inventory), or null when it is not
      * loaded, which never means it died.

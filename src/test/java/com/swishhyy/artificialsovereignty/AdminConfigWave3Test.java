@@ -115,7 +115,7 @@ class AdminConfigWave3Test {
         assertTrue(SettingsFile.worldOverrides(GovernanceSettings.FILE));
         assertFalse(SettingsFile.worldOverrides(HousingSettings.FILE_NAME));
         var scope = SettingsScopes.file("governance").orElseThrow();
-        assertEquals(new GovernanceSettings(true), scope.load(directory));
+        assertTrue(((GovernanceSettings) scope.load(directory)).allowForcedFines());
         scope.edit(directory, "allowForcedFines", "false");
         assertFalse(read(world.resolve(GovernanceSettings.FILE)).get("allowForcedFines").getAsBoolean(), "the world copy was edited");
         assertFalse(read(directory.resolve(GovernanceSettings.FILE)).get("allowForcedFines").getAsBoolean());
@@ -123,7 +123,7 @@ class AdminConfigWave3Test {
         assertTrue(Files.exists(directory.resolve(HousingSettings.FILE_NAME)), "defaults are generated globally");
         assertFalse(Files.exists(world.resolve(HousingSettings.FILE_NAME)));
         SettingsFile.useWorldDirectory(null);
-        assertEquals(new GovernanceSettings(false), scope.load(directory));
+        assertFalse(((GovernanceSettings) scope.load(directory)).allowForcedFines());
     }
 
     // --- Per-King overrides ---
