@@ -35,6 +35,7 @@ class MemoryTest {
         assertEquals(EventImportance.NOTABLE, EventImportance.of("treaty"));
         assertEquals(EventImportance.NOTABLE, EventImportance.of("decision_rejected"));
         assertEquals(EventImportance.NOTABLE, EventImportance.of("some_future_feature"));
+        assertEquals(EventImportance.NOTABLE, EventImportance.of("warehouse_full"));
         assertEquals(EventImportance.ROUTINE, EventImportance.of("observation"));
         assertEquals(EventImportance.ROUTINE, EventImportance.of("action_failure"));
     }
@@ -57,6 +58,20 @@ class MemoryTest {
         assertEquals("king_death", kept.getFirst().category(), "critical event outlives newer notable ones");
         assertFalse(kept.stream().anyMatch(e -> e.summary().equals("citizen 0")));
         assertTrue(kept.stream().anyMatch(e -> e.summary().equals("citizen " + (KingdomMemory.LONG_TERM_EVENTS + 9))));
+    }
+
+    @Test void oneFrequentCategoryCannotEvictRarerOnes() {
+        var memory = new KingdomMemory();
+        memory.record(0, "citizen_death", "the only death");
+        for (int i = 0; i < 200; i++) memory.record(1, "diplomacy", "spam " + i);
+        assertTrue(memory.events().stream().anyMatch(e -> e.summary().equals("the only death")));
+    }
+
+    @Test void criticalEventsCannotLockOutNotableOnes() {
+        var memory = new KingdomMemory();
+        for (int i = 0; i < KingdomMemory.LONG_TERM_EVENTS + 5; i++) memory.record(i, "war_battle", "battle " + i);
+        memory.record(200, "recruitment", "new citizen");
+        assertTrue(memory.digest(KingdomMemory.DIGEST_CHARACTERS).contains("new citizen"));
     }
 
     @Test void digestStaysWithinBudgetAndPrefersRecentImportantEvents() {

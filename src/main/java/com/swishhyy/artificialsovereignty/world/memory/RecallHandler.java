@@ -30,7 +30,7 @@ public final class RecallHandler implements DecisionHandler {
                 tail = journal.tail(MAX_JOURNAL_BYTES);
             } catch (IOException exception) {
                 ArtificialSovereignty.LOGGER.warn("Cannot read King {} journal for recall", context.kingId(), exception);
-                tail = new EventJournal.Tail(List.of(), 0, true);
+                tail = new EventJournal.Tail(List.of(), 0, false);
                 failure = "journal unreadable; only memory was searched\n";
             }
             kingdom.eventMemory().setRecallNote(failure + Recall.answer(query, kingdom.eventMemory(), tail));

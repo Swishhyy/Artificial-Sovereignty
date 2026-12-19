@@ -2,6 +2,8 @@ package com.swishhyy.artificialsovereignty.memory;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -14,6 +16,8 @@ import java.util.TreeMap;
 public final class KingdomMemory {
     public static final int RECENT_EVENTS = 48;
     public static final int LONG_TERM_EVENTS = 96;
+    /** Critical events may fill at most this many long-term slots, so notable events always fit. */
+    public static final int MAX_CRITICAL_EVENTS = LONG_TERM_EVENTS * 3 / 4;
     public static final int MAX_SUMMARY = 240;
     public static final int MAX_RECALL_NOTE = 3000;
     /** Character budget of the "recent events" digest in a review. */
@@ -41,12 +45,21 @@ public final class KingdomMemory {
         }
     }
 
-    /** Evicts the oldest event of the lowest importance present until the long-term log fits. */
+    /**
+     * Until the long-term log fits, evicts from the lowest importance present (critical events once they
+     * exceed their share), taking the oldest event of that tier's most numerous category so one
+     * frequent category cannot push rarer ones out.
+     */
     private void compact() {
         while (longTerm.size() > LONG_TERM_EVENTS) {
-            EventImportance lowest = longTerm.stream().map(MemoryEvent::importance).min(Enum::compareTo).orElseThrow();
+            long critical = longTerm.stream().filter(event -> event.importance() == EventImportance.CRITICAL).count();
+            EventImportance tier = critical > MAX_CRITICAL_EVENTS ? EventImportance.CRITICAL
+                : longTerm.stream().map(MemoryEvent::importance).min(Enum::compareTo).orElseThrow();
+            Map<String, Integer> counts = new HashMap<>();
+            for (MemoryEvent event : longTerm) if (event.importance() == tier) counts.merge(event.category(), 1, Integer::sum);
+            String crowded = Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
             for (int i = 0; i < longTerm.size(); i++)
-                if (longTerm.get(i).importance() == lowest) {
+                if (longTerm.get(i).importance() == tier && longTerm.get(i).category().equals(crowded)) {
                     longTerm.remove(i);
                     break;
                 }

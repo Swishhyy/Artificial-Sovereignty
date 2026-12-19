@@ -13,7 +13,9 @@ public final class Recall {
     private Recall() {}
 
     public static String answer(RecallQuery query, KingdomMemory memory, EventJournal.Tail journal) {
+        // Memory first: events only memory still holds are older than the journal tail, which matters for same-day ties.
         Map<String, MemoryEvent> merged = new LinkedHashMap<>();
+        for (MemoryEvent event : memory.events()) merged.putIfAbsent(event.key(KingdomMemory.MAX_SUMMARY), event);
         int unreadable = journal.unreadable();
         Instant floor = memory.historyFloor();
         for (EventJournal.Event line : journal.events()) {
@@ -29,7 +31,6 @@ public final class Recall {
                 line.category(), KingdomMemory.truncate(line.summary(), KingdomMemory.MAX_SUMMARY));
             merged.putIfAbsent(event.key(KingdomMemory.MAX_SUMMARY), event);
         }
-        for (MemoryEvent event : memory.events()) merged.putIfAbsent(event.key(KingdomMemory.MAX_SUMMARY), event);
         List<MemoryEvent> matches = new ArrayList<>();
         for (MemoryEvent event : merged.values()) if (query.matches(event)) matches.add(event);
         matches.sort(Comparator.comparingLong(MemoryEvent::day));

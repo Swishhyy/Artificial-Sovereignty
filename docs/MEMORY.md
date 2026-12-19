@@ -7,7 +7,7 @@ A King never receives its whole history. Each kingdom keeps layered, bounded mem
 | Layer | Holds | Bound |
 |---|---|---|
 | Recent buffer | Every event, newest last | 48 events, oldest dropped |
-| Long-term log | Notable and critical events only | 96 events; when full, the oldest event of the lowest importance present is evicted |
+| Long-term log | Notable and critical events only | 96 events (critical at most 72); when full, the oldest event of the most numerous category in the lowest tier present is evicted, so one frequent category cannot push rarer ones out |
 | Daily counts (`Chronicle`) | Event counts per simulation day | 14 days |
 | Journal (disk) | Every event with wall-clock timestamp and simulation `day` | Unbounded file, but only the last 256 KiB is ever read |
 | Recall note | Answer to the King's last `recall` | 3000 characters |
@@ -18,7 +18,7 @@ Summaries are cut to 240 characters in memory; the journal keeps them as written
 
 Classification is by event category (`memory/EventImportance`):
 
-- **Critical**: `king_death`, `succession`, `starvation`, `state_recovered`, `treaty_broken`, and any category starting with `war`.
+- **Critical**: `king_death`, `succession`, `starvation`, `state_recovered`, `treaty_broken`, and `war` or any category starting with `war_`.
 - **Routine**: `observation`, `action_failure`, `behavior_notice`, `behavior_finished`, `behavior_stopped`, `decision`, `decision_correction`, `damage`, `territory_activity`, `visitor`, `shortage`, `tax`, `donation`, `llm_error`, `template`, `assignment_skipped`.
 - **Notable**: everything else, for example `citizen_death`, `recruitment`, `recruitment_failed`, `decision_rejected`, `treaty`, `treaty_expired`, `diplomacy`, `trade`, `membership`, `justice`, `template_quarantined`. Categories added by future features are notable by default, so they are never silently reduced to a count.
 
