@@ -49,17 +49,21 @@ final class WorldActions {
     private final CitizenState citizen;
     private final Villager king;
     private final Predicate<BlockPos> mayEdit;
+    /** Where loose items may be picked up: wider than mayEdit (no claim needed), never protected or foreign land. */
+    private final Predicate<BlockPos> mayGather;
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
 
     WorldActions(Villager actor, CitizenState citizen, Villager king,
-                 Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report, Map<String, Blueprint> blueprints) {
+                 Predicate<BlockPos> mayEdit, Predicate<BlockPos> mayGather, Predicate<LivingEntity> mayAttack,
+                 Consumer<String> report, Map<String, Blueprint> blueprints) {
         this.level = (ServerLevel) actor.level();
         this.actor = actor;
         this.citizen = citizen;
         this.king = king;
         this.mayEdit = mayEdit;
+        this.mayGather = mayGather;
         this.mayAttack = mayAttack;
         this.report = report;
         this.blueprints = blueprints;
@@ -325,7 +329,7 @@ final class WorldActions {
         Item filter = args.containsKey("item") ? item(args.get("item")) : null;
         var nearby = level.getEntitiesOfClass(ItemEntity.class, actor.getBoundingBox().inflate(8),
             // Like any other world edit: only where the kingdom may work (never protected areas or other claims).
-            e -> e.isAlive() && mayEdit.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
+            e -> e.isAlive() && mayGather.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
         // Items under their pickup delay (fresh drops, a player's death drops) are waited for, never taken early.
         ItemEntity closest = nearby.stream().filter(e -> !e.hasPickUpDelay())
             .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);

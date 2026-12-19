@@ -1052,6 +1052,18 @@ public final class SovereigntyGame {
         return true;
     }
 
+    /**
+     * Picking up loose items needs no claim of our own (scouts, expeditions, unfounded Kings), but never
+     * inside a protected area, another kingdom's claim or a dimension the administrator closed.
+     */
+    private boolean mayGather(KingdomState state, ServerLevel level, BlockPos position) {
+        if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
+        for (var area : config.world().protectedAreas())
+            if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;
+        for (var other : kingdoms.values()) if (other != state && !other.collapsed && other.claimEstablished && inClaim(other, level, position)) return false;
+        return true;
+    }
+
     private boolean mayAttack(KingdomState state, LivingEntity entity) {
         boolean inProtectedArea = false;
         for (var area : config.world().protectedAreas())
@@ -1320,7 +1332,8 @@ public final class SovereigntyGame {
             return com.swishhyy.artificialsovereignty.world.mining.MiningConditions.check(context, args);
         var condition = "check_condition".equals(action) ? com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.get(args.get("condition")) : null;
         if (condition != null) return com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.evaluate(condition, context, args);
-        return new WorldActions(villager, worker, context.king(), context.mayEdit(), context.mayAttack(),
+        return new WorldActions(villager, worker, context.king(), context.mayEdit(),
+            pos -> mayGather(state, (ServerLevel) villager.level(), pos), context.mayAttack(),
             context.report(), state.blueprints).perform(action, args);
     }
 

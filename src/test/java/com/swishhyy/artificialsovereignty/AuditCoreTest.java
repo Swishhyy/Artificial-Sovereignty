@@ -119,6 +119,22 @@ class AuditCoreTest {
         }
     }
 
+    /** Minecraft 26.4 refuses to load datapacks (the server stops at startup) when a command uses a lambda predicate. */
+    @Test
+    void commandPermissionsUseVanillaPredicates() throws IOException {
+        var lambdaGate = java.util.regex.Pattern.compile("\\.requires\\(\\s*\\w+\\s*->");
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            List<Path> offenders = files.filter(path -> path.toString().endsWith(".java")).filter(path -> {
+                try {
+                    return lambdaGate.matcher(Files.readString(path)).find();
+                } catch (IOException unreadable) {
+                    throw new IllegalStateException(unreadable);
+                }
+            }).toList();
+            assertEquals(List.of(), offenders, "Use Commands.hasPermission(new PermissionCheck.Require(...)) in requires()");
+        }
+    }
+
     private static ModConfiguration withKing(ModConfiguration base, ModConfiguration.King king) {
         return new ModConfiguration(base.rules(), base.limits(), List.of(king), base.world());
     }
