@@ -45,7 +45,8 @@ public final class PrimitiveCatalog {
         add("unequip", "return the main hand item to inventory.");
         add("build", "blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,\n"
             + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
-            + "  (clockwise) and mirror=none/x/z turn positions and facings. Builds one physical block per step; no creative resources.");
+            + "  (clockwise) and mirror=none/x/z turn positions and facings. Optional scale=1-3, params=\"name=value,...\" and\n"
+            + "  substitute=\"item=item,...\" expand parameterised/composed blueprints. One physical block per step; no creative resources.");
         add("eat", "consume bread and recover.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
@@ -92,8 +93,16 @@ public final class PrimitiveCatalog {
         add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
             + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
         add("build_project", "project ID. Places the project's missing blocks one per step from inventory, reserving each position\n"
-            + "  so builders never collide; fetches missing items (up to 16) from the project's storage. Succeeds when complete.\n"
-            + "  Doors and beds are not placed by projects (use place_block).");
+            + "  so builders never collide, lowest layer first; fetches missing items (up to 16) from the project's storage. Places doors\n"
+            + "  and beds with both halves. Optional scaffold=<full block item>: builds a temporary ramp from carried blocks to reach\n"
+            + "  high positions (capped per project by the server) and mines it again once the project is complete.");
+        add("prepare_site", "project ID, optional fill=<full block item>. Mines blocks standing in the design's positions and\n"
+            + "  wrong blocks in its columns (real drops; needs a suitable tool), then fills empty foundation columns under the lowest\n"
+            + "  layer from carried fill blocks, one block per step. Succeeds when the site is clear and supported.");
+        add("demolish_project", "project ID of a project ordered demolished (projects.demolish). Mines its placed blocks top-down\n"
+            + "  into inventory (real drops), removes its scaffolding, then removes the project. Succeeds when nothing is left.");
+        add("operate", "x,y,z or remembered position of a lever, button, trapdoor, fence gate or door; operation=toggle,\n"
+            + "  on, off or press (buttons). Hand-operated components only (not iron doors/trapdoors). Needs edit rights there.");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64. Walks to the source, takes the items\n"
             + "  (reserved against other workers), carries them to the target and deposits. Fails if the target is full.");

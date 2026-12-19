@@ -154,7 +154,7 @@ class ConstructionLogisticsTest {
         for (String bad : List.of("{\"create\":[{\"id\":\"a\",\"blueprint\":\"hut\",\"x\":1,\"y\":2,\"z\":3,\"rotation\":45}]}",
             "{\"create\":[{\"id\":\"a\",\"blueprint\":\"hut\",\"x\":1,\"y\":2}]}",
             "{\"create\":[{\"id\":\"a\",\"blueprint\":\"hut\",\"x\":1.5,\"y\":2,\"z\":3}]}",
-            "{\"create\":[{\"id\":\"a\",\"blueprint\":\"hut\",\"x\":1,\"y\":2,\"z\":3,\"owner\":\"x\"}]}",
+            "{\"create\":[{\"id\":\"a\",\"blueprint\":\"hut\",\"x\":1,\"y\":2,\"z\":3,\"colour\":\"x\"}]}",
             "{\"build\":[]}", "[]"))
             assertThrows(IllegalArgumentException.class, () -> ProjectsField.parse(JsonParser.parseString(bad)), bad);
         var storage = StorageField.parse(JsonParser.parseString("{\"granary\":{\"x\":1,\"y\":64,\"z\":2,\"category\":\"food\"},\"old\":\"\"}"));
