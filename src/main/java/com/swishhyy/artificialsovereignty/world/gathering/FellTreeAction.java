@@ -38,10 +38,12 @@ public final class FellTreeAction implements WorldAction {
     public Outcome perform(ActionContext context, Map<String, String> args) {
         CitizenState citizen = context.citizen();
         // The game can end an action (attempt limit) without calling us; never resume such a plan.
-        if (citizen.felling != null && citizen.felling.expectedActionTicks != context.actionTicks()) citizen.felling = null;
+        if (citizen.felling != null && (citizen.felling.expectedActionTicks != context.actionTicks()
+            || !java.util.Objects.equals(citizen.felling.actionKey, citizen.currentAction))) citizen.felling = null;
         if (citizen.felling == null) {
             FellingPlan plan = plan(context, args);
             if (plan == null) return Outcome.FAILURE;
+            plan.actionKey = citizen.currentAction;
             citizen.felling = plan;
         }
         Outcome result = step(context, citizen.felling, "true".equals(args.get("replant")));

@@ -13,6 +13,8 @@ public final class FellingPlan {
     int attemptsOnCurrent;
     /** actionTicks the next step of this same action will see; any other value means the plan is stale. */
     int expectedActionTicks = 1;
+    /** The state entry (CitizenState.currentAction) that created this plan; another entry must plan afresh. */
+    String actionKey;
 
     FellingPlan(BlockPos base, Block log, Deque<BlockPos> remaining) {
         this.base = base;

@@ -222,8 +222,11 @@ final class PlayerPolicies {
             if (law == null) continue;
             if (!rule.response().equals("report")) player.sendSystemMessage(Component.literal("[" + id + "] Law: " + law));
             if (rule.response().equals("hostile") && game.configuration().rules().allowPlayerHostility()) {
-                // The UUID entry decides a player's stance, so a name-keyed write could be shadowed.
-                try { state.government.setRelationship("player:" + player.getUUID(), "hostile"); }
+                // A UUID entry, once the King has set one, decides the stance; otherwise use the name, as the King does,
+                // so a later peace "player:Name" from the King is not shadowed by an entry it never wrote.
+                String byUuid = "player:" + player.getUUID();
+                String subject = state.government.relationships.containsKey(byUuid) ? byUuid : "player:" + player.getName().getString();
+                try { state.government.setRelationship(subject, "hostile"); }
                 catch (IllegalArgumentException ignored) { }
             }
             punish(server, id, state, player, entry.getKey(), rule);

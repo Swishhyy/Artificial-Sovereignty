@@ -99,9 +99,15 @@ public final class HarvestPlantAction implements WorldAction {
 
     /** Breaks a block the actor is already working on once the held tool's breaking time has passed. */
     private Outcome breakPaced(ActionContext context, BlockPos pos, BlockState state) {
-        if (context.actionTicks() < GatheringSupport.breakAttempts(context, state, pos)) return Outcome.RUNNING;
+        var citizen = context.citizen();
+        // Count only attempts made while in reach of this block, so walking time is not mining time.
+        if (citizen.breakingBlock == null || citizen.breakingBlock != pos.asLong()) {
+            citizen.breakingBlock = pos.asLong();
+            citizen.breakingAttempts = 0;
+        }
+        if (++citizen.breakingAttempts < GatheringSupport.breakAttempts(context, state, pos)) return Outcome.RUNNING;
+        citizen.breakingBlock = null;
         if (!GatheringSupport.breakAndCollect(context, pos)) return Outcome.FAILURE;
-        context.citizen().actionTicks = 0;
         return Outcome.SUCCESS;
     }
 }

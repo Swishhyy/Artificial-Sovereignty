@@ -428,4 +428,31 @@ class BehaviorEngineTest {
         assertThrows(IllegalArgumentException.class, () -> new AssignHandler().prepare(context(state, events),
             JsonParser.parseString("{\"stranger\":{\"template\":\"job\"}}")));
     }
+
+    @Test void pendingTransitionChoiceSurvivesARestartWithoutRepeatingTheAction() {
+        String states = "\"a\":{\"action\":\"observe\",\"onSuccess\":\"STOP\",\"transitions\":["
+            + "{\"when\":{\"condition\":\"has_bed\"},\"to\":\"b\"}]},"
+            + "\"b\":{\"action\":\"eat\",\"onSuccess\":\"STOP\"}";
+        var interpreter = new BehaviorInterpreter(machine(states));
+        var script = new Script();
+        script.condition = c -> true;
+        interpreter.tick(script, 1, 0, null);
+        String token = interpreter.resumeToken();
+        assertEquals("a", interpreter.currentState());
+        assertNotEquals("a", token, "the save must record that a's action already succeeded");
+        var resumed = new BehaviorInterpreter(machine(states), token);
+        var after = new Script();
+        after.condition = c -> true;
+        resumed.tick(after, 8, 20, null);
+        assertEquals(List.of("eat"), after.actions);
+    }
+
+    @Test void migratedTemplatesContinueTheirReportRevisionNumber() {
+        var history = new com.swishhyy.artificialsovereignty.behavior.TemplateHistory();
+        var old = machine("\"a\":{\"action\":\"observe\",\"onSuccess\":\"STOP\"}");
+        history.publish(old);
+        history.continueFrom(old.id(), 4);
+        assertEquals(4, history.current(old.id()));
+        assertEquals(5, history.publish(machine("\"a\":{\"action\":\"wait\",\"onSuccess\":\"STOP\"}")));
+    }
 }

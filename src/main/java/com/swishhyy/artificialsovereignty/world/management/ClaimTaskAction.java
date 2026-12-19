@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.management.Task;
+import com.swishhyy.artificialsovereignty.world.TemplateLifecycle;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import java.util.Map;
@@ -20,10 +21,12 @@ public final class ClaimTaskAction implements WorldAction {
         // A held task may have been re-specified with a template that does not exist yet.
         BehaviorMachine machine = kingdom.templates.get(task.template);
         if (machine == null) throw new IllegalArgumentException("Task template " + task.template + " does not exist");
-        citizen.assign(task.template);
+        var taskArguments = task.args == null || task.args.isEmpty() ? null : task.args;
+        if (taskArguments != null) TemplateLifecycle.validateArguments(machine, taskArguments);
+        citizen.assign(task.template, taskArguments);
         // The caller is still inside the old interpreter's tick: install the new one and return RUNNING so the
         // old machine stops stepping and the new template starts on the next tick.
-        citizen.interpreter = new BehaviorInterpreter(machine);
+        citizen.interpreter = new BehaviorInterpreter(machine, null, citizen.blackboard(), citizen.arguments);
         return Outcome.RUNNING;
     }
 }

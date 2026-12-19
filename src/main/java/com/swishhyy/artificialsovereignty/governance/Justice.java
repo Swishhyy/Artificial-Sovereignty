@@ -99,9 +99,13 @@ public final class Justice {
         String key = subject.startsWith("player:") ? subject.substring(7) : subject;
         if (records.containsKey(key)) return key;
         String lower = key.toLowerCase(Locale.ROOT);
+        List<String> matches = new java.util.ArrayList<>();
         for (var entry : records.entrySet())
-            if (entry.getValue().name.toLowerCase(Locale.ROOT).equals(lower)) return entry.getKey();
-        return null;
+            if (entry.getValue().name.toLowerCase(Locale.ROOT).equals(lower)) matches.add(entry.getKey());
+        // Names can change hands; never guess which player a shared name means.
+        if (matches.size() > 1) throw new IllegalArgumentException("Name " + key + " matches several players; use one of "
+            + matches.stream().map(uuid -> "player:" + uuid).toList());
+        return matches.isEmpty() ? null : matches.getFirst();
     }
 
     private void evictOldest() {

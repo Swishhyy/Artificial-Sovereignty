@@ -244,7 +244,26 @@ public final class SovereigntyGame {
             if (state.generation < 1) state.generation = 1;
         }
         indexEntities();
+        for (var entry : kingdoms.entrySet()) quarantineInvalidTemplates(server, entry.getKey(), entry.getValue());
         if (recovery != null) for (String id : kingdoms.keySet()) appendEvent(server, id, "state_recovered", recovery);
+    }
+
+    /**
+     * Templates saved by an older version may break rules added since. Remove them and idle their
+     * actors at load, with an event the King will see, rather than failing every tick.
+     */
+    private void quarantineInvalidTemplates(MinecraftServer server, String id, KingdomState state) {
+        for (var template : List.copyOf(state.templates.values())) {
+            try {
+                BehaviorMachine.validate(template);
+            } catch (RuntimeException invalid) {
+                state.templates.remove(template.id());
+                for (CitizenState worker : state.workers) if (template.id().equals(worker.template)) worker.assign(null);
+                if (template.id().equals(state.kingBehavior.template)) state.kingBehavior.assign(null);
+                appendEvent(server, id, "template_quarantined", "Template " + template.id()
+                    + " no longer validates and was removed; its actors are idle: " + safe(invalid.getMessage(), 300));
+            }
+        }
     }
 
     int panel(MinecraftServer server, ServerPlayer player) {
@@ -519,9 +538,9 @@ public final class SovereigntyGame {
             citizen.assign(null);
             return;
         }
-        if (citizen.interpreter == null)
-            citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState, citizen.blackboard(), citizen.arguments);
         try {
+            if (citizen.interpreter == null)
+                citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState, citizen.blackboard(), citizen.arguments);
             citizen.interpreter.tick(new BehaviorInterpreter.ActionAdapter() {
                 @Override public BehaviorInterpreter.Outcome perform(String action, Map<String, String> args) {
                     String key = citizen.interpreter.currentState() + "#" + citizen.interpreter.entries();
@@ -555,7 +574,7 @@ public final class SovereigntyGame {
                 citizen.lastOutcomeTick = server.getTickCount();
                 appendEvent(server, settings.id(), "behavior_notice", citizen.uuid + " " + safe(String.join("; ", notices), 300));
             }
-            citizen.savedState = citizen.interpreter.currentState();
+            citizen.savedState = citizen.interpreter.resumeToken();
             if (citizen.interpreter.finished()) {
                 citizen.completed = true;
                 String reason = citizen.interpreter.stopReason();

@@ -75,10 +75,23 @@ public final class BehaviorInterpreter {
         this.variables = Objects.requireNonNull(variables, "variables");
         this.bindings = new HashMap<>(machine.parametersOrEmpty());
         if (arguments != null) arguments.forEach((name, value) -> bindings.replace(name, value));
-        this.stateName = savedState != null && machine.states().containsKey(savedState) ? savedState : machine.initialState();
+        String saved = savedState;
+        if (saved != null && saved.endsWith(CHOOSING_SUFFIX)) {
+            saved = saved.substring(0, saved.length() - CHOOSING_SUFFIX.length());
+            // The state's action already succeeded before the save; only its transitions remain to be chosen.
+            choosingTransition = machine.states().containsKey(saved);
+            nextTransition = 0;
+        }
+        this.stateName = saved != null && machine.states().containsKey(saved) ? saved : machine.initialState();
     }
 
     public String currentState() { return stateName; }
+
+    /** Marks a saved state whose action succeeded but whose transitions were not yet chosen. */
+    private static final String CHOOSING_SUFFIX = "@choosing";
+
+    /** What to persist so a restart neither repeats a completed action nor skips its transitions. */
+    public String resumeToken() { return choosingTransition ? stateName + CHOOSING_SUFFIX : stateName; }
     public boolean finished() { return finished; }
     /** Why the engine stopped the worker, or null when it finished normally. */
     public String stopReason() { return stopReason; }

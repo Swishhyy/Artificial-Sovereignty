@@ -22,6 +22,16 @@ import java.util.concurrent.TimeUnit;
  */
 public final class InferenceClient {
     private static final int MAX_RESPONSE_BYTES = 2_000_000;
+    /**
+     * Blocking provider work (CLI processes and their stream pumps, retry delays) runs here, never on the
+     * common pool: a CLI call blocks in waitFor while its own pumps must still run. Concurrency is bounded
+     * upstream by RequestBudget.
+     */
+    public static final java.util.concurrent.ExecutorService BLOCKING_IO = java.util.concurrent.Executors.newCachedThreadPool(task -> {
+        Thread thread = new Thread(task, "artificial-sovereignty-provider-io");
+        thread.setDaemon(true);
+        return thread;
+    });
     /** Extra time beyond the HTTP timeout before the whole exchange (including body read) is abandoned. */
     private static final Duration EXCHANGE_GRACE = Duration.ofSeconds(10);
     private final HttpClient http = HttpClient.newBuilder()
@@ -46,7 +56,7 @@ public final class InferenceClient {
             case "gemini" ->
                 sendJson(king, "/v1beta/models/" + encodePath(king.model()) + ":generateContent",
                     geminiBody(system, user), "gemini", timeout);
-            case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user, timeout), -1, -1));
+            case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user, timeout), -1, -1), BLOCKING_IO);
             default -> CompletableFuture.failedFuture(
                 new IllegalArgumentException("Unsupported provider: " + king.provider()));
         };
@@ -217,7 +227,7 @@ public final class InferenceClient {
                 } catch (IOException exception) {
                     throw new CompletionException(exception);
                 }
-            });
+            }, BLOCKING_IO);
             CompletableFuture<String> reader = CompletableFuture.supplyAsync(() -> {
                 try (var in = running.getInputStream()) {
                     byte[] bytes = in.readNBytes(MAX_RESPONSE_BYTES + 1);
@@ -228,7 +238,7 @@ public final class InferenceClient {
                 } catch (IOException exception) {
                     throw new CompletionException(exception);
                 }
-            });
+            }, BLOCKING_IO);
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw new IOException("CLI inference timed out");
             }

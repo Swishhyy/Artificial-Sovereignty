@@ -36,6 +36,13 @@ public final class TemplateHistory {
                 + "; kept versions: " + history.stream().map(Version::number).toList()));
     }
 
+    /** Renumbers a template's only recorded version, so migrated templates keep their old revision number. */
+    public void continueFrom(String id, int revision) {
+        List<Version> history = versions().get(id);
+        if (history == null || history.size() != 1 || revision <= history.getFirst().number()) return;
+        history.set(0, new Version(revision, history.getFirst().machine()));
+    }
+
     public void forget(String id) {
         versions().remove(id);
     }

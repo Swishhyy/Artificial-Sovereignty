@@ -19,7 +19,12 @@ public final class TemplateLifecycle {
         var history = state.templateHistory();
         BehaviorMachine previous = state.templates.put(machine.id(), machine);
         // Templates from saves made before version history become version 1.
-        if (previous != null && history.current(machine.id()) == 0) history.publish(previous);
+        if (previous != null && history.current(machine.id()) == 0) {
+            history.publish(previous);
+            // Older saves numbered revisions only in the report; continue from there rather than going backwards.
+            WorkReport legacy = state.reports.get(machine.id());
+            if (legacy != null) history.continueFrom(machine.id(), legacy.revision());
+        }
         int version = history.publish(machine);
         if (previous != null && !previous.equals(machine)) {
             WorkReport report = state.reports.get(machine.id());

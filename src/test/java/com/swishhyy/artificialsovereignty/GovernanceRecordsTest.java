@@ -199,4 +199,13 @@ class GovernanceRecordsTest {
         assertNotNull(old.civic());
         assertEquals(0, old.civic().reputation.size());
     }
+
+    @Test void sharedNamesAreRefusedRatherThanGuessed() {
+        var justice = new Justice();
+        justice.record("00000000-0000-0000-0000-00000000000a", "Sam", new Justice.Offense(1, "law", "harm", 1, "warn"));
+        justice.record("00000000-0000-0000-0000-00000000000b", "Sam", new Justice.Offense(2, "law", "harm", 1, "warn"));
+        var error = assertThrows(IllegalArgumentException.class, () -> justice.resolve("Sam"));
+        assertTrue(error.getMessage().contains("player:00000000-0000-0000-0000-00000000000a"));
+        assertEquals("00000000-0000-0000-0000-00000000000b", justice.resolve("player:00000000-0000-0000-0000-00000000000b"));
+    }
 }

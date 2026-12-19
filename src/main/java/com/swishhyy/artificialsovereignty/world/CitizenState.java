@@ -31,6 +31,9 @@ public final class CitizenState {
     public Blackboard variables;
     /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
     public transient Journey journey;
+    /** Block currently being broken by a paced primitive and the in-reach attempts spent on it. */
+    public transient Long breakingBlock;
+    public transient int breakingAttempts;
     public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
     /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
     public String taskId;

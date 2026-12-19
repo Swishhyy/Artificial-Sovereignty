@@ -47,7 +47,7 @@ public final class ProviderGateway {
 
     public static ProviderGateway create(ProviderSettings settings) {
         return new ProviderGateway(settings, new InferenceClient()::request,
-            millis -> CompletableFuture.delayedExecutor(millis, TimeUnit.MILLISECONDS),
+            millis -> CompletableFuture.delayedExecutor(millis, TimeUnit.MILLISECONDS, InferenceClient.BLOCKING_IO),
             System::currentTimeMillis, () -> ThreadLocalRandom.current().nextDouble());
     }
 
