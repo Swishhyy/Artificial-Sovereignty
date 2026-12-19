@@ -64,6 +64,11 @@ public final class JournalWriter {
         }
     }
 
+    /** Lines queued but not yet written. */
+    public int pending() {
+        return pending.get();
+    }
+
     /** Lines dropped because the queue was full, since the JVM started. */
     public long dropped() {
         return dropped.get();

@@ -80,15 +80,6 @@ public final class EventJournal {
      * Reads at most {@code maxBytes} from the end of the journal, never the whole file. When the
      * current file is shorter (it was just rotated), the rest is read from the newest rotated segment.
      */
-    /** Appends already-stamped events in order with one write; used by the batched journal writer. */
-    public synchronized void appendAll(List<Event> events) throws IOException {
-        if (events.isEmpty()) return;
-        StringBuilder lines = new StringBuilder();
-        for (Event event : events) lines.append(GSON.toJson(event)).append('\n');
-        Files.createDirectories(logFile.getParent());
-        Files.writeString(logFile, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-    }
-
     /** Reads at most {@code maxBytes} from the end of the journal, never the whole file. */
     public synchronized Tail tail(int maxBytes) throws IOException {
         long currentSize = Files.exists(logFile) ? Files.size(logFile) : 0;

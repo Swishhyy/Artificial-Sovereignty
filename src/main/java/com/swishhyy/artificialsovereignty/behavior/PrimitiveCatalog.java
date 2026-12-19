@@ -53,7 +53,7 @@ public final class PrimitiveCatalog {
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
         add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).\n"
             + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
-            + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned).");
+            + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned).\n"
             + "  Also hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm.");
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");

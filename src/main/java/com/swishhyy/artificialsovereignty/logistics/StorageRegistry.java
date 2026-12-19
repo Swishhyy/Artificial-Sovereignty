@@ -61,7 +61,6 @@ public final class StorageRegistry {
     public TreeMap<Long, Map<String, Integer>> history = new TreeMap<>();
     /** Newest last; null in older saves. */
     public List<String> transfers = new ArrayList<>();
-    private transient ItemReservations reservations;
 
     public ItemReservations reservations() {
         if (reservations == null) reservations = new ItemReservations();

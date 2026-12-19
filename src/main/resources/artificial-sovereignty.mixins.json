@@ -5,11 +5,10 @@
   "mixins": [
     "ControlledVillagerMixin",
     "ExperienceOrbAccessor",
-    "FurnaceRecipesUsedAccessor"
+    "FurnaceRecipesUsedAccessor",
     "CitizenBlockChangeMixin",
     "CitizenBlockScanMixin",
-    "CitizenWorkBudgetMixin",
-    "ControlledVillagerMixin"
+    "CitizenWorkBudgetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

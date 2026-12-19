@@ -70,9 +70,21 @@ public final class LogisticsObservation {
         StringBuilder text = new StringBuilder();
         MaterialRequests.shortages(needs, indexed).entrySet().stream()
             .sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(MAX_RECIPE_ITEMS)
-            .forEach(entry -> RecipeKnowledge.answer(context.server(), "recipe:" + entry.getKey()).ifPresent(answer ->
+            .forEach(entry -> recipe(context, entry.getKey()).ifPresent(answer ->
                 append(text, entry.getValue() + " short -> " + (answer.length() > MAX_RECIPE_CHARACTERS ? answer.substring(0, MAX_RECIPE_CHARACTERS) : answer))));
         return text.toString();
+    }
+
+    /** How the item is made, or empty when it is not a known item or has no recipe. */
+    private static java.util.Optional<String> recipe(ObservationContext context, String item) {
+        String term = "recipe:" + item;
+        return com.swishhyy.artificialsovereignty.knowledge.KnowledgeQuery.parse(term).flatMap(query -> {
+            try {
+                return java.util.Optional.of(RecipeKnowledge.answer(context.server(), query, term));
+            } catch (IllegalArgumentException unknownItem) {
+                return java.util.Optional.empty();
+            }
+        });
     }
 
     public static String economy(ObservationContext context) {

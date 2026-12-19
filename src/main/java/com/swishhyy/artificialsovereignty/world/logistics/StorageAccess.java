@@ -145,7 +145,6 @@ public final class StorageAccess {
         String key = key(item);
         String holder = context.actor().getStringUUID();
         long tick = context.server().overworld().getGameTime();
-        long tick = context.server().getTickCount();
         String department = context.kingdom().management == null ? null : context.kingdom().management.departmentOf(context.citizen().uuid);
         boolean limited = budgeted && StorageRegistry.TREASURY.equals(site.category) && context.citizen() != context.kingdom().kingBehavior;
         if (limited) {

@@ -143,18 +143,23 @@ public final class KingdomState {
 
     /** Designated mines, quarries and other extraction sites; null in saves made before it existed. Use ExtractionSites.of. */
     public com.swishhyy.artificialsovereignty.world.mining.ExtractionSites extraction;
+
     /** Material requests, routes, currency, wages, budgets, embargoes, trade statistics and deals; null in older saves. */
     public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy;
 
     public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy() {
         if (economy == null) economy = new com.swishhyy.artificialsovereignty.economy.EconomyRecords();
         return economy;
+    }
+
     /** Facts the kingdom looked up; null in saves made before the ledger existed. */
     public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger;
 
     public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger() {
         if (knowledgeLedger == null) knowledgeLedger = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger();
         return knowledgeLedger;
+    }
+
     /** Measured production rates, estimated (pending) and settled offline transactions; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation;
 

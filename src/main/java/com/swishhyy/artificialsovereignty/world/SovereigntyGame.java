@@ -177,8 +177,6 @@ public final class SovereigntyGame {
         failure -> ArtificialSovereignty.LOGGER.warn("Cannot write King journal", failure));
     private final com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus integrity =
         new com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus();
-    private final com.swishhyy.artificialsovereignty.performance.JournalBatcher journal =
-        new com.swishhyy.artificialsovereignty.performance.JournalBatcher(failure -> ArtificialSovereignty.LOGGER.warn("Cannot write King journal", failure));
     /** Periodic saves re-serialize only changed kingdoms; every fifth periodic save and every explicit save is full. */
     private final com.swishhyy.artificialsovereignty.performance.DirtyKingdoms dirty = new com.swishhyy.artificialsovereignty.performance.DirtyKingdoms(5);
 
@@ -212,9 +210,7 @@ public final class SovereigntyGame {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(game::onStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            if (game.stateFile != null) game.stateWriter.flush(game.stateFile, WorldStateStore.serialize(game.kingdoms));
             game.journals.flush();
-            game.journal.flush();
             if (game.stateFile != null) {
                 game.dirty.markAll();
                 game.stateWriter.flush(game.stateFile, game.snapshot());
@@ -732,11 +728,10 @@ public final class SovereigntyGame {
                     citizen.actionTicks++;
                     var produced = com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.before(action, villager);
                     var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
-                        : SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
-                    com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
                         : citizen == state.kingBehavior ? SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args)
                         : com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.measure(state, citizen, villager, action,
                             () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args));
+                    com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
@@ -1342,7 +1337,6 @@ public final class SovereigntyGame {
         dirty.mark(id);
         if (stateFile == null) return;
         journals.append(stateFile.getParent().resolve(EventJournal.DIRECTORY), id, day, category, summary);
-        journal.append(stateFile.getParent().resolve(EventJournal.DIRECTORY), id, day, category, summary);
     }
 
     static void broadcast(MinecraftServer server, String text) {
@@ -1378,7 +1372,7 @@ public final class SovereigntyGame {
             providers.settings().maxConcurrentRequests(), kingdoms.size(), kingdoms.values().stream().mapToInt(state -> state.workers.size()).sum(),
             runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(), runtime.availableProcessors(),
             java.lang.management.ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage(),
-            com.swishhyy.artificialsovereignty.performance.MemoryCensus.render(memory, journal.pending(), stateWriter.lastWrittenCharacters(),
+            com.swishhyy.artificialsovereignty.performance.MemoryCensus.render(memory, journals.pending(), stateWriter.lastWrittenCharacters(),
                 performance.scheduler().tracked()));
         return performance.report(server.getTickTimesNanos(), server.tickRateManager().tickrate(), census,
             com.swishhyy.artificialsovereignty.performance.WorkBudget.CITIZEN_WORK.averages());

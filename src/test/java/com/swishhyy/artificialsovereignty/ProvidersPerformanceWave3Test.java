@@ -15,7 +15,6 @@ import com.swishhyy.artificialsovereignty.memory.EventJournal;
 import com.swishhyy.artificialsovereignty.performance.AsyncStateWriter;
 import com.swishhyy.artificialsovereignty.performance.CitizenScheduler;
 import com.swishhyy.artificialsovereignty.performance.DirtyKingdoms;
-import com.swishhyy.artificialsovereignty.performance.JournalBatcher;
 import com.swishhyy.artificialsovereignty.performance.MemoryCensus;
 import com.swishhyy.artificialsovereignty.performance.PerformanceMonitor;
 import com.swishhyy.artificialsovereignty.performance.PerformanceSettings;
@@ -226,19 +225,6 @@ class ProvidersPerformanceWave3Test {
         dirty.markAll();
         dirty.snapshot(kingdoms, serializer);
         assertEquals(2, dirty.lastReserialized());
-    }
-
-    @Test void journalBatcherWritesEveryEventInOrder(@TempDir Path directory) throws Exception {
-        List<Exception> failures = new ArrayList<>();
-        var batcher = new JournalBatcher(failures::add);
-        for (int i = 0; i < 50; i++) batcher.append(directory, "north", 1, "event", "summary " + i);
-        batcher.flush();
-        assertEquals(0, batcher.pending());
-        assertTrue(failures.isEmpty(), failures.toString());
-        var tail = new EventJournal(directory, "north").tail(1 << 20);
-        assertEquals(50, tail.events().size());
-        assertEquals("summary 0", tail.events().getFirst().summary());
-        assertEquals("summary 49", tail.events().getLast().summary());
     }
 
     @Test void stateWriterSerializesOnItsOwnThreadAndRecordsTheSize(@TempDir Path directory) {

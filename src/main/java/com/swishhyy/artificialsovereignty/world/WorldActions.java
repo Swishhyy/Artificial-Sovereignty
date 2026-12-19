@@ -370,29 +370,6 @@ final class WorldActions {
                 if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
             if (!table) return Outcome.FAILURE;
         }
-        String[] cells = args.get("grid").split(",", -1);
-        if (cells.length != size * size) return Outcome.FAILURE;
-        Map<Item, Integer> ingredients = new HashMap<>();
-        var stacks = new ArrayList<ItemStack>();
-        for (String cell : cells) {
-            String name = cell.trim();
-            if (name.equals("-") || name.isEmpty()) stacks.add(ItemStack.EMPTY);
-            else {
-                Item ingredient = item(name);
-                ingredients.merge(ingredient, 1, Integer::sum);
-                stacks.add(new ItemStack(ingredient));
-            }
-        }
-        var input = CraftingInput.of(size, size, stacks);
-        var match = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
-        if (match.isEmpty()) return Outcome.FAILURE;
-        var recipe = match.get().value();
-        if (recipe.isSpecial() || recipe.getRemainingItems(input).stream().anyMatch(stack -> !stack.isEmpty())) return Outcome.FAILURE;
-        var output = recipe.assemble(input);
-        if (output.isEmpty() || !ItemStack.isSameItemSameComponents(output, new ItemStack(output.getItem()))) return Outcome.FAILURE;
-        if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
-        return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
-            actor.getInventory()), ingredients, output.getItem(), output.getCount()) ? Outcome.SUCCESS : Outcome.FAILURE;
         return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
     }
 
