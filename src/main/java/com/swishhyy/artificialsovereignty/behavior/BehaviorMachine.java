@@ -79,7 +79,13 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
         JsonElement tree = JsonParser.parseString(json);
         if (!tree.isJsonObject()) throw new IllegalArgumentException("A behavior must be a JSON object");
         rejectUnknownFields(tree.getAsJsonObject());
-        BehaviorMachine machine = GSON.fromJson(tree, BehaviorMachine.class);
+        BehaviorMachine machine;
+        try {
+            machine = GSON.fromJson(tree, BehaviorMachine.class);
+        } catch (com.google.gson.JsonParseException wrongType) {
+            throw new IllegalArgumentException("Behavior has a field of the wrong type (" + wrongType.getMessage()
+                + "); maps such as arguments, parameters and when hold only text values", wrongType);
+        }
         validate(machine);
         return machine;
     }
@@ -94,6 +100,12 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
             for (String key : state.getValue().getAsJsonObject().keySet())
                 if (!STATE_FIELDS.contains(key))
                     throw new IllegalArgumentException("State '" + state.getKey() + "' has unknown field '" + key + "'; allowed: " + STATE_FIELDS);
+            var arguments = state.getValue().getAsJsonObject().get("arguments");
+            if (arguments != null && arguments.isJsonObject())
+                for (var argument : arguments.getAsJsonObject().entrySet())
+                    if (!argument.getValue().isJsonPrimitive())
+                        throw new IllegalArgumentException("State '" + state.getKey() + "' argument '" + argument.getKey()
+                            + "' must be one text, number or boolean value, not a list or object; split coordinates as \"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"");
         }
     }
 

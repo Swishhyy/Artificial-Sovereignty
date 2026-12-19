@@ -455,4 +455,18 @@ class BehaviorEngineTest {
         assertEquals(4, history.current(old.id()));
         assertEquals(5, history.publish(machine("\"a\":{\"action\":\"wait\",\"onSuccess\":\"STOP\"}")));
     }
+
+    @Test
+    void modelMistakesExplainTheirFix() {
+        var listArgument = assertThrows(IllegalArgumentException.class, () -> BehaviorMachine.parse(
+            "{\"id\":\"w\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"move_to\",\"arguments\":{\"position\":[1,64,2]},\"onSuccess\":\"STOP\"}}}"));
+        assertTrue(listArgument.getMessage().contains("argument 'position'"), listArgument.getMessage());
+        // Numbers are accepted as text.
+        BehaviorMachine.parse("{\"id\":\"w\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"move_to\",\"arguments\":{\"x\":1,\"y\":64,\"z\":2},\"onSuccess\":\"STOP\"}}}");
+        var duplicate = assertThrows(IllegalArgumentException.class, () -> com.swishhyy.artificialsovereignty.behavior.Blueprint.validate(
+            new com.swishhyy.artificialsovereignty.behavior.Blueprint("hut", java.util.List.of(
+                new com.swishhyy.artificialsovereignty.behavior.Blueprint.Placement(0, 0, 0, "oak_planks"),
+                new com.swishhyy.artificialsovereignty.behavior.Blueprint.Placement(0, 0, 0, "oak_planks")))));
+        assertTrue(duplicate.getMessage().contains("block 1 repeats position 0,0,0"), duplicate.getMessage());
+    }
 }
