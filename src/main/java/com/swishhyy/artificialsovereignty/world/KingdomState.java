@@ -99,5 +99,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing() {
         if (housing == null) housing = new com.swishhyy.artificialsovereignty.world.housing.HousingRecord();
         return housing;
+    /** Layered event memory; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory;
+
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory() {
+        if (eventMemory == null) eventMemory = new com.swishhyy.artificialsovereignty.memory.KingdomMemory();
+        return eventMemory;
     }
 }

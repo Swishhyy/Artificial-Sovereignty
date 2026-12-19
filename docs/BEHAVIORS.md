@@ -175,7 +175,7 @@ Use `place_block` with a door or bed item and optional cardinal `facing`; `facin
 
 Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action; `attack`, `shoot`, `guard` and `patrol` only choose targets they can see within 24 blocks. Permissions are checked during pursuit and on every blow or shot. Squads, war declarations and combat details are in [WARFARE.md](WARFARE.md).
 
-The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
+The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession. Recent events are a bounded digest of important events plus routine counts, and `"recall"` searches older events on demand; see [MEMORY.md](MEMORY.md).
 
 A proposed government is validated against a copy of the existing laws before changes take effect. A rule referencing a missing law invalidates the proposal. A blank office description removes that office. Tax rates and claim radii must be whole numbers.
 

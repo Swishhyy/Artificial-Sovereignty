@@ -37,6 +37,8 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::storage);
         register("housing", 1200, context -> context.kingdom().housing().render(context.kingdom().workers));
         register("citizen condition", 900, context -> context.kingdom().housing().conditions);
+        register("recalled events", com.swishhyy.artificialsovereignty.memory.KingdomMemory.MAX_RECALL_NOTE,
+            context -> context.kingdom().eventMemory().recallNote());
     }
 
     private ObservationSections() {}

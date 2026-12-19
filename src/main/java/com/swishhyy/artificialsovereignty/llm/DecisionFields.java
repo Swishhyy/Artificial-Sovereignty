@@ -22,6 +22,7 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.world.succession.SuccessionField());
         register(new com.swishhyy.artificialsovereignty.construction.ProjectsField());
         register(new com.swishhyy.artificialsovereignty.logistics.StorageField());
+        register(new com.swishhyy.artificialsovereignty.memory.RecallField());
     }
 
     private DecisionFields() {}
