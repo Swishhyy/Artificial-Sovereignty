@@ -81,5 +81,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.military.Military military() {
         if (military == null) military = new com.swishhyy.artificialsovereignty.military.Military();
         return military;
+    /** Designated heir and interregnum progress; null in saves made before configurable succession. */
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession;
+
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession() {
+        if (succession == null) succession = new com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord();
+        return succession;
     }
 }

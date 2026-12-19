@@ -27,6 +27,8 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
         register("military", com.swishhyy.artificialsovereignty.world.military.MilitaryObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.military.MilitaryObservation::render);
+        register("succession", com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.MAX_CHARACTERS,
+            context -> com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.render(context.kingdom()));
     }
 
     private ObservationSections() {}
