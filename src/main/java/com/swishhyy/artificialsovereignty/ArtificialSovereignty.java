@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty;
 
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
+import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
@@ -13,9 +14,11 @@ public final class ArtificialSovereignty implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        var configuration = ModConfiguration.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID));
-        LOGGER.info("Artificial Sovereignty initialized. {} configured kings ({} enabled). LLM calls and world simulation are not started by the foundation.",
-            configuration.kings().size(), configuration.kings().stream().filter(ModConfiguration.King::enabled).count());
+        var configDirectory = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
+        ModConfiguration config = ModConfiguration.load(configDirectory);
+        SovereigntyGame.install(configDirectory, config);
+        LOGGER.info("Artificial Sovereignty loaded. Kings: {}, enabled: {}",
+            config.kings().size(), config.kings().stream().filter(ModConfiguration.King::enabled).count());
     }
 
     public static Identifier id(String path) {
