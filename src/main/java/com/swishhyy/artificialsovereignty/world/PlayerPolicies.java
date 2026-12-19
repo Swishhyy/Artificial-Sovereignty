@@ -158,6 +158,10 @@ final class PlayerPolicies {
             else player.sendSystemMessage(Component.literal("Donations are disabled on this server."));
             return true;
         }
+        if (text.equalsIgnoreCase("deliver")) {
+            player.sendSystemMessage(Component.literal("Use: @" + id + " deliver <contract>. See /kingdom info " + id + "."));
+            return true;
+        }
         if (text.startsWith("deliver ") || text.startsWith("donate ")) {
             Villager king = game.kingEntity(server, state);
             boolean reachable = nearKing(player, king, NEAR_KING_DISTANCE_SQR) && !player.isSpectator();

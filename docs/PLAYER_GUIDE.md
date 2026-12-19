@@ -83,7 +83,7 @@ in a "your open contracts" observation section, and each completion as a `contra
 
 - Contracts are cleared on succession, as standing offers are.
 - Players learn whether a contract's reward is "in stock" from `/kingdom info`, and a failed delivery says the King cannot pay. That shows other players a little about the King's inventory.
-- Items go into any free slot of your inventory. The shared inventory code does not exclude the armour and off-hand slots, so with a full main inventory a reward can land in an empty one of those.
+- Contract rewards must fit in your 36 main inventory slots. If they would only fit in an empty armour, off-hand or body slot, the delivery is refused. `trade` still uses the older shared inventory code, which can put goods into such a slot when your main inventory is full.
 - A King villager's inventory is small, so a large multi-item reward may not fit even when posted.
 - Delivering, donating and trading have not been tested in a game yet. Only the validation, the
   bookkeeping and the save format have unit tests.
