@@ -46,6 +46,8 @@ import com.swishhyy.artificialsovereignty.network.AdminRequest;
 import com.swishhyy.artificialsovereignty.world.admin.AdminPages;
 import com.swishhyy.artificialsovereignty.world.admin.AdminQuery;
 import com.swishhyy.artificialsovereignty.world.admin.AdminRequestLimiter;
+import com.swishhyy.artificialsovereignty.world.chat.KingdomChat;
+import com.swishhyy.artificialsovereignty.chat.MessageTone;
 import com.swishhyy.artificialsovereignty.world.admin.AdminSnapshotBuilder;
 import com.swishhyy.artificialsovereignty.world.admin.AdminWorld;
 import net.minecraft.server.permissions.Permissions;
@@ -516,6 +518,8 @@ public final class SovereigntyGame {
     private void onAdminRequest(MinecraftServer server, ServerPlayer player, AdminRequest request) {
         if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
             || !adminRequests.allow(player.getUUID(), server.getTickCount())) return;
+        if (!player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+            || !adminRequests.allow(player.getUUID())) return;
         AdminQuery query;
         try {
             query = AdminQuery.of(request.page(), request.king(), request.offset(), request.text(), request.category(),
@@ -1125,7 +1129,7 @@ public final class SovereigntyGame {
             playerPolicies.observe(server, id, state, player, visit);
             if (!visit.entered) {
                 visit.entered = true;
-                player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
+                player.sendSystemMessage(KingdomChat.notice(id, MessageTone.NOTABLE, "Entering " + id + ".", laws(state)));
                 playerPolicies.note(server, state, player, "entered", "");
                 playerPolicies.enforceLaw(server, id, state, player, "entry");
                 civic.entered(server, id, state, player);
@@ -1301,7 +1305,7 @@ public final class SovereigntyGame {
                 worker.lastSpoken = server.getTickCount();
                 if (args.containsKey("king")) {
                     if (!deliver(server, settings.id(), args.get("king"), message, villager)) yield BehaviorInterpreter.Outcome.FAILURE;
-                } else broadcast(server, "[Citizen of " + settings.id() + "] " + message);
+                } else KingdomChat.broadcast(server, KingdomChat.citizenSays(settings.id(), message));
                 yield BehaviorInterpreter.Outcome.SUCCESS;
             }
             case "check_condition" -> com.swishhyy.artificialsovereignty.world.behavior.ConditionChecks.handles(args)
@@ -1513,12 +1517,6 @@ public final class SovereigntyGame {
         dirty.mark(id);
         if (stateFile == null) return;
         journals.append(stateFile.getParent().resolve(EventJournal.DIRECTORY), id, day, category, summary);
-    }
-
-    static void broadcast(MinecraftServer server, String text) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.sendSystemMessage(Component.literal(text));
-        }
     }
 
     /** Snapshots on the server thread; the file is written by the background writer. */

@@ -7,6 +7,7 @@ import com.swishhyy.artificialsovereignty.players.PlayerRelations;
 import com.swishhyy.artificialsovereignty.players.PlayerSettings;
 import com.swishhyy.artificialsovereignty.players.PlayersOrders;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
+import com.swishhyy.artificialsovereignty.world.chat.KingdomChat;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import java.util.LinkedHashMap;
@@ -112,7 +113,7 @@ public final class PlayersHandler implements DecisionHandler {
         if (orders.announce() != null) {
             relations.announce(day, orders.announce());
             for (ServerPlayer player : server.getPlayerList().getPlayers())
-                PlayerContact.tell(player, "[Proclamation of " + self + "] " + orders.announce());
+                player.sendSystemMessage(KingdomChat.proclamation(self, orders.announce()));
             context.events().append(self, "proclamation", orders.announce());
         }
         orders.warn().forEach((name, text) -> {

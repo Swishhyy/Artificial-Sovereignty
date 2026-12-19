@@ -228,10 +228,10 @@ class AdminPanelTest {
         var limiter = new AdminRequestLimiter();
         UUID operator = UUID.randomUUID();
         assertTrue(limiter.allow(operator, 100));
-        assertFalse(limiter.allow(operator, 100 + AdminRequestLimiter.MIN_INTERVAL_TICKS - 1));
+        assertFalse(limiter.allow(operator, 100 + AdminRequestLimiter.MIN_INTERVAL_MILLIS - 1));
         assertTrue(limiter.allow(UUID.randomUUID(), 101));
-        assertTrue(limiter.allow(operator, 100 + AdminRequestLimiter.MIN_INTERVAL_TICKS));
-        // A server restart resets tick counts; a smaller tick must not lock the operator out.
+        assertTrue(limiter.allow(operator, 100 + AdminRequestLimiter.MIN_INTERVAL_MILLIS));
+        // A time before the last allowed one (clock reset) must not lock the operator out.
         assertTrue(limiter.allow(operator, 5));
     }
 
@@ -244,5 +244,17 @@ class AdminPanelTest {
         assertThrows(IllegalArgumentException.class,
             () -> new Gson().fromJson("{\"page\":\"nope\"}", AdminView.class).normalized());
         assertTrue(new HashMap<>(view.settings()).isEmpty());
+    }
+
+    @Test
+    void normalizationDropsNullElementsThatWouldCrashThePanel() {
+        String json = "{\"page\":\"journal\",\"kingIds\":[\"a\",null],\"categories\":[null,\"war\"],"
+            + "\"rows\":[{\"id\":\"r\",\"fields\":{\"day\":null}}],\"settings\":{\"rules\":{\"x\":null},\"limits\":null}}";
+        var view = new Gson().fromJson(json, AdminView.class).normalized();
+        assertEquals(List.of("a"), view.kingIds());
+        assertEquals(List.of("war"), view.categories());
+        assertEquals(Map.of("day", ""), view.rows().getFirst().fields());
+        assertEquals(Map.of("x", ""), view.settings().get("rules"));
+        assertEquals(Map.of(), view.settings().get("limits"));
     }
 }

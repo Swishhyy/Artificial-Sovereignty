@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.client.gui;
 
+import com.swishhyy.artificialsovereignty.world.admin.AdminText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +15,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * Paged editor for named values. Saving sends the value to an existing server command, which
- * validates it and checks the operator's permission; unchanged values are not sent.
+ * validates it and checks the operator's permission. Reopen the editor to see the values the server kept.
  */
 public final class FieldEditorScreen extends Screen {
     private static final int MARGIN = 10;
@@ -70,9 +71,11 @@ public final class FieldEditorScreen extends Screen {
             addRenderableWidget(box);
             addRenderableWidget(Button.builder(Component.literal("Save"), b -> {
                 String value = box.getValue();
-                if (value.isBlank() || value.equals(original) || value.chars().anyMatch(Character::isISOControl)) return;
+                // Unchanged values are sent too (reverting an earlier save), and nothing is recorded as saved:
+                // the server may reject the value, and the panel shows the server's state after a refresh.
+                // A value still holding the redaction marker would overwrite the real secret-bearing value.
+                if (value.isBlank() || value.contains(AdminText.REDACTED) || value.chars().anyMatch(Character::isISOControl)) return;
                 save.accept(name, value);
-                values.put(name, value);
             }).bounds(left + labelWidth + boxWidth + GAP, y, SAVE_WIDTH, BUTTON_HEIGHT).build());
             y += ROW;
         }

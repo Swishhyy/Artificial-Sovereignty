@@ -16,8 +16,12 @@ public final class AdminPanelState {
     /** Auto-refresh choices in seconds; zero means off. */
     public static final int[] AUTO_REFRESH_SECONDS = {0, 5, 15, 30};
     private static final int TICKS_PER_SECOND = 20;
-    /** Client and server tick clocks drift slightly; stay clear of the server's limit. */
-    private static final int REQUEST_SPACING_TICKS = AdminRequestLimiter.MIN_INTERVAL_TICKS + 2;
+    /** Margin over the server's wall-clock limit for network jitter. */
+    private static final long REQUEST_SPACING_MILLIS = AdminRequestLimiter.MIN_INTERVAL_MILLIS + 100;
+    /** A request with no answer after this long is sent again, once; the server may have dropped it. */
+    private static final long RETRY_AFTER_MILLIS = 2_000;
+    private static final int MAX_RETRIES = 1;
+    private static final long NANOS_PER_MILLI = 1_000_000L;
     /** A reply older than this no longer counts as answering a request, so a later unsolicited view opens the panel. */
     private static final long REPLY_WINDOW_MILLIS = 5_000;
     /** Day filter value meaning "no bound", as the server expects. */
@@ -37,7 +41,11 @@ public final class AdminPanelState {
     private static String template = "";
     private static int autoRefreshIndex;
     private static AdminRequest queued;
-    private static int ticksSinceSend = REQUEST_SPACING_TICKS;
+    /** Last request sent and not yet answered by a view of its page, or null. */
+    private static AdminRequest awaiting;
+    private static long awaitingSinceMillis;
+    private static int retries;
+    private static long lastSendClockMillis = Long.MIN_VALUE / 2;
     private static int ticksSinceRefresh;
     private static long lastSentMillis = Long.MIN_VALUE / 2;
 
@@ -45,11 +53,26 @@ public final class AdminPanelState {
 
     /** Stores a received view. Returns true when it answers a recent request rather than arriving unprompted. */
     public static boolean accept(AdminView view) {
-        VIEWS.put(AdminPage.parse(view.page()), view);
-        if (!view.king().isEmpty()) king = view.king();
+        AdminPage page = AdminPage.parse(view.page());
+        VIEWS.put(page, view);
+        if (awaiting != null && AdminPage.parse(awaiting.page()) == page) awaiting = null;
+        // Dashboards are not King-scoped and also arrive unasked after commands; they must not change the selection.
+        if (page != AdminPage.DASHBOARD && !view.king().isEmpty()) king = view.king();
         boolean answered = System.currentTimeMillis() - lastSentMillis < REPLY_WINDOW_MILLIS;
         lastSentMillis = Long.MIN_VALUE / 2;
         return answered;
+    }
+
+    /** Forgets everything learned from a server, so nothing leaks into the next one. */
+    public static void clear() {
+        VIEWS.clear();
+        tab = AdminPage.DASHBOARD;
+        king = "";
+        journalText = journalCategory = journalCitizen = journalImportance = template = "";
+        journalFromDay = journalToDay = NO_DAY;
+        queued = awaiting = null;
+        retries = 0;
+        lastSentMillis = lastSendClockMillis = Long.MIN_VALUE / 2;
     }
 
     public static AdminView view(AdminPage page) { return VIEWS.get(page); }
@@ -88,13 +111,20 @@ public final class AdminPanelState {
         queued = new AdminRequest(tab.wireName(), king, offset, journal ? journalText : "", journal ? journalCategory : "",
             subject, journal ? journalImportance : "", journal ? journalFromDay : NO_DAY, journal ? journalToDay : NO_DAY);
         ticksSinceRefresh = 0;
+        retries = 0;
         flush();
     }
 
     /** Called every client tick while the panel is open. */
     public static void tick() {
-        ticksSinceSend++;
         ticksSinceRefresh++;
+        if (awaiting != null && queued == null && clockMillis() - awaitingSinceMillis >= RETRY_AFTER_MILLIS) {
+            if (retries < MAX_RETRIES) {
+                retries++;
+                queued = awaiting;
+            }
+            awaiting = null;
+        }
         int auto = autoRefreshSeconds();
         if (auto > 0 && queued == null && ticksSinceRefresh >= auto * TICKS_PER_SECOND) {
             AdminView current = VIEWS.get(tab);
@@ -113,10 +143,15 @@ public final class AdminPanelState {
     }
 
     private static void flush() {
-        if (queued == null || ticksSinceSend < REQUEST_SPACING_TICKS || !ClientPlayNetworking.canSend(AdminRequest.TYPE)) return;
+        long now = clockMillis();
+        if (queued == null || now - lastSendClockMillis < REQUEST_SPACING_MILLIS || !ClientPlayNetworking.canSend(AdminRequest.TYPE)) return;
         ClientPlayNetworking.send(queued);
+        awaiting = queued;
+        awaitingSinceMillis = now;
         queued = null;
-        ticksSinceSend = 0;
+        lastSendClockMillis = now;
         lastSentMillis = System.currentTimeMillis();
     }
+
+    private static long clockMillis() { return System.nanoTime() / NANOS_PER_MILLI; }
 }

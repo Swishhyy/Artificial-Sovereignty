@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
+import com.swishhyy.artificialsovereignty.chat.MessageTone;
+import com.swishhyy.artificialsovereignty.chat.RepeatGate;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
@@ -12,6 +14,7 @@ import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
+import com.swishhyy.artificialsovereignty.world.chat.KingdomChat;
 import com.swishhyy.artificialsovereignty.world.integrity.KingdomSnapshot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -23,6 +26,10 @@ import static com.swishhyy.artificialsovereignty.world.SovereigntyGame.safe;
 final class DecisionExecutor {
     private static final Gson GSON = new Gson();
     private final SovereigntyGame game;
+
+    /** A King repeating the same public line within this many ticks (five minutes) is kept out of chat. */
+    private static final long REPEATED_SPEECH_TICKS = 6000;
+    private final RepeatGate repeatedSpeech = new RepeatGate(REPEATED_SPEECH_TICKS);
 
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
@@ -156,10 +163,12 @@ final class DecisionExecutor {
             if (response.has("message") && response.get("message").isJsonPrimitive()) afterCommit(server, settings, "the King's message", () -> {
                 String speech = safe(response.get("message").getAsString(), 200);
                 if (!speech.isBlank()) {
-                    if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
-                        "[King " + settings.id() + "] " + speech));
-                    if (replyTo != null) game.interactions.recordReply(settings.id(), replyTo, speech);
-                    else game.broadcast(server, "[King " + settings.id() + "] " + speech);
+                    game.appendEvent(server, settings.id(), "king_message", speech);
+                    Component line = KingdomChat.kingSays(settings.id(), speech);
+                    if (replyTo != null) {
+                        replyTo.sendSystemMessage(line);
+                        game.interactions.recordReply(settings.id(), replyTo, speech);
+                    } else if (repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) KingdomChat.broadcast(server, line);
                 }
             });
             Correspondence.acknowledge(state.inbox, sentInbox);
@@ -180,8 +189,8 @@ final class DecisionExecutor {
             game.appendEvent(server, settings.id(), "decision_rejected", safe(exception.getMessage(), 200));
             ArtificialSovereignty.LOGGER.warn("Rejected King {} decision: {}", settings.id(),
                 safe(exception.getMessage(), 300));
-            if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
-                "King " + settings.id() + " produced an invalid decision; inspect server logs."));
+            if (replyTo != null) replyTo.sendSystemMessage(KingdomChat.notice(settings.id(), MessageTone.ERROR,
+                "Decision rejected; operators can read why in the panel Journal.", ""));
             return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
                 : safe(exception.getMessage(), 300), !validated || rolledBack);
         }

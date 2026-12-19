@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.client.gui;
 
+import com.swishhyy.artificialsovereignty.chat.MessageTone;
 import com.swishhyy.artificialsovereignty.network.AdminView;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 
 /**
  * A scrollable block of panel rows inside a fixed rectangle. Each line is cut to the rectangle's
@@ -37,9 +39,7 @@ public final class RowList {
     }
 
     public void show(List<AdminView.Row> rows) {
-        lines.clear();
-        details.clear();
-        ids.clear();
+        clearRows();
         for (AdminView.Row row : rows) {
             StringBuilder detail = new StringBuilder(row.title());
             int index = details.size();
@@ -57,15 +57,46 @@ public final class RowList {
         scrollBy(0);
     }
 
+    /**
+     * Journal rows as a console: one entry per event ({@code D<day> category: summary}), wrapped to the
+     * width and colored by its {@link MessageTone}. Clicking an entry opens its full text.
+     */
+    public void showConsole(List<AdminView.Row> rows, Font font) {
+        clearRows();
+        int wrapWidth = Math.max(1, textWidth() - font.width(INDENT));
+        for (AdminView.Row row : rows) {
+            int index = details.size();
+            String day = row.fields().getOrDefault("day", "?");
+            String importance = row.fields().getOrDefault("importance", "");
+            String event = row.fields().getOrDefault("event", "");
+            int color = MessageTone.of(row.title(), importance).argb();
+            boolean first = true;
+            for (FormattedText part : font.splitIgnoringLanguage(Component.literal("D" + day + " " + row.title() + ": " + event), wrapWidth)) {
+                String text = part.getString(Integer.MAX_VALUE); // the argument is a length limit; wrapping already bounded it
+                lines.add(new Line(first ? text : INDENT + text, index, color));
+                first = false;
+            }
+            details.add(row.title() + " (day " + day + ", " + importance + ")\n" + event);
+            ids.add(row.id());
+        }
+        scrollBy(0);
+    }
+
     public void message(String text) {
-        lines.clear();
-        details.clear();
-        ids.clear();
+        clearRows();
         lines.add(new Line(text, -1, FIELD_COLOR));
         scroll = 0;
     }
 
     public void scrollToTop() { scroll = 0; }
+
+    private void clearRows() {
+        lines.clear();
+        details.clear();
+        ids.clear();
+    }
+
+    private int textWidth() { return width - SCROLLBAR_WIDTH - 2; }
 
     public void scrollBy(int lineDelta) {
         scroll = Math.max(0, Math.min(Math.max(0, lines.size() - visibleLines()), scroll + lineDelta));
@@ -88,7 +119,7 @@ public final class RowList {
     }
 
     public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
-        int textWidth = width - SCROLLBAR_WIDTH - 2;
+        int textWidth = textWidth();
         for (int i = 0; i < visibleLines() && scroll + i < lines.size(); i++) {
             Line line = lines.get(scroll + i);
             graphics.text(font, font.plainSubstrByWidth(line.text(), textWidth), x, y + i * LINE_HEIGHT, line.color());

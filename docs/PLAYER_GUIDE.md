@@ -36,6 +36,13 @@ Any player can use it; it needs no operator permission.
   history (16 lines per player, 64 players per kingdom). Administrators can switch this off or add a
   cooldown (see the settings below); the deterministic commands keep working.
 
+## Kingdom messages in chat
+
+Kings, citizens and proclamations appear as one short colored line: `[king id]` in that King's own color,
+then the text. Text longer than 120 characters is cut with `...`; hover the line to read all of it. Entering a
+claim shows one line; hover `[details]` for its laws. A King repeating the same line within five minutes is
+not shown again.
+
 ## Chat commands near the King
 
 Type these in chat as `@<king id> <command>`. For the commands in this table you must stand within 4 blocks
