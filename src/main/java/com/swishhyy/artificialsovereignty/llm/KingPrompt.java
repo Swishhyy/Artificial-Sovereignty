@@ -23,7 +23,8 @@ public final class KingPrompt {
              "government":{"name":"name","constitution":"principles","radius":32,
                "laws":{"id":"text, empty removes"},"relationships":{"player:Name":"neutral",
                "king:king_id":"peaceful"},"offices":{"role":"description"}},
-             "diplomacy":{"king_id":"message"}}
+             "diplomacy":{"king_id":"message"},"membership":{"PlayerName":"invited"},
+             "blueprint":{"id":"design","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"}]}}
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure
             may name another state or STOP; STOP stops a citizen until reassigned. Cycles are allowed.
             Arguments are string values. No arbitrary code or commands. All actions may fail.
@@ -37,7 +38,10 @@ public final class KingPrompt {
             - craft: item ID (see recipe reference); consumes physical materials, nearby crafting table for larger recipes.
             - interact: operation=till or plant_wheat, remembered position or x,y,z.
             - transfer_items: item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.
-            - equip: item ID, equips from inventory into empty main hand.
+            - equip: item ID, equips from inventory into empty main hand. unequip: return to inventory.
+            - build: blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,
+              x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.
+            Membership statuses: member, invited, denied, none. Server can disable player membership.
             - eat: consume bread and recover; sleep: travel to assigned safe bed.
             - attack: optional target name; only permitted hostile targets; approaches and attacks in melee.
             - check_condition: condition=inventory (item,count), hungry, has_bed, or block (block ID and position).

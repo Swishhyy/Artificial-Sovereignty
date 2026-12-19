@@ -71,8 +71,8 @@ final class SovereigntyScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
         if (!view.kings().isEmpty()) {
             graphics.text(font, "Model", left, 82, 0xFFFFFFFF);

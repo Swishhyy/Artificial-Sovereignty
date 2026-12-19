@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
 import net.minecraft.core.BlockPos;
@@ -39,9 +40,10 @@ final class WorldActions {
     private final Predicate<BlockPos> mayEdit;
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
+    private final Map<String, Blueprint> blueprints;
 
     WorldActions(Villager actor, CitizenState citizen, Villager king,
-                 Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report) {
+                 Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report, Map<String, Blueprint> blueprints) {
         this.level = (ServerLevel) actor.level();
         this.actor = actor;
         this.citizen = citizen;
@@ -49,6 +51,7 @@ final class WorldActions {
         this.mayEdit = mayEdit;
         this.mayAttack = mayAttack;
         this.report = report;
+        this.blueprints = blueprints;
     }
 
     Outcome perform(String action, Map<String, String> args) {
@@ -63,6 +66,8 @@ final class WorldActions {
                 case "craft" -> craft(args);
                 case "transfer_items" -> transfer(args);
                 case "equip" -> equip(args);
+                case "unequip" -> unequip();
+                case "build" -> build(args);
                 case "eat" -> eat();
                 case "sleep" -> sleep();
                 case "attack" -> attack(args);
@@ -188,7 +193,8 @@ final class WorldActions {
         if (approach != Outcome.SUCCESS) return approach;
         // Mining is paced, never an instantaneous bulk edit.
         if (citizen.actionTicks < Math.max(1, Math.min(15, (int) Math.ceil(state.getDestroySpeed(level, pos) * 2)))) return Outcome.RUNNING;
-        boolean removed = level.destroyBlock(pos, true, actor);
+        boolean removed = level.destroyBlock(pos, false, actor);
+        if (removed) Block.dropResources(state, level, pos, null, actor, actor.getMainHandItem());
         return removed ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
@@ -197,7 +203,8 @@ final class WorldActions {
         if (!(item instanceof BlockItem blockItem) || PhysicalInventory.count(actor.getInventory(), item) < 1) return Outcome.FAILURE;
         BlockPos pos = position(args);
         if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).isAir()) return Outcome.FAILURE;
-        if (actor.blockPosition().equals(pos) || actor.blockPosition().above().equals(pos)) return Outcome.FAILURE;
+        if (actor.blockPosition().equals(pos) || actor.blockPosition().above().equals(pos)
+            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         Block block = blockItem.getBlock();
@@ -290,6 +297,40 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
+    private Outcome build(Map<String, String> args) {
+        Blueprint blueprint = blueprints.get(args.get("blueprint"));
+        if (blueprint == null) return Outcome.FAILURE;
+        BlockPos anchor = position(args);
+        if (citizen.blueprintIndex >= blueprint.blocks().size()) { citizen.blueprintIndex = 0; return Outcome.SUCCESS; }
+        var placement = blueprint.blocks().get(citizen.blueprintIndex);
+        BlockPos pos = anchor.offset(placement.x(), placement.y(), placement.z());
+        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        Item requested = item(placement.item());
+        if (!(requested instanceof BlockItem blockItem)) return Outcome.FAILURE;
+        if (level.getBlockState(pos).is(blockItem.getBlock())) {
+            citizen.blueprintIndex++;
+            return Outcome.RUNNING;
+        }
+        Outcome result = place(Map.of("x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()),
+            "z", Integer.toString(pos.getZ()), "item", placement.item()));
+        if (result == Outcome.SUCCESS) {
+            citizen.blueprintIndex++;
+            citizen.actionTicks = 0;
+            return Outcome.RUNNING;
+        }
+        if (result == Outcome.FAILURE) citizen.blueprintIndex = 0;
+        return result;
+    }
+
+    private Outcome unequip() {
+        var stack = actor.getMainHandItem();
+        if (stack.isEmpty()) return Outcome.SUCCESS;
+        if (!ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem()))
+            || !PhysicalInventory.put(actor.getInventory(), stack.getItem(), stack.getCount())) return Outcome.FAILURE;
+        actor.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        return Outcome.SUCCESS;
+    }
+
     private Outcome eat() {
         if (!PhysicalInventory.take(actor.getInventory(), Items.BREAD, 1)) return Outcome.FAILURE;
         citizen.hungerDays = 0;
@@ -303,8 +344,14 @@ final class WorldActions {
         if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 2);
         if (approach != Outcome.SUCCESS) return approach;
-        // The vanilla villager brain handles actual sleep when it has a home POI.
-        return Outcome.SUCCESS;
+        var state = level.getBlockState(pos);
+        BlockPos head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(state.getValue(BedBlock.FACING));
+        if (actor.isSleeping()) {
+            if (citizen.actionTicks < 20) return Outcome.RUNNING;
+            actor.stopSleeping();
+            return Outcome.SUCCESS;
+        }
+        return actor.startSleeping(head) ? Outcome.RUNNING : Outcome.FAILURE;
     }
 
     private Outcome interact(Map<String, String> args) {

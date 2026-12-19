@@ -14,6 +14,9 @@ import com.swishhyy.artificialsovereignty.memory.EventJournal;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.llm.KingPrompt;
+import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import com.swishhyy.artificialsovereignty.llm.RequestBudget;
+import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
@@ -75,6 +78,7 @@ public final class SovereigntyGame {
     private Path stateFile;
     private long lastSavedTick;
     private long session;
+    private final RequestBudget budget = new RequestBudget();
     private final Map<String, Long> lastTerritoryNotice = new HashMap<>();
     private record SpawnSite(ServerLevel level, int x, int z) {}
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
@@ -207,6 +211,7 @@ public final class SovereigntyGame {
 
     private void onStarted(MinecraftServer server) {
         session++;
+        budget.reset();
         lastTerritoryNotice.clear();
         lastSavedTick = 0;
         kingdoms = new HashMap<>();
@@ -393,7 +398,7 @@ public final class SovereigntyGame {
         if (citizen.template == null || citizen.completed) return;
         BehaviorMachine machine = state.templates.get(citizen.template);
         if (machine == null) return;
-        if (citizen.interpreter == null) citizen.interpreter = new BehaviorInterpreter(machine);
+        if (citizen.interpreter == null) citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState);
         if (citizen.hungerDays > 0 && server.getTickCount() % 60 != 0) return;
         try {
             citizen.interpreter.tick((action, args) -> {
@@ -409,6 +414,7 @@ public final class SovereigntyGame {
                 if (result != BehaviorInterpreter.Outcome.RUNNING) citizen.currentAction = null;
                 return result;
             }, 1);
+            citizen.savedState = citizen.interpreter.currentState();
             if (citizen.interpreter.finished()) citizen.completed = true;
         } catch (RuntimeException exception) {
             citizen.completed = true;
@@ -486,7 +492,7 @@ public final class SovereigntyGame {
     private String inspect(MinecraftServer server, String id, KingdomState state) {
         var king = kingEntity(server, state);
         StringBuilder result = new StringBuilder(id + "\n" + laws(state) + "\nRelationships: "
-            + state.government.relationships + "\nRequests: " + state.requests + " failures: " + state.failedRequests
+            + state.government.relationships + "\nMembership: " + state.members + "\nRequests: " + state.requests + " failures: " + state.failedRequests
             + " prompt/response characters: " + state.promptCharacters + "/" + state.responseCharacters
             + "\nKing inventory: " + (king == null ? "unloaded" : WorldActions.describe(king.getInventory())));
         for (var citizen : state.workers) {
@@ -678,7 +684,7 @@ public final class SovereigntyGame {
                         worker.lastObservation = server.getTickCount();
                         appendEvent(server, settings.id(), "observation", summary);
                     }
-                }).perform(action, args);
+                }, state.blueprints).perform(action, args);
         };
     }
 
@@ -702,6 +708,10 @@ public final class SovereigntyGame {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King is on a configured strategic cooldown."));
             return;
         }
+        if (!budget.acquire(System.currentTimeMillis(), config.limits().maxRequestsPerMinute(), 2)) {
+            if (replyTo != null) replyTo.sendSystemMessage(Component.literal("Strategic request budget busy; try again shortly."));
+            return;
+        }
         state.lastRequestTick = server.getTickCount();
         state.requestPending = true;
         state.nextReviewTick = server.getTickCount() +
@@ -712,11 +722,11 @@ public final class SovereigntyGame {
             + "; day: " + king.level().getGameTime() / 24000L
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
-            + "; behavior templates: " + state.templates.keySet()
+            + "; behavior templates: " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
             + "; recent events: " + safe(state.history, 1600)
-            + "; government: " + safe(GSON.toJson(state.government), 3000)
+            + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.keySet()
             + "; correspondence: " + safe(state.inbox.toString(), 2000)
             + "; trigger: " + safe(reason, 500);
@@ -727,6 +737,7 @@ public final class SovereigntyGame {
         state.inbox.clear();
         INFERENCE.request(settings, prompt, observation).whenComplete((response, failure) ->
             server.execute(() -> {
+                budget.release();
                 if (session != expectedSession || kingdoms.get(id) != state || !Objects.equals(expectedKing, state.kingUuid)) return;
                 state.requestPending = false;
                 if (failure != null) {
@@ -756,13 +767,20 @@ public final class SovereigntyGame {
     private void apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo) {
         try {
-            String json = raw.trim();
-            if (json.startsWith("```")) {
-                int newline = json.indexOf('\n');
-                int end = json.lastIndexOf("```");
-                if (newline >= 0 && end > newline) json = json.substring(newline + 1, end).trim();
+            JsonObject response = KingDecision.parse(raw);
+            if (response.has("blueprint")) {
+                Blueprint blueprint = GSON.fromJson(response.get("blueprint"), Blueprint.class);
+                if (state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
+                    throw new IllegalArgumentException("Blueprint limit reached");
+                state.blueprints.put(blueprint.id(), blueprint);
             }
-            JsonObject response = JsonParser.parseString(json).getAsJsonObject();
+            if (config.rules().allowPlayerJoining() && response.has("membership")) {
+                for (var entry : response.getAsJsonObject("membership").entrySet()) {
+                    if (state.members.size() >= 128 && !state.members.containsKey(entry.getKey())) break;
+                    if ("none".equals(entry.getValue().getAsString())) state.members.remove(entry.getKey());
+                    else state.members.put(entry.getKey(), entry.getValue().getAsString());
+                }
+            }
             if (response.has("objective") && response.get("objective").isJsonPrimitive())
                 state.objective = safe(response.get("objective").getAsString(), 500);
             if (response.has("memory") && response.get("memory").isJsonPrimitive())

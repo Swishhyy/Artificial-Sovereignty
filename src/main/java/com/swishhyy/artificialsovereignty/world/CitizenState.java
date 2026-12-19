@@ -14,7 +14,9 @@ final class CitizenState {
     public transient BehaviorInterpreter interpreter;
     public transient int waiting;
     public transient long lastSpoken;
-    public transient Long targetBlock;
+    public Long targetBlock;
+    public int blueprintIndex;
+    public String savedState;
     public transient int actionTicks;
     public transient String currentAction;
     public transient long lastObservation;
@@ -26,5 +28,7 @@ final class CitizenState {
         waiting = 0;
         actionTicks = 0;
         targetBlock = null;
+        blueprintIndex = 0;
+        savedState = null;
     }
 }

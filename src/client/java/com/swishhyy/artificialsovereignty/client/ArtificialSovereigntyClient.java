@@ -11,7 +11,7 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(AdminSnapshot.TYPE, (payload, context) -> {
             try {
                 AdminView view = new Gson().fromJson(payload.json(), AdminView.class);
-                if (view != null && view.kings() != null) context.client().setScreen(new SovereigntyScreen(view));
+                if (view != null && view.kings() != null) context.client().setScreenAndShow(new SovereigntyScreen(view));
             } catch (RuntimeException ignored) {
                 // Ignore malformed network views rather than crash the client.
             }

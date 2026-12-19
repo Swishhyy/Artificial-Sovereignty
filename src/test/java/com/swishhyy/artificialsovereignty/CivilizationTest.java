@@ -1,0 +1,74 @@
+package com.swishhyy.artificialsovereignty;
+
+import com.swishhyy.artificialsovereignty.behavior.Blueprint;
+import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
+import com.swishhyy.artificialsovereignty.config.ModConfiguration;
+import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import com.swishhyy.artificialsovereignty.llm.RequestBudget;
+import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
+import org.junit.jupiter.api.Test;
+import java.util.List;
+import static org.junit.jupiter.api.Assertions.*;
+
+class CivilizationTest {
+    @Test void rejectsUnknownDecisionAndInvalidTypes() {
+        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"command\":\"op player\"}"));
+        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"assignAll\":\"true\"}"));
+        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"recruit\":999}"));
+        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"government\":{\"relationships\":{\"player:test\":\"invalid\"}}}"));
+        assertDoesNotThrow(() -> KingDecision.parse("{\"recruit\":1,\"government\":{\"relationships\":{\"player:test\":\"hostile\"}}}"));
+    }
+
+    @Test void blueprintsAreRelativeAndBounded() {
+        var block = new Blueprint.Placement(0, 0, 0, "oak_planks");
+        assertDoesNotThrow(() -> Blueprint.validate(new Blueprint("house", List.of(block))));
+        assertThrows(IllegalArgumentException.class, () -> Blueprint.validate(new Blueprint("duplicate", List.of(block, block))));
+        assertThrows(IllegalArgumentException.class, () -> Blueprint.validate(new Blueprint("too_far", List.of(new Blueprint.Placement(100, 0, 0, "stone")))));
+    }
+
+    @Test void governanceCanChangeAndRemoveLawsWithoutOpPermissions() {
+        var government = new Government();
+        government.setLaw("entry", "Visitors must ask before entering");
+        assertTrue(government.laws.containsKey("entry"));
+        government.setLaw("entry", "");
+        assertFalse(government.laws.containsKey("entry"));
+        government.setRelationship("player:Alex", "hostile");
+        assertTrue(government.hostileTo("player:Alex"));
+        government.setRelationship("player:Alex", "peaceful");
+        assertFalse(government.hostileTo("player:Alex"));
+        assertTrue(Government.contains(100, 100, 110, 110, 16));
+        assertFalse(Government.contains(100, 100, 117, 110, 16));
+    }
+
+    @Test void sharedBudgetLimitsRateAndConcurrency() {
+        var budget = new RequestBudget();
+        assertTrue(budget.acquire(1000, 3, 2));
+        assertTrue(budget.acquire(1001, 3, 2));
+        assertFalse(budget.acquire(1002, 3, 2));
+        budget.release();
+        assertTrue(budget.acquire(1003, 3, 2));
+        budget.release(); budget.release();
+        assertFalse(budget.acquire(2000, 3, 2));
+        assertTrue(budget.acquire(61000, 3, 2));
+    }
+
+    @Test void resumesStateAndKeepsConfigSecretsOutOfEditableFields() {
+        var config = ModConfiguration.defaults();
+        var next = config.editKing("king_1", "enabled", "true");
+        assertTrue(next.kings().getFirst().enabled());
+        assertFalse(config.kings().getFirst().enabled());
+        assertThrows(IllegalArgumentException.class, () -> config.editKing("king_1", "cliCommand", "anything"));
+        var machine = BehaviorMachine.parse("""
+            {"id":"resume","initialState":"a","states":{
+              "a":{"action":"wait","onSuccess":"b"},
+              "b":{"action":"observe","onSuccess":"STOP"}}}
+            """);
+        var interpreter = new BehaviorInterpreter(machine, "b");
+        assertEquals("b", interpreter.currentState());
+        interpreter.tick((a,b) -> BehaviorInterpreter.Outcome.SUCCESS, 1);
+        assertTrue(interpreter.finished());
+        assertEquals(3, SurvivalRecipes.RECIPES.get("bread").inputs().get("wheat"));
+    }
+}

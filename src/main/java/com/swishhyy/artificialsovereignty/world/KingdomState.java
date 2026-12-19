@@ -22,6 +22,8 @@ final class KingdomState {
     public boolean claimEstablished;
     public boolean successionPending;
     public Government government = new Government();
+    public Map<String, com.swishhyy.artificialsovereignty.behavior.Blueprint> blueprints = new HashMap<>();
+    public Map<String, String> members = new HashMap<>();
     public Map<String, BehaviorMachine> templates = new HashMap<>();
     public List<CitizenState> workers = new ArrayList<>();
     public CitizenState kingBehavior = new CitizenState();
