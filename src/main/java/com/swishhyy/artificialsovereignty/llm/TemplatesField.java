@@ -21,10 +21,10 @@ public final class TemplatesField implements DecisionField {
             + "  Optional behavior fields (times in game ticks; omit to disable): per state timeoutTicks 20-2400 with onTimeout\n"
             + "  (default onFailure), maxRetries 1-10 (repeat the state before onFailure), cooldownTicks 20-24000 (wait before\n"
             + "  re-entering), transitions [{\"when\":{check_condition args},\"to\":\"state\"}] checked in order on success, else onSuccess.\n"
-            + "  Behavior-level: interrupts [{\"when\":{...},\"to\":\"state\"}] (max 8, first that holds wins) checked every\n"
+            + "  Behavior-level: interrupts [{\"when\":{...},\"to\":\"state\"}] (max 8, list order is priority; a holding one whose target is running blocks lower ones) checked every\n"
             + "  interruptEveryTicks 20-2400 (default 100); parameters {\"name\":\"default\"} used as ${name} in arguments.\n"
             + "  Condition {\"condition\":\"var\",\"name\":\"n\",\"equals\":\"x\"} or at_least tests set_var variables.\n"
-            + "  A cycle of states that only fail instantly stops the worker; add a wait or cooldownTicks.";
+            + "  A cycle of instant failures runs once per tick and stops the worker after 6000 ticks; add a wait or cooldownTicks.";
     }
 
     @Override public void validate(JsonElement value) {

@@ -31,7 +31,14 @@ public final class AssignHandler implements DecisionHandler {
             TemplateLifecycle.validateArguments(machine, arguments);
             assignments.add(new Assignment(citizen, template, arguments));
         }
-        return () -> assignments.forEach(a -> a.citizen().assign(a.template(), a.arguments()));
+        return () -> {
+            for (Assignment assignment : assignments) {
+                // A "templates" retire in the same decision may already have removed it.
+                if (kingdom.templates.containsKey(assignment.template())) assignment.citizen().assign(assignment.template(), assignment.arguments());
+                else context.events().append(context.kingId(), "assignment_skipped",
+                    assignment.citizen().uuid + " not assigned: template " + assignment.template() + " was retired");
+            }
+        };
     }
 
     private static CitizenState citizen(KingdomState kingdom, String uuid) {

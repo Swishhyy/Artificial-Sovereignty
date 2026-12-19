@@ -70,12 +70,12 @@ Every field below is optional, so older templates still work. Times are game tic
 | maxRetries (1-10) | state | Repeat a failed state at most this many times, one attempt per scheduler tick, before following onFailure. |
 | cooldownTicks (20-24000) | state | After leaving the state, wait this long before it can run again. |
 | transitions | state | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in order after a success. The first that holds wins; if none holds, onSuccess applies. |
-| interrupts, interruptEveryTicks (20-2400, default 100) | behavior | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in list order at most once per interval. An interrupt that targets the current state is skipped. |
+| interrupts, interruptEveryTicks (20-2400, default 100) | behavior | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in list order at most once per interval. The first that holds wins. If its target is already the current state, the worker stays there and lower interrupts are not checked. |
 | parameters | behavior | Up to 16 `{"name":"default"}` entries, used as `${name}` in arguments and conditions. |
 
 A condition takes the same arguments as `check_condition`. `{"condition":"var","name":"n","equals":"x"}` or `"at_least":"3"` tests the worker's own variables without a world check. `set_var` writes those variables: at most 16 per worker, 128 characters each. In `${name}`, a variable takes precedence over a parameter of the same name. A `${name}` is accepted only when it names a declared parameter or a literal `set_var` target. A reference with no value at runtime fails the state, and the King sees a notice.
 
-Each action and each world condition check costs one step of the per-tick budget (maximum eight). Transition checks cut short by the budget resume on the next tick without repeating the action. When states fail on their first attempt in a cycle, the citizen is stopped with a `behavior_stopped` event, because such a loop makes no progress. A cooldown, a wait, or any success or running action resets that detection.
+Each action and each world condition check costs one step of the per-tick budget (maximum eight). Transition checks cut short by the budget resume on the next tick without repeating the action. A cycle of states that fail on their first attempt makes no progress. When the engine detects one, it slows the cycle to one attempt per scheduler tick. If the cycle lasts 6000 game ticks (5 minutes), the engine stops the citizen and records a `behavior_stopped` event. A cooldown, a wait, a timeout, or any successful or running action resets the detection. Polling loops from older templates, such as `trade` with onFailure set to the same state, therefore run more slowly than before, and stop if they never succeed.
 
 Decision fields:
 
@@ -84,7 +84,7 @@ Decision fields:
 
 A republished template that differs from the live one restarts its actors. They keep any per-assignment args that are still declared, and their variables are cleared. Work reports add `done` (successes that reach STOP or return to the initial state), `avg` (ticks per completion), `timeouts` and `waited` (ticks in cooldowns or `wait`) when these are nonzero.
 
-Limits: timeout, retry, cooldown and loop counters are not saved, so after a restart a worker resumes its saved state with fresh counters. Variables and args are saved. A template that disappears while still assigned is unassigned on its next tick, and an event is recorded.
+Limits: an interrupt handler that spans several states is re-entered at its first state each interval while its condition holds, unless the interrupt targets the current state. When the step budget is smaller than the number of world-check interrupts, the last interrupts in the list are never checked. Timeout, retry, cooldown and loop counters are not saved, so after a restart a worker resumes its saved state with fresh counters. Variables and args are saved. A template that disappears while still assigned is unassigned on its next tick, and an event is recorded.
 
 ## Harvesting and barter
 

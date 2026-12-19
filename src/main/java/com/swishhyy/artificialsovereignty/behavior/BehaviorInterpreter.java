@@ -36,6 +36,8 @@ public final class BehaviorInterpreter {
     public static final int MAX_STEPS = 128;
     private static final int MAX_PENDING_NOTICES = 8;
     private static final long UNSET = Long.MIN_VALUE;
+    /** A cycle of instant failures is throttled at once and stops the worker after this many game ticks. */
+    public static final int ZERO_PROGRESS_STOP_TICKS = 6000;
 
     private final BehaviorMachine machine;
     private final Blackboard variables;
@@ -51,6 +53,7 @@ public final class BehaviorInterpreter {
     private long lapStartedAt = UNSET;
     private long enteredAt = UNSET;
     private long blockedSince = UNSET;
+    private long zeroProgressSince = UNSET;
     private long entries;
     private int attempts;
     private int retries;
@@ -116,16 +119,16 @@ public final class BehaviorInterpreter {
             Long until = cooldownUntil.get(stateName);
             if (until != null && now < until) {
                 waited(now, report);
-                instantFailures.clear();
+                progressed();
                 break;
             }
             if (enteredAt == UNSET) {
                 enteredAt = now;
-            } else if (state.timeoutTicks() > 0 && now - enteredAt >= state.timeoutTicks()) {
+            } else if (state.timeout() > 0 && now - enteredAt >= state.timeout()) {
                 String next = state.onTimeout() != null ? state.onTimeout() : state.onFailure();
                 if (report != null) report.recordTimeout(stateName);
-                notice("State '" + stateName + "' timed out after " + state.timeoutTicks() + " ticks; next " + Objects.requireNonNullElse(next, BehaviorMachine.STOP));
-                instantFailures.clear();
+                notice("State '" + stateName + "' timed out after " + state.timeout() + " ticks; next " + Objects.requireNonNullElse(next, BehaviorMachine.STOP));
+                progressed();
                 enter(next, now);
                 continue;
             }
@@ -137,11 +140,11 @@ public final class BehaviorInterpreter {
             if (outcome == Outcome.RUNNING && "wait".equals(state.action())) waited(now, report);
             else blockedSince = UNSET;
             if (outcome == Outcome.RUNNING) {
-                instantFailures.clear();
+                progressed();
                 break;
             }
             if (outcome == Outcome.SUCCESS) {
-                instantFailures.clear();
+                progressed();
                 if (state.transitions() != null && !state.transitions().isEmpty()) {
                     choosingTransition = true;
                     nextTransition = 0;
@@ -150,14 +153,20 @@ public final class BehaviorInterpreter {
                 }
                 continue;
             }
-            if (retries < state.maxRetries()) {
+            if (retries < state.retryLimit()) {
                 retries++;
                 restartState();
                 break;
             }
             if (firstAttempt && !instantFailures.add(stateName)) {
-                stop("Stopped: states " + instantFailures + " fail instantly in a cycle with no progress."
-                    + " Add a wait state, cooldownTicks or a different onFailure.");
+                if (zeroProgressSince == UNSET) zeroProgressSince = now;
+                if (now - zeroProgressSince >= ZERO_PROGRESS_STOP_TICKS) {
+                    stop("Stopped: states " + instantFailures + " failed instantly in a cycle for " + ZERO_PROGRESS_STOP_TICKS
+                        + " ticks without progress. Add a wait state, cooldownTicks or a different onFailure.");
+                    break;
+                }
+                // Throttle the loop to one lap per scheduler tick; the world may still change (e.g. a trader arriving).
+                enter(state.onFailure(), now);
                 break;
             }
             enter(state.onFailure(), now);
@@ -202,15 +211,17 @@ public final class BehaviorInterpreter {
         if (interrupts.isEmpty() || (lastInterruptCheck != UNSET && now - lastInterruptCheck < machine.interruptInterval())) return 0;
         lastInterruptCheck = now;
         int used = 0;
+        // List order is priority: a holding interrupt whose target is already running keeps it and blocks lower ones.
         for (Interrupt interrupt : interrupts) {
-            if (interrupt.to().equals(stateName)) continue;
             if (!isVariableCondition(interrupt.when())) {
                 if (used >= budget) break;
                 used++;
             }
             if (holds(adapter, interrupt.when())) {
-                instantFailures.clear();
-                enter(interrupt.to(), now);
+                if (!interrupt.to().equals(stateName)) {
+                    progressed();
+                    enter(interrupt.to(), now);
+                }
                 break;
             }
         }
@@ -275,7 +286,7 @@ public final class BehaviorInterpreter {
     }
 
     private void enter(String next, long now) {
-        int cooldown = machine.states().get(stateName).cooldownTicks();
+        int cooldown = machine.states().get(stateName).cooldown();
         if (cooldown > 0) cooldownUntil.put(stateName, now + cooldown);
         retries = 0;
         restartState();
@@ -289,6 +300,11 @@ public final class BehaviorInterpreter {
         enteredAt = UNSET;
         choosingTransition = false;
         nextTransition = 0;
+    }
+
+    private void progressed() {
+        instantFailures.clear();
+        zeroProgressSince = UNSET;
     }
 
     /** Counts time between consecutive ticks spent in a cooldown or a wait action. */

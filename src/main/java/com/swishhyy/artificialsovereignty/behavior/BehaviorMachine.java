@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * so templates written before the advanced engine stay valid. The runtime owns survival overrides.
  */
 public record BehaviorMachine(String id, String initialState, Map<String, State> states,
-                              Map<String, String> parameters, List<Interrupt> interrupts, int interruptEveryTicks) {
+                              Map<String, String> parameters, List<Interrupt> interrupts, Integer interruptEveryTicks) {
     private static final Gson GSON = new Gson();
     public static final Set<String> PRIMITIVES = PrimitiveCatalog.names();
     public static final String STOP = "STOP";
@@ -44,13 +44,17 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     private static final Set<String> STATE_FIELDS = Set.of("action", "arguments", "onSuccess", "onFailure",
         "timeoutTicks", "onTimeout", "maxRetries", "cooldownTicks", "transitions");
 
-    /** Zero means "not set" for the numeric options. */
+    /** Numeric options are boxed so omitted ones stay out of saves and recalled designs; null or 0 disables them. */
     public record State(String action, Map<String, String> arguments, String onSuccess, String onFailure,
-                        int timeoutTicks, String onTimeout, int maxRetries, int cooldownTicks,
+                        Integer timeoutTicks, String onTimeout, Integer maxRetries, Integer cooldownTicks,
                         List<Transition> transitions) {
         public State(String action, Map<String, String> arguments, String onSuccess, String onFailure) {
-            this(action, arguments, onSuccess, onFailure, 0, null, 0, 0, null);
+            this(action, arguments, onSuccess, onFailure, null, null, null, null, null);
         }
+
+        public int timeout() { return timeoutTicks == null ? 0 : timeoutTicks; }
+        public int retryLimit() { return maxRetries == null ? 0 : maxRetries; }
+        public int cooldown() { return cooldownTicks == null ? 0 : cooldownTicks; }
     }
 
     /** Taken on success, in order, when its check_condition-style condition holds. */
@@ -68,7 +72,7 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     }
 
     public int interruptInterval() {
-        return interruptEveryTicks == 0 ? DEFAULT_INTERRUPT_INTERVAL : interruptEveryTicks;
+        return interruptEveryTicks == null || interruptEveryTicks == 0 ? DEFAULT_INTERRUPT_INTERVAL : interruptEveryTicks;
     }
 
     public static BehaviorMachine parse(String json) {
@@ -143,7 +147,7 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
         requireRange(where, "timeoutTicks", state.timeoutTicks, 20, MAX_TIMEOUT_TICKS);
         requireRange(where, "maxRetries", state.maxRetries, 1, MAX_RETRIES);
         requireRange(where, "cooldownTicks", state.cooldownTicks, 20, MAX_COOLDOWN_TICKS);
-        if (state.onTimeout != null && state.timeoutTicks == 0)
+        if (state.onTimeout != null && state.timeout() == 0)
             throw new IllegalArgumentException(where + " field 'onTimeout' needs 'timeoutTicks' (20-" + MAX_TIMEOUT_TICKS + ")");
         if (state.transitions != null) {
             if (state.transitions.size() > MAX_TRANSITIONS)
@@ -161,8 +165,7 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     private static void validateInterrupts(BehaviorMachine machine, Set<String> variables) {
         if (machine.interrupts != null && machine.interrupts.size() > MAX_INTERRUPTS)
             throw new IllegalArgumentException("Behavior field 'interrupts' allows at most " + MAX_INTERRUPTS + " entries");
-        if (machine.interruptEveryTicks != 0)
-            requireRange("Behavior", "interruptEveryTicks", machine.interruptEveryTicks, MIN_INTERRUPT_INTERVAL, MAX_INTERRUPT_INTERVAL);
+        requireRange("Behavior", "interruptEveryTicks", machine.interruptEveryTicks, MIN_INTERRUPT_INTERVAL, MAX_INTERRUPT_INTERVAL);
         var interrupts = machine.interruptsOrEmpty();
         for (int i = 0; i < interrupts.size(); i++) {
             Interrupt interrupt = interrupts.get(i);
@@ -204,8 +207,8 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
                 + "'; allowed: STOP or one of " + stateNames(machine));
     }
 
-    private static void requireRange(String where, String field, int value, int min, int max) {
-        if (value != 0 && (value < min || value > max))
+    private static void requireRange(String where, String field, Integer value, int min, int max) {
+        if (value != null && value != 0 && (value < min || value > max))
             throw new IllegalArgumentException(where + " field '" + field + "' must be " + min + "-" + max + " (omit to disable), got " + value);
     }
 

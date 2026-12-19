@@ -14,7 +14,11 @@ import com.swishhyy.artificialsovereignty.llm.TemplatesField;
 import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.TemplateLifecycle;
+import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.world.WorldStateStore;
+import com.swishhyy.artificialsovereignty.world.decision.AssignHandler;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
+import com.swishhyy.artificialsovereignty.world.decision.TemplatesHandler;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
@@ -56,7 +60,9 @@ class BehaviorEngineTest {
     @Test void legacyTemplatesStayValidAndEqual() {
         String json = "{\"id\":\"old\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"observe\",\"arguments\":{},\"onSuccess\":\"STOP\"}}}";
         BehaviorMachine machine = BehaviorMachine.parse(json);
-        assertEquals(0, machine.states().get("a").timeoutTicks());
+        assertNull(machine.states().get("a").timeoutTicks());
+        assertEquals(0, machine.states().get("a").timeout());
+        assertFalse(new Gson().toJson(machine).contains("timeoutTicks"), "omitted options stay out of saves and recalled designs");
         assertTrue(machine.interruptsOrEmpty().isEmpty());
         assertEquals(machine, BehaviorMachine.parse(json));
     }
@@ -177,7 +183,10 @@ class BehaviorEngineTest {
         interpreter.tick(script, 8, 20, null);
         assertEquals(1, script.checks.size(), "not re-checked before the interval");
         interpreter.tick(script, 8, 40, null);
-        assertEquals(List.of("hostile_nearby", "hungry"), script.checks, "an interrupt targeting the current state is skipped");
+        assertEquals(List.of("hostile_nearby", "hostile_nearby"), script.checks, "a holding higher interrupt keeps its handler running");
+        assertEquals("flee", interpreter.currentState());
+        script.condition = c -> c.get("condition").equals("hungry");
+        interpreter.tick(script, 8, 80, null);
         assertEquals("eat", interpreter.currentState());
     }
 
@@ -231,16 +240,27 @@ class BehaviorEngineTest {
         var script = new Script();
         script.outcome = action -> Outcome.FAILURE;
         interpreter.tick(script, 8, 0, null);
-        assertTrue(interpreter.finished());
         assertEquals(List.of("find_block", "mine_block", "find_block"), script.actions);
-        assertTrue(interpreter.stopReason().contains("fail instantly"), interpreter.stopReason());
+        interpreter.tick(script, 8, 20, null);
+        assertEquals(4, script.actions.size(), "a detected loop is throttled to one attempt per tick");
+        for (long now = 40; now < BehaviorInterpreter.ZERO_PROGRESS_STOP_TICKS; now += 20) interpreter.tick(script, 8, now, null);
+        assertFalse(interpreter.finished(), "the world may still change, e.g. a trading partner arriving");
+        interpreter.tick(script, 8, BehaviorInterpreter.ZERO_PROGRESS_STOP_TICKS, null);
+        assertTrue(interpreter.finished());
+        assertTrue(interpreter.stopReason().contains("failed instantly"), interpreter.stopReason());
 
         var persistent = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"onFailure\":\"a\"}"));
-        persistent.tick(script, 1, 0, null);
-        assertFalse(persistent.finished());
-        persistent.tick(script, 1, 20, null);
+        for (long now = 0; now <= BehaviorInterpreter.ZERO_PROGRESS_STOP_TICKS + 20; now += 20) persistent.tick(script, 1, now, null);
         assertTrue(persistent.finished(), "detected across ticks when the step budget is 1");
 
+        var recovering = new BehaviorInterpreter(machine("\"a\":{\"action\":\"trade\",\"onFailure\":\"a\",\"onSuccess\":\"STOP\"}"));
+        for (long now = 0; now < 1000; now += 20) recovering.tick(script, 8, now, null);
+        script.outcome = action -> Outcome.SUCCESS;
+        recovering.tick(script, 8, 1000, null);
+        assertTrue(recovering.finished());
+        assertNull(recovering.stopReason(), "a polling loop that eventually succeeds finishes normally");
+
+        script.outcome = action -> Outcome.FAILURE;
         var paced = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"cooldownTicks\":40,\"onFailure\":\"a\"}"));
         for (long now = 0; now < 400; now += 20) paced.tick(script, 8, now, null);
         assertFalse(paced.finished(), "a cooldown is progress in time, not a zero-progress loop");
@@ -301,7 +321,7 @@ class BehaviorEngineTest {
         assertThrows(IllegalArgumentException.class, () -> state.templateHistory().version("job", 1));
         var worker = worker(state, "w1", "job");
         worker.blackboard().apply(Map.of("name", "n", "value", "1"));
-        assertEquals(7, TemplateLifecycle.rollback(state, "job", 3));
+        assertEquals(7, TemplateLifecycle.publish(state, state.templateHistory().version("job", 3)));
         assertEquals("sleep", state.templates.get("job").states().get("a").action());
         assertEquals(7, TemplateLifecycle.report(state, "job").revision());
         assertEquals(Map.of("ore", "iron_ore"), worker.arguments, "declared arguments survive a revision restart");
@@ -371,5 +391,41 @@ class BehaviorEngineTest {
         assertEquals(1, loaded.templateHistory().current("guard"));
         assertEquals("3", loaded.workers.getFirst().blackboard().get("n"));
         assertEquals(Map.of("ore", "iron_ore"), loaded.workers.getFirst().arguments);
+    }
+
+    private static DecisionContext context(KingdomState state, List<String> events) {
+        var config = ModConfiguration.defaults();
+        return new DecisionContext(null, config, config.kings().getFirst(), state, Map.of(), (id, category, summary) -> events.add(category + ": " + summary));
+    }
+
+    @Test void rollbackResolvedInPrepareSurvivesASameDecisionRepublish() {
+        var state = new KingdomState();
+        for (String action : List.of("observe", "eat", "sleep", "wait", "unequip", "collect_items"))
+            TemplateLifecycle.publish(state, template("job", action));
+        var events = new ArrayList<String>();
+        Runnable apply = new TemplatesHandler().prepare(context(state, events), JsonParser.parseString("{\"rollback\":{\"job\":2}}"));
+        TemplateLifecycle.publish(state, template("job", "equip"));
+        assertThrows(IllegalArgumentException.class, () -> state.templateHistory().version("job", 2));
+        apply.run();
+        assertEquals("eat", state.templates.get("job").states().get("a").action());
+        assertEquals(List.of("template: Rolled back job to v2 as v8"), events);
+        assertThrows(IllegalArgumentException.class, () -> new TemplatesHandler().prepare(context(state, events),
+            JsonParser.parseString("{\"retire\":[\"missing\"]}")));
+    }
+
+    @Test void assignmentRetiredInTheSameDecisionIsSkipped() {
+        var state = new KingdomState();
+        TemplateLifecycle.publish(state, template("job", "observe"));
+        var citizen = worker(state, "w1", null);
+        var events = new ArrayList<String>();
+        Runnable assign = new AssignHandler().prepare(context(state, events),
+            JsonParser.parseString("{\"w1\":{\"template\":\"job\",\"args\":{\"ore\":\"coal_ore\"}}}"));
+        Runnable retire = new TemplatesHandler().prepare(context(state, events), JsonParser.parseString("{\"retire\":[\"job\"]}"));
+        retire.run();
+        assign.run();
+        assertNull(citizen.template);
+        assertTrue(events.getLast().startsWith("assignment_skipped"), events.toString());
+        assertThrows(IllegalArgumentException.class, () -> new AssignHandler().prepare(context(state, events),
+            JsonParser.parseString("{\"stranger\":{\"template\":\"job\"}}")));
     }
 }

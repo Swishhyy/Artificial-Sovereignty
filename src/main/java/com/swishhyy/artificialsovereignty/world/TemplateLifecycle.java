@@ -30,11 +30,6 @@ public final class TemplateLifecycle {
         return version;
     }
 
-    /** Republishes a kept version as a new revision, so its metrics are counted separately. */
-    public static int rollback(KingdomState state, String id, int version) {
-        return publish(state, state.templateHistory().version(id, version));
-    }
-
     /** Deletes the template, its report and history; its actors become idle. Returns the idled citizens' UUIDs. */
     public static List<String> retire(KingdomState state, String id) {
         state.templates.remove(id);
