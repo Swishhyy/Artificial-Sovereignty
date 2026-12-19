@@ -22,21 +22,24 @@ final class WaypointDriver {
         ServerLevel level = context.level();
         Point here = Terrain.column(actor.blockPosition());
         Point goal = journey.goal();
-        if (here.distanceTo(goal) <= ARRIVAL_DISTANCE) return Step.LEG_REACHED;
+        if (here.distanceTo(goal) <= ARRIVAL_DISTANCE) {
+            actor.getNavigation().stop();
+            return Step.LEG_REACHED;
+        }
         if (journey.timedOut()) return fail(context, "timed out " + (int) here.distanceTo(goal) + " blocks from " + describe(goal));
-        if (journey.recordDistance(here.distanceTo(goal)) && journey.exhausted())
-            return fail(context, "stuck at " + describe(here) + " after trying every heading toward " + describe(goal));
+        switch (journey.recordDistance(here.distanceTo(goal))) {
+            // Real progress: keep the runtime's per-state attempt cap from ending a long journey; the journey's own timeout bounds it.
+            case ADVANCED -> context.citizen().actionTicks = 1;
+            case TURNED -> {
+                if (journey.exhausted())
+                    return fail(context, "stuck at " + describe(here) + " after trying every heading toward " + describe(goal));
+            }
+            case STALLED -> {}
+        }
         Point waypoint = journey.waypoint();
         if (waypoint != null) {
-            if (here.distanceTo(waypoint) <= ARRIVAL_DISTANCE) {
-                journey.waypointReached();
-                // Real progress: keep the runtime's per-state attempt cap from ending a long journey.
-                context.citizen().actionTicks = 1;
-            } else if (!actor.getNavigation().isDone()) {
-                return Step.RUNNING;
-            } else {
-                journey.waypointReached();
-            }
+            if (here.distanceTo(waypoint) > ARRIVAL_DISTANCE && !actor.getNavigation().isDone()) return Step.RUNNING;
+            journey.waypointReached();
         }
         for (Point candidate : WaypointPlanner.candidates(here, goal, journey.heading())) {
             BlockPos feet = Terrain.surface(level, candidate);

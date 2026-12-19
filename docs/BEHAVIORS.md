@@ -104,11 +104,15 @@ A proposed government is validated against a copy of the existing laws before ch
 
 ## Travel, exploration and geography
 
-`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop's spot is checked: the column must be loaded with entities ticking, and the spot must not be lava, fire, cactus, magma or similar, or above a drop of more than 3 blocks. The destination gets the same check once its chunk is loaded. Travel ends at the surface of the target column; use `move_to x,y,z` for the last few blocks into a building or cave.
+`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop ends on the surface of its column (the highest motion-blocking block, ignoring leaves). That column must be loaded with entities ticking, and the feet, head and floor there must not be lava, fire, cactus, magma or a similar hazard. The destination gets the same check once its chunk is loaded. Falls along the way are limited by vanilla pathfinding, which keeps calm villagers to drops of at most 3 blocks. Progress resets the runtime's 130-attempt cap, so a long journey is bounded by travel's own timeout.
 
-Limit: villagers do not load chunks, and the mod never force-loads them. A citizen can only travel through areas that players or spawn chunks keep loaded. At the edge of that area travel fails with a report that says so.
+Limits:
 
-`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records when the explorer stands inside another kingdom's claim. Remembered features in that box that are gone, such as mined ore, are forgotten.
+- Travel ignores a place's `y` and ends on the surface of the target column. Use `move_to x,y,z` for the last few blocks into a building or cave.
+- Because it aims at the surface, travel is wrong under roofs, and in the Nether it aims for the roof.
+- Villagers do not load chunks, and the mod never force-loads them, so a citizen can only travel through areas that players keep loaded. At the edge of that area travel fails with a report that says so.
+
+`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records another kingdom's claim, but only when the explorer stands inside it. Remembered features in that box that are gone, such as mined ore, are forgotten.
 
 Each kingdom's geography memory holds up to 96 features, merged when the same kind is seen nearby again. When it is full, the oldest and least-seen feature is evicted. Entries not seen for over 7 days are marked stale. The King names places separately, up to 32, and discoveries never evict them:
 

@@ -17,6 +17,8 @@ public final class GeographyMemory {
     public static final int MAX_PLACES = 32;
     public static final int MAX_FEATURES = 96;
     public static final long STALE_AFTER_DAYS = 7;
+    /** Notes are shortened when rendered so named places cannot crowd features out of the King's view. */
+    private static final int RENDERED_NOTE = 24;
     private static final String DEFAULT_DIMENSION = "minecraft:overworld";
 
     private Map<String, Place> places = new TreeMap<>();
@@ -48,18 +50,19 @@ public final class GeographyMemory {
         return places.remove(name) != null;
     }
 
-    /** Records a sighting, merging with a nearby remembered feature of the same kind and detail. */
-    public void observe(FeatureKind kind, String detail, int x, int y, int z, String dimension, long day) {
+    /** Records a sighting, merging with a nearby remembered feature of the same kind and detail. Returns true if new. */
+    public boolean observe(FeatureKind kind, String detail, int x, int y, int z, String dimension, long day) {
         for (Feature feature : features) {
             if (feature.sameAs(kind, detail, x, z, dimension)) {
                 feature.see(x, y, z, day);
-                return;
+                return false;
             }
         }
         if (features.size() >= MAX_FEATURES)
             features.remove(features.stream().min(Comparator.<Feature>comparingLong(f -> f.lastSeenDay)
                 .thenComparingInt(f -> f.sightings)).orElseThrow());
         features.add(new Feature(kind, detail, x, y, z, dimension, day));
+        return true;
     }
 
     /**
@@ -86,7 +89,8 @@ public final class GeographyMemory {
             text.append("places: ");
             places.forEach((name, p) -> text.append(name).append(' ').append(p.x()).append(',').append(p.y()).append(',')
                 .append(p.z()).append(dimensionSuffix(p.dimension()))
-                .append(p.note() == null || p.note().isBlank() ? "" : " \"" + p.note() + "\"").append("; "));
+                .append(p.note() == null || p.note().isBlank() ? "" : " \"" + p.note().substring(0, Math.min(RENDERED_NOTE, p.note().length())) + "\"")
+                .append(" named ").append(today - p.day()).append("d ago; "));
         }
         if (!features.isEmpty()) {
             text.append("features seen: ");

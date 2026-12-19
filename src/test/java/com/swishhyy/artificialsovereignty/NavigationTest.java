@@ -24,8 +24,8 @@ class NavigationTest {
 
     @Test void nearbySightingsMergeAndDistantOnesDoNot() {
         var memory = new GeographyMemory();
-        memory.observe(FeatureKind.FOREST, "oak_log", 0, 64, 0, OVERWORLD, 1);
-        memory.observe(FeatureKind.FOREST, "oak_log", 10, 65, 5, OVERWORLD, 2);
+        assertTrue(memory.observe(FeatureKind.FOREST, "oak_log", 0, 64, 0, OVERWORLD, 1));
+        assertFalse(memory.observe(FeatureKind.FOREST, "oak_log", 10, 65, 5, OVERWORLD, 2), "merged, not new");
         memory.observe(FeatureKind.FOREST, "birch_log", 10, 65, 5, OVERWORLD, 2);
         memory.observe(FeatureKind.FOREST, "oak_log", 200, 64, 0, OVERWORLD, 2);
         memory.observe(FeatureKind.FOREST, "oak_log", 0, 64, 0, "minecraft:the_nether", 2);
@@ -47,6 +47,8 @@ class NavigationTest {
         assertTrue(text.contains("ore iron_ore 5,40,5 seen 9d ago (stale)"), text);
         assertTrue(text.contains("water 50,62,5 seen 1d ago;"), text);
         assertTrue(text.indexOf("water") < text.indexOf("iron_ore"), "freshest first");
+        memory.name("hall", new Place(0, 64, 0, OVERWORLD, "n".repeat(PlacesField.MAX_NOTE), 10));
+        assertFalse(memory.render(10).contains("n".repeat(25)), "long notes are shortened");
     }
 
     @Test void fullMemoryEvictsTheOldestFeatureButKeepsNamedPlaces() {
@@ -112,6 +114,7 @@ class NavigationTest {
         assertTrue(GeographyMemory.of(legacy.get("king_1")).places().isEmpty());
         assertTrue(GeographyMemory.of(legacy.get("king_2")).features().isEmpty());
         assertEquals("", GeographyMemory.of(legacy.get("king_2")).render(0));
+        assertTrue(loaded.render(6).contains("well 1,2,3 \"water\" named 2d ago"), loaded.render(6));
     }
 
     @Test void candidatesHeadTowardTheGoalAndIncludeItWhenClose() {
@@ -152,11 +155,12 @@ class NavigationTest {
 
     @Test void journeyTurnsWhenStalledAndGivesUpAfterEveryHeading() {
         var journey = new Journey(List.of(new Point(100, 0)), 1_000);
-        assertFalse(journey.recordDistance(100));
-        for (int i = 1; i < Journey.STALL_LIMIT; i++) assertFalse(journey.recordDistance(100));
-        assertTrue(journey.recordDistance(100));
+        assertEquals(Journey.Progress.ADVANCED, journey.recordDistance(100));
+        assertEquals(Journey.Progress.STALLED, journey.recordDistance(99.5), "less than a block is not progress");
+        for (int i = 2; i < Journey.STALL_LIMIT; i++) assertEquals(Journey.Progress.STALLED, journey.recordDistance(100));
+        assertEquals(Journey.Progress.TURNED, journey.recordDistance(100));
         assertEquals(1, journey.heading());
-        assertFalse(journey.recordDistance(90), "progress");
+        assertEquals(Journey.Progress.ADVANCED, journey.recordDistance(90));
         assertEquals(0, journey.heading(), "progress returns to the direct heading");
         for (int i = 0; i < WaypointPlanner.headingCount(); i++) journey.turn();
         assertTrue(journey.exhausted());
@@ -164,10 +168,8 @@ class NavigationTest {
 
     @Test void journeyLegsAndTimeout() {
         var journey = new Journey(List.of(new Point(1, 0), new Point(2, 0)), 2);
-        assertFalse(journey.onFinalLeg());
         assertFalse(journey.finishLeg());
         assertEquals(new Point(2, 0), journey.goal());
-        assertTrue(journey.onFinalLeg());
         journey.recordDistance(5);
         journey.recordDistance(4);
         assertFalse(journey.timedOut());

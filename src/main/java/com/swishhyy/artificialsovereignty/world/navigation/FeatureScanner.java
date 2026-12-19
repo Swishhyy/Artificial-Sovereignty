@@ -24,7 +24,7 @@ final class FeatureScanner {
 
     private FeatureScanner() {}
 
-    /** Returns how many sightings were recorded. */
+    /** Returns how many features were new to the kingdom's memory. */
     static int scan(ActionContext context) {
         ServerLevel level = context.level();
         BlockPos origin = context.actor().blockPosition();
@@ -48,8 +48,10 @@ final class FeatureScanner {
         String owner = SovereigntyGame.claimOwnerAt(level, origin);
         if (owner != null && !owner.equals(context.kingId()))
             nearest.put("claim", new Sighting(FeatureKind.CLAIM, owner, origin));
-        nearest.values().forEach(s -> memory.observe(s.kind(), s.detail(), s.pos().getX(), s.pos().getY(), s.pos().getZ(), dimension, day));
-        return nearest.size();
+        int discovered = 0;
+        for (Sighting s : nearest.values())
+            if (memory.observe(s.kind(), s.detail(), s.pos().getX(), s.pos().getY(), s.pos().getZ(), dimension, day)) discovered++;
+        return discovered;
     }
 
     private static boolean exposed(ServerLevel level, BlockPos pos) {

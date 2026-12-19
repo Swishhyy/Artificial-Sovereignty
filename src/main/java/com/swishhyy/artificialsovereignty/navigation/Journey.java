@@ -11,6 +11,8 @@ public final class Journey {
     public static final int STALL_LIMIT = 8;
     public static final double MIN_PROGRESS = 1.0;
 
+    public enum Progress { ADVANCED, STALLED, TURNED }
+
     private final List<Point> route;
     private final int timeoutAttempts;
     private int leg;
@@ -31,10 +33,6 @@ public final class Journey {
         return route.get(leg);
     }
 
-    public boolean onFinalLeg() {
-        return leg == route.size() - 1;
-    }
-
     /** Heading index for {@link WaypointPlanner#candidates}; non-zero only while detouring. */
     public int heading() {
         return turns;
@@ -52,18 +50,18 @@ public final class Journey {
         waypoint = null;
     }
 
-    /** Call once per attempt with the horizontal distance to the leg goal. Returns true if it turned. */
-    public boolean recordDistance(double distance) {
+    /** Call once per attempt with the horizontal distance to the leg goal. */
+    public Progress recordDistance(double distance) {
         elapsed++;
         if (distance < best - MIN_PROGRESS) {
             best = distance;
             stalled = 0;
             turns = 0;
-            return false;
+            return Progress.ADVANCED;
         }
-        if (++stalled < STALL_LIMIT) return false;
+        if (++stalled < STALL_LIMIT) return Progress.STALLED;
         turn();
-        return true;
+        return Progress.TURNED;
     }
 
     /** Try the next alternative heading, e.g. when no candidate waypoint is usable. */

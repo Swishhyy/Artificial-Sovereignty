@@ -43,7 +43,8 @@ public final class RetreatAction implements WorldAction {
             context.report().accept("Could not get away from " + threat.getName().getString() + " near " + actor.blockPosition().toShortString());
             return Outcome.FAILURE;
         }
-        if (!actor.getNavigation().isDone()) return Outcome.RUNNING;
+        // A path left over from the previous action may lead toward the threat; replace it on the first attempt.
+        if (context.actionTicks() > 1 && !actor.getNavigation().isDone()) return Outcome.RUNNING;
         boolean homeIsAway = home != null && WaypointPlanner.leadsAway(Terrain.column(actor.blockPosition()),
             Terrain.column(threat.blockPosition()), Terrain.column(home));
         BlockPos refuge = homeIsAway ? home : awayFrom(context, threat);

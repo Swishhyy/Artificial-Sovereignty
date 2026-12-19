@@ -27,7 +27,7 @@ public final class ExploreAction implements WorldAction {
             case LEG_REACHED -> {
                 if (!journey.finishLeg()) yield Outcome.RUNNING;
                 context.report().accept("Exploration finished at " + context.actor().blockPosition().toShortString()
-                    + " with " + journey.discoveries() + " sightings recorded");
+                    + " with " + journey.discoveries() + " new features recorded");
                 citizen.journey = null;
                 yield Outcome.SUCCESS;
             }
