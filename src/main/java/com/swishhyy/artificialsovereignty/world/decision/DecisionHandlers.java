@@ -20,6 +20,7 @@ public final class DecisionHandlers {
         register(PlacesField.NAME, new PlacesHandler());
         register("tasks", new com.swishhyy.artificialsovereignty.world.management.TasksDecision());
         register("departments", new com.swishhyy.artificialsovereignty.world.management.DepartmentsDecision());
+        register(com.swishhyy.artificialsovereignty.identity.IdentityField.NAME, new com.swishhyy.artificialsovereignty.world.identity.IdentityHandler());
     }
 
     private DecisionHandlers() {}

@@ -1,29 +1,53 @@
 package com.swishhyy.artificialsovereignty.client.skin;
 
+import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
+import com.swishhyy.artificialsovereignty.identity.Palette;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.npc.villager.Villager;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Uses synchronized identity in the villager name; ordinary vanilla villagers are unchanged. */
+/**
+ * Draws managed villagers with kingdom appearance from the server's appearance data, falling back to the
+ * "AS " name prefix until that data arrives. Ordinary vanilla villagers are unchanged.
+ */
 @Mixin(VillagerRenderer.class)
 public abstract class VillagerRendererMixin {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/npc/villager/Villager;Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;F)V", at = @At("TAIL"))
     private void sovereignty$extract(Villager entity, VillagerRenderState state, float partialTick, CallbackInfo callback) {
-        String name = entity.getCustomName() == null ? "" : entity.getCustomName().getString();
-        ((SovereignRenderState) state).sovereignty$identity(name.startsWith("AS ") ? entity.getUUID() : null,
-            name.startsWith("AS King "));
+        ((SovereignRenderState) state).sovereignty$skin(sovereignty$skinOf(entity));
     }
 
     @Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/VillagerRenderState;)Lnet/minecraft/resources/Identifier;", at = @At("HEAD"), cancellable = true)
     private void sovereignty$texture(VillagerRenderState state, CallbackInfoReturnable<Identifier> callback) {
-        SovereignRenderState identity = (SovereignRenderState) state;
-        if (identity.sovereignty$royal()) callback.setReturnValue(CitizenAppearance.ROYAL);
-        else if (identity.sovereignty$citizen() != null) callback.setReturnValue(CitizenAppearance.texture(identity.sovereignty$citizen()));
+        CitizenAppearance.Skin skin = ((SovereignRenderState) state).sovereignty$skin();
+        if (skin != null) callback.setReturnValue(CitizenAppearance.texture(skin));
+    }
+
+    @Unique
+    private static CitizenAppearance.Skin sovereignty$skinOf(Villager entity) {
+        boolean armed = sovereignty$isWeapon(entity.getMainHandItem());
+        AppearanceBook.Entry entry = AppearanceBook.get(entity.getUUID());
+        if (entry != null) return CitizenAppearance.Skin.of(entity.getUUID(), entry.role().armed(armed), entry.primary(), entry.secondary());
+        String name = entity.getCustomName() == null ? "" : entity.getCustomName().getString();
+        if (!name.startsWith("AS ")) return null;
+        AppearanceRole role = name.startsWith("AS King ") ? AppearanceRole.ROYAL : AppearanceRole.COMMONER.armed(armed);
+        return CitizenAppearance.Skin.of(entity.getUUID(), role, Palette.NO_COLOR, Palette.NO_COLOR);
+    }
+
+    @Unique
+    private static boolean sovereignty$isWeapon(ItemStack stack) {
+        // Axes are left out: woodcutters carry them for work.
+        return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.SPEARS) || stack.is(Items.BOW) || stack.is(Items.CROSSBOW)
+            || stack.is(Items.TRIDENT) || stack.is(Items.MACE);
     }
 }

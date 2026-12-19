@@ -74,4 +74,7 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Name and colors the King chose; null until it chooses (and in older saves), which keeps vanilla-style defaults. */
+    public com.swishhyy.artificialsovereignty.identity.KingdomIdentity identity;
 }

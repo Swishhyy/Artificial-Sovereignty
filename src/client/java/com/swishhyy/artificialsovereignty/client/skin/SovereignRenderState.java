@@ -1,9 +1,7 @@
 package com.swishhyy.artificialsovereignty.client.skin;
 
-import java.util.UUID;
-
 public interface SovereignRenderState {
-    void sovereignty$identity(UUID citizen, boolean royal);
-    UUID sovereignty$citizen();
-    boolean sovereignty$royal();
+    /** Null for villagers that are not managed by a kingdom. */
+    void sovereignty$skin(CitizenAppearance.Skin skin);
+    CitizenAppearance.Skin sovereignty$skin();
 }
