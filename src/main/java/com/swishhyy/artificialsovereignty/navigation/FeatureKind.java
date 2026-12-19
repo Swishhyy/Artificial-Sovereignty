@@ -7,7 +7,6 @@ import java.util.Set;
 public enum FeatureKind {
     FOREST(24), WATER(24), ORE(8), FARMLAND(16), SETTLEMENT(24), DANGER(16), CLAIM(64),
     /** Open space underground, recorded by miners and cave explorers rather than classified from a block. */
-    CAVE(24);
     CAVE(24), STRUCTURE(16), ROUTE(8), EXTRACTION(8), CIVILIZATION(48);
 
     private static final Set<String> DANGEROUS = Set.of("lava", "fire", "soul_fire", "cactus", "magma_block",

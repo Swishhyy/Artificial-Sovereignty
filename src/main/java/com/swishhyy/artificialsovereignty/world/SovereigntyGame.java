@@ -118,6 +118,8 @@ public final class SovereigntyGame {
     /** Journal and memory entry for a kingdom, for primitives whose context has no event sink. */
     public static void logEvent(MinecraftServer server, String id, String category, String summary) {
         if (active != null) active.appendEvent(server, id, category, summary);
+    }
+
     /** King ID of the standing kingdom this villager serves (citizen or King), or null; for what an observer recognises on sight. */
     public static String kingdomOf(Villager villager) {
         if (active == null) return null;

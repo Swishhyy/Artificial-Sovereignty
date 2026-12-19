@@ -68,10 +68,6 @@ public final class PrimitiveCatalog {
         add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
             + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.\n"
             + "  scope=department shares it with the department (${dept.name}), scope=kingdom with everyone (${kingdom.name}); 32 each.");
-        add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
-            + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
-            + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
-            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
         add("travel", "x,z, place=<named place>, route=x,z;x,z;... or places=a,b,... (up to 16 stops, 2048 blocks in total, long\n"
             + "  stretches chained into legs). Walks short hops through already loaded chunks only, detouring around obstacles,\n"
             + "  skipping hops across drops over 3 blocks (cliffs are remembered), opening gates it may edit; rides a mounted horse.\n"
