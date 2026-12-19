@@ -15,6 +15,10 @@ import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingPrompt;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
+import com.swishhyy.artificialsovereignty.performance.AsyncStateWriter;
+import com.swishhyy.artificialsovereignty.performance.PerformanceMonitor;
+import com.swishhyy.artificialsovereignty.performance.PerformanceSettings;
+import com.swishhyy.artificialsovereignty.performance.SimulationTier;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
@@ -41,6 +45,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.BedBlock;
@@ -52,6 +58,7 @@ import java.nio.file.Path;
 import com.swishhyy.artificialsovereignty.governance.Visit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -98,14 +105,22 @@ public final class SovereigntyGame {
     private final Map<String, Visit> visits = new HashMap<>();
     private record SpawnSite(ServerLevel level, int x, int z) {}
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
+    private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
+    private final PerformanceMonitor performance;
+    /** Last dimension each managed entity was found in; only a search hint, never evidence of death. */
+    private final Map<UUID, ResourceKey<Level>> entityLevels = new HashMap<>();
+    private final AsyncStateWriter stateWriter = new AsyncStateWriter(
+        (path, text) -> WorldStateStore.write(path, text, System.currentTimeMillis()),
+        failure -> ArtificialSovereignty.LOGGER.error("Failed saving civilization state", failure));
 
-    private SovereigntyGame(Path configDirectory, ModConfiguration config) {
+    private SovereigntyGame(Path configDirectory, ModConfiguration config, PerformanceSettings performanceSettings) {
         this.configDirectory = configDirectory;
         this.config = config;
+        this.performance = new PerformanceMonitor(performanceSettings);
     }
 
     public static void install(Path directory, ModConfiguration config) {
-        var game = new SovereigntyGame(directory, config);
+        var game = new SovereigntyGame(directory, config, PerformanceSettings.load(directory));
         active = game;
         PayloadTypeRegistry.clientboundPlay().register(AdminSnapshot.TYPE, AdminSnapshot.CODEC);
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
@@ -116,10 +131,12 @@ public final class SovereigntyGame {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(game::onStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            game.save();
+            if (game.stateFile != null) game.stateWriter.flush(game.stateFile, WorldStateStore.serialize(game.kingdoms));
             game.session++;
             game.kingdoms.clear();
             game.managed.clear();
+            game.entityLevels.clear();
+            game.performance.reset();
             game.generatedSites.clear();
             game.stateFile = null;
         });
@@ -162,7 +179,9 @@ public final class SovereigntyGame {
     Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
 
     void reloadConfiguration() {
+        var performanceSettings = PerformanceSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
+        performance.apply(performanceSettings);
         invalidatePendingDecisions();
     }
 
@@ -369,7 +388,17 @@ public final class SovereigntyGame {
     }
 
     private void onTick(MinecraftServer server) {
-        if (stateFile == null || server.getTickCount() % 20 != 0) return;
+        if (stateFile == null) return;
+        long started = System.nanoTime();
+        if (server.getTickCount() % 20 == 0) {
+            performance.updateThrottle(server.getTickTimesNanos());
+            tickKingdoms(server);
+        }
+        int updates = tickWorkers(server);
+        performance.recordModTick(System.nanoTime() - started, updates);
+    }
+
+    private void tickKingdoms(MinecraftServer server) {
         if (config.world().automaticSpawn()) spawnFromGeneration(server);
         if (config.world().automaticSpawn() && server.getTickCount() % 200 == 0)
             for (ServerPlayer player : server.getPlayerList().getPlayers()) ensureKingsNearPlayer(player);
@@ -381,7 +410,6 @@ public final class SovereigntyGame {
             if (state.kingUuid == null) continue;
             Villager king = kingEntity(server, state);
             if (king == null) {
-                tickWorkers(server, settings, state, null);
                 notifyTerritory(server, settings.id(), state);
                 continue;
             }
@@ -399,8 +427,8 @@ public final class SovereigntyGame {
                 state.startingRecruitAttempts--;
                 if (recruit(server, settings.id())) state.startingRecruitRemaining--;
             }
-            tickCitizen(server, settings, state, state.kingBehavior, king);
-            tickWorkers(server, settings, state, king);
+            if (state.kingBehavior.hungerDays == 0 || server.getTickCount() % (20 * PerformanceMonitor.HUNGRY_SLOWDOWN) == 0)
+                tickCitizen(server, settings, state, state.kingBehavior, king);
             notifyTerritory(server, settings.id(), state);
             if (server.getTickCount() >= state.nextReviewTick && !state.requestPending) {
                 request(server, settings.id(), state.inbox.isEmpty() ? "Scheduled strategic review." : "New diplomatic correspondence.", null);
@@ -413,18 +441,51 @@ public final class SovereigntyGame {
         }
     }
 
-    private void tickWorkers(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Villager king) {
-        for (CitizenState worker : List.copyOf(state.workers)) {
-            Villager villager = villagerEntity(server, worker.uuid);
-            if (villager != null && villager.isAlive()) {
-                reconcileUpkeep(server, settings, state, worker, villager, king);
-                if (!villager.isAlive()) continue;
-                if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
-                    villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
-                villager.setCustomNameVisible(true);
-                tickCitizen(server, settings, state, worker, villager);
-            }
+    /** Steps the workers that are due this tick, within the per-tick budget. Returns how many were stepped. */
+    private int tickWorkers(MinecraftServer server) {
+        Map<String, ScheduledWorker> candidates = new LinkedHashMap<>();
+        for (var settings : config.kings()) {
+            if (!settings.enabled()) continue;
+            KingdomState state = kingdoms.get(settings.id());
+            if (!stepsWorkers(state)) continue;
+            for (CitizenState worker : state.workers) candidates.put(worker.uuid, new ScheduledWorker(settings, state, worker));
         }
+        long now = server.getTickCount();
+        var settings = performance.settings();
+        List<String> due = performance.scheduler().due(candidates.keySet(), now, settings.citizenUpdatesPerTick(), settings.nearIntervalTicks());
+        for (String uuid : due) {
+            ScheduledWorker scheduled = candidates.get(uuid);
+            // An earlier step this tick may have killed a citizen or ended the reign.
+            if (!stepsWorkers(scheduled.state()) || !scheduled.state().workers.contains(scheduled.worker())) continue;
+            SimulationTier tier = stepWorker(server, scheduled);
+            performance.scheduler().ran(uuid, now, performance.interval(tier, scheduled.worker().hungerDays > 0), tier);
+        }
+        return due.size();
+    }
+
+    private static boolean stepsWorkers(KingdomState state) {
+        return state != null && !state.collapsed && !state.successionPending && state.kingUuid != null;
+    }
+
+    private SimulationTier stepWorker(MinecraftServer server, ScheduledWorker scheduled) {
+        var settings = scheduled.settings();
+        var worker = scheduled.worker();
+        Villager villager = villagerEntity(server, worker.uuid);
+        if (villager == null || !villager.isAlive()) return SimulationTier.UNLOADED;
+        reconcileUpkeep(server, settings, scheduled.state(), worker, villager, kingEntity(server, scheduled.state()));
+        if (!villager.isAlive()) return SimulationTier.UNLOADED;
+        if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
+            villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
+        villager.setCustomNameVisible(true);
+        tickCitizen(server, settings, scheduled.state(), worker, villager);
+        return SimulationTier.classify(true, nearestPlayerDistanceSq(villager), performance.settings().nearDistance());
+    }
+
+    private static double nearestPlayerDistanceSq(Villager villager) {
+        double nearest = Double.POSITIVE_INFINITY;
+        for (ServerPlayer player : ((ServerLevel) villager.level()).players())
+            nearest = Math.min(nearest, villager.distanceToSqr(player));
+        return nearest;
     }
 
     private void tickCitizen(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
@@ -433,7 +494,6 @@ public final class SovereigntyGame {
         BehaviorMachine machine = state.templates.get(citizen.template);
         if (machine == null) return;
         if (citizen.interpreter == null) citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState);
-        if (citizen.hungerDays > 0 && server.getTickCount() % 60 != 0) return;
         try {
             citizen.interpreter.tick((action, args) -> {
                 String key = citizen.interpreter.currentState();
@@ -512,6 +572,7 @@ public final class SovereigntyGame {
     private void onDeath(MinecraftServer server, Villager entity) {
         String uuid = entity.getUUID().toString();
         managed.remove(entity.getUUID());
+        entityLevels.remove(entity.getUUID());
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             if (uuid.equals(state.kingUuid)) {
@@ -658,15 +719,26 @@ public final class SovereigntyGame {
         return villagerEntity(server, state.kingUuid);
     }
 
+    /** The loaded villager, or null when it is not loaded anywhere (which never means it died). */
     Villager villagerEntity(MinecraftServer server, String rawUuid) {
         if (rawUuid == null) return null;
+        UUID uuid;
         try {
-            UUID uuid = UUID.fromString(rawUuid);
-            for (ServerLevel level : server.getAllLevels()) {
-                Entity entity = level.getEntity(uuid);
-                if (entity instanceof Villager villager) return villager;
+            uuid = UUID.fromString(rawUuid);
+        } catch (IllegalArgumentException malformed) {
+            return null;
+        }
+        ResourceKey<Level> known = entityLevels.get(uuid);
+        ServerLevel hinted = known == null ? null : server.getLevel(known);
+        if (hinted != null && hinted.getEntity(uuid) instanceof Villager villager) return villager;
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level == hinted) continue;
+            if (level.getEntity(uuid) instanceof Villager villager) {
+                entityLevels.put(uuid, level.dimension());
+                return villager;
             }
-        } catch (IllegalArgumentException ignored) { }
+        }
+        entityLevels.remove(uuid);
         return null;
     }
 
@@ -975,12 +1047,16 @@ public final class SovereigntyGame {
         }
     }
 
+    /** Snapshots on the server thread; the file is written by the background writer. */
     void save() {
         if (stateFile == null) return;
-        try {
-            WorldStateStore.save(stateFile, kingdoms, System.currentTimeMillis());
-        } catch (IOException exception) {
-            ArtificialSovereignty.LOGGER.error("Failed saving civilization state", exception);
-        }
+        stateWriter.submit(stateFile, WorldStateStore.serialize(kingdoms));
+    }
+
+    String performanceReport(MinecraftServer server) {
+        int pending = (int) kingdoms.values().stream().filter(state -> state.requestPending).count();
+        Runtime runtime = Runtime.getRuntime();
+        return performance.report(server.getTickTimesNanos(), server.tickRateManager().tickrate(), pending,
+            runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory());
     }
 }

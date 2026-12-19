@@ -19,6 +19,11 @@ final class SovereigntyCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal(game.status()), false);
                     return 1;
                 }))
+                .then(Commands.literal("perf").executes(ctx -> {
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    ctx.getSource().sendSuccess(() -> Component.literal(game.performanceReport(ctx.getSource().getServer())), false);
+                    return 1;
+                }))
                 .then(Commands.literal("reload").executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                     try { game.reloadConfiguration(); }
