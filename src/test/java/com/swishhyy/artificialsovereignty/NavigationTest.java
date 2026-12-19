@@ -79,11 +79,12 @@ class NavigationTest {
         memory.observe(FeatureKind.ORE, "gold_ore", 3, 41, 3, OVERWORLD, 1);
         memory.observe(FeatureKind.ORE, "coal_ore", 100, 40, 2, OVERWORLD, 1);
         memory.observe(FeatureKind.ORE, "copper_ore", 2, 40, 2, "minecraft:the_nether", 1);
-        int forgotten = memory.forgetMissing(OVERWORLD, -6, 37, -6, 6, 44, 6, f -> !f.detail.equals("iron_ore"));
+        int forgotten = memory.forgetMissing(OVERWORLD, -6, 37, -6, 6, 44, 6, f -> !f.detail.equals("iron_ore"), 2);
         assertEquals(1, forgotten);
-        assertEquals(List.of("gold_ore", "coal_ore", "copper_ore"), memory.features().stream().map(f -> f.detail).toList());
-        assertEquals(1, memory.forgetMissing(OVERWORLD, -6, 37, -6, 6, 44, 6, f -> false));
-        assertEquals(List.of("coal_ore", "copper_ore"), memory.features().stream().map(f -> f.detail).toList());
+        assertEquals(List.of("gold_ore", "coal_ore", "copper_ore", "depleted iron_ore"), memory.features().stream().map(f -> f.detail).toList());
+        assertEquals(1, memory.forgetMissing(OVERWORLD, -6, 37, -6, 6, 44, 6, f -> f.kind != FeatureKind.ORE, 3));
+        assertEquals(List.of("coal_ore", "copper_ore", "depleted iron_ore", "depleted gold_ore"),
+            memory.features().stream().map(f -> f.detail).toList());
     }
 
     @Test void blocksAreClassifiedWithoutMinecraft() {
@@ -154,7 +155,7 @@ class NavigationTest {
     }
 
     @Test void journeyTurnsWhenStalledAndGivesUpAfterEveryHeading() {
-        var journey = new Journey(List.of(new Point(100, 0)), 1_000);
+        var journey = new Journey(new Point(0, 0), List.of(new Point(100, 0)), 1_000);
         assertEquals(Journey.Progress.ADVANCED, journey.recordDistance(100));
         assertEquals(Journey.Progress.STALLED, journey.recordDistance(99.5), "less than a block is not progress");
         for (int i = 2; i < Journey.STALL_LIMIT; i++) assertEquals(Journey.Progress.STALLED, journey.recordDistance(100));
@@ -167,7 +168,7 @@ class NavigationTest {
     }
 
     @Test void journeyLegsAndTimeout() {
-        var journey = new Journey(List.of(new Point(1, 0), new Point(2, 0)), 2);
+        var journey = new Journey(new Point(0, 0), List.of(new Point(1, 0), new Point(2, 0)), 2);
         assertFalse(journey.finishLeg());
         assertEquals(new Point(2, 0), journey.goal());
         journey.recordDistance(5);
@@ -176,7 +177,7 @@ class NavigationTest {
         journey.recordDistance(3);
         assertTrue(journey.timedOut());
         assertTrue(journey.finishLeg());
-        assertThrows(IllegalArgumentException.class, () -> new Journey(List.of(), 1));
+        assertThrows(IllegalArgumentException.class, () -> new Journey(new Point(0, 0), List.of(), 1));
     }
 
     @Test void placesFieldValidation() {

@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 
@@ -58,24 +59,62 @@ public final class GeographyMemory {
                 return false;
             }
         }
-        if (features.size() >= MAX_FEATURES)
-            features.remove(features.stream().min(Comparator.<Feature>comparingLong(f -> f.lastSeenDay)
-                .thenComparingInt(f -> f.sightings)).orElseThrow());
-        features.add(new Feature(kind, detail, x, y, z, dimension, day));
+        add(new Feature(kind, detail, x, y, z, dimension, day));
         return true;
     }
 
+    /** Remembers a route the kingdom's citizen completed, keyed by where it started. */
+    public void recordRoute(Point from, int x, int y, int z, String dimension, long day) {
+        observe(FeatureKind.ROUTE, "from " + from.x() + "," + from.z(), x, y, z, dimension, day);
+    }
+
+    /** The kingdom's own (not reported) sightings of the given kinds, freshest first, for sharing with another King. */
+    public List<Feature> ownSightings(Set<FeatureKind> kinds, int limit) {
+        return features.stream().filter(f -> f.source == null && kinds.contains(f.kind))
+            .sorted(Comparator.<Feature>comparingLong(f -> f.lastSeenDay).reversed()).limit(limit).toList();
+    }
+
     /**
-     * Forgets features inside a region the kingdom just looked at that are no longer there.
-     * Returns how many were forgotten.
+     * Stores features another King reported. A report never overrides something this kingdom saw more
+     * recently; it only fills gaps or refreshes older knowledge. Returns how many were new.
+     */
+    public int receive(List<Feature> reports, String reporter) {
+        int added = 0;
+        for (Feature report : reports) {
+            Feature known = features.stream().filter(f -> f.sameAs(report.kind, report.detail, report.x, report.z, report.dimension))
+                .findFirst().orElse(null);
+            if (known == null) {
+                add(Feature.reported(report, reporter));
+                added++;
+            } else if (known.lastSeenDay < report.lastSeenDay) {
+                known.see(report.x, report.y, report.z, report.lastSeenDay);
+                known.source = reporter;
+            }
+        }
+        return added;
+    }
+
+    private void add(Feature feature) {
+        if (features.size() >= MAX_FEATURES)
+            features.remove(features.stream().min(Comparator.<Feature>comparingLong(f -> f.lastSeenDay)
+                .thenComparingInt(f -> f.sightings)).orElseThrow());
+        features.add(feature);
+    }
+
+    /**
+     * Forgets features inside a region the kingdom just looked at that are no longer there. Ores and
+     * logs that vanished leave a depleted extraction site behind. Returns how many were forgotten.
      */
     public int forgetMissing(String dimension, int minX, int minY, int minZ, int maxX, int maxY, int maxZ,
-                             Predicate<Feature> stillPresent) {
-        int before = features.size();
-        features.removeIf(f -> f.dimension.equals(dimension)
+                             Predicate<Feature> stillPresent, long day) {
+        List<Feature> gone = features.stream().filter(f -> f.dimension.equals(dimension)
             && f.x >= minX && f.x <= maxX && f.y >= minY && f.y <= maxY && f.z >= minZ && f.z <= maxZ
-            && !stillPresent.test(f));
-        return before - features.size();
+            && !stillPresent.test(f)).toList();
+        features.removeAll(gone);
+        for (Feature f : gone)
+            if (f.kind == FeatureKind.ORE || f.kind == FeatureKind.FOREST)
+                observe(FeatureKind.EXTRACTION, "depleted " + f.detail, f.x, f.y, f.z, f.dimension, day);
+        return gone.size();
     }
 
     public static boolean isStale(long observedDay, long today) {
@@ -98,7 +137,8 @@ public final class GeographyMemory {
                 text.append(f.kind.label()).append(f.detail.equals(f.kind.label()) ? "" : " " + f.detail).append(' ')
                     .append(f.x).append(',').append(f.y).append(',').append(f.z).append(dimensionSuffix(f.dimension))
                     .append(" seen ").append(today - f.lastSeenDay).append("d ago")
-                    .append(isStale(f.lastSeenDay, today) ? " (stale)" : "").append("; "));
+                    .append(isStale(f.lastSeenDay, today) ? " (stale)" : "")
+                    .append(f.source == null ? "" : " (reported by " + f.source + ")").append("; "));
         }
         return text.toString().strip();
     }

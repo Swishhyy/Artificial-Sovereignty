@@ -154,6 +154,8 @@ public final class SovereigntyGame {
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(
+            com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -233,12 +235,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var navigationSettings = com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(navigationSettings);
         invalidatePendingDecisions();
     }
 
@@ -1010,6 +1014,8 @@ public final class SovereigntyGame {
 
     private ActionContext actionContext(MinecraftServer server, ModConfiguration.King settings,
                                         KingdomState state, CitizenState worker, Villager villager) {
+        com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.authorize(villager,
+            pos -> mayEdit(state, (ServerLevel) villager.level(), pos), server.getTickCount());
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos),
             entity -> mayAttack(state, entity),

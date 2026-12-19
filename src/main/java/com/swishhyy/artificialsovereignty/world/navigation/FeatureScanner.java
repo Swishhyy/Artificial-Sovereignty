@@ -44,7 +44,7 @@ final class FeatureScanner {
                 nearest.put(kind + detail, new Sighting(kind, detail, probe.immutable()));
         }
         memory.forgetMissing(dimension, min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ(),
-            feature -> stillPresent(level, feature));
+            feature -> stillPresent(level, feature), day);
         String owner = SovereigntyGame.claimOwnerAt(level, origin);
         if (owner != null && !owner.equals(context.kingId()))
             nearest.put("claim", new Sighting(FeatureKind.CLAIM, owner, origin));
@@ -66,6 +66,7 @@ final class FeatureScanner {
         BlockPos pos = new BlockPos(feature.x, feature.y, feature.z);
         if (!level.hasChunkAt(pos)) return true;
         if (feature.kind == FeatureKind.CLAIM) return feature.detail.equals(SovereigntyGame.claimOwnerAt(level, pos));
+        if (!FeatureKind.isBlockFeature(feature.kind, feature.detail)) return true;
         String id = Terrain.blockId(level, pos);
         return FeatureKind.classify(id) == feature.kind && FeatureKind.detail(feature.kind, id).equals(feature.detail);
     }

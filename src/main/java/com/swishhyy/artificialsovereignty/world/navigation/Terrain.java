@@ -5,6 +5,7 @@ import com.swishhyy.artificialsovereignty.navigation.Point;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Loaded-only terrain reads for navigation. Never reads a position whose chunk is not loaded. */
@@ -36,6 +37,38 @@ final class Terrain {
     static BlockPos surface(ServerLevel level, Point column) {
         if (!active(level, column)) return null;
         return new BlockPos(column.x(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.x(), column.z()), column.z());
+    }
+
+    /** How far above and below the reference height a standing spot is searched for under a ceiling. */
+    private static final int CEILING_SEARCH = 16;
+
+    /**
+     * Standing position in an active column: the surface, or in a dimension with a ceiling (the Nether)
+     * the free spot nearest {@code referenceY}, since its heightmap surface is the bedrock roof. Null when
+     * the column is not active or has no free spot in range.
+     */
+    static BlockPos standing(ServerLevel level, Point column, int referenceY) {
+        if (!level.dimensionType().hasCeiling()) return surface(level, column);
+        if (!active(level, column)) return null;
+        for (int offset = 0; offset <= CEILING_SEARCH; offset++) {
+            for (int y : new int[] {referenceY - offset, referenceY + offset}) {
+                BlockPos feet = new BlockPos(column.x(), y, column.z());
+                if (standable(level, feet)) return feet;
+            }
+        }
+        return null;
+    }
+
+    /** Loaded spot with room for a villager's body above a solid floor. */
+    static boolean standable(ServerLevel level, BlockPos feet) {
+        if (level.isOutsideBuildHeight(feet) || level.isOutsideBuildHeight(feet.above()) || !level.hasChunkAt(feet)) return false;
+        return level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+            && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
+            && level.getBlockState(feet.below()).isSolid();
+    }
+
+    static boolean inWater(ServerLevel level, BlockPos pos) {
+        return level.getFluidState(pos).is(FluidTags.WATER);
     }
 
     /**

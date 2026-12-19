@@ -9,6 +9,8 @@ public final class Feature {
     public long firstSeenDay;
     public long lastSeenDay;
     public int sightings;
+    /** King whose envoy reported this feature; null (and absent in older saves) for the kingdom's own sightings. */
+    public String source;
 
     Feature() {}
 
@@ -18,6 +20,14 @@ public final class Feature {
         this.dimension = dimension;
         this.firstSeenDay = day;
         see(x, y, z, day);
+    }
+
+    /** A copy received from another kingdom, keeping the reporter's age of the sighting. */
+    static Feature reported(Feature original, String reporter) {
+        Feature copy = new Feature(original.kind, original.detail, original.x, original.y, original.z, original.dimension, original.lastSeenDay);
+        copy.firstSeenDay = original.firstSeenDay;
+        copy.source = reporter;
+        return copy;
     }
 
     void see(int x, int y, int z, long day) {

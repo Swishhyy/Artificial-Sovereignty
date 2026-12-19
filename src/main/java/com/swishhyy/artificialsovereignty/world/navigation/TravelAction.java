@@ -24,7 +24,7 @@ public final class TravelAction implements WorldAction {
             Point destination = destination(context, arguments);
             if (Terrain.column(context.actor().blockPosition()).distanceTo(destination) > MAX_DISTANCE)
                 throw new IllegalArgumentException("Destination farther than " + MAX_DISTANCE + " blocks");
-            citizen.journey = new Journey(List.of(destination), TIMEOUT_ATTEMPTS);
+            citizen.journey = new Journey(Terrain.column(context.actor().blockPosition()), List.of(destination), TIMEOUT_ATTEMPTS);
         }
         Point goal = citizen.journey.goal();
         BlockPos arrival = Terrain.surface(context.level(), goal);
