@@ -34,6 +34,11 @@ public final class KingPrompt {
             - observe: scan nearby blocks and inventory, report facts.
             - find_block: block ID, radius 1–16, optional mature=true for crops; remembers position.
             - move_to: target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.
+            - harvest: remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,
+              reserve one seed to replant and carry the drops. Overflow falls at the crop.
+            - trade: king and offer IDs. Approach the other King first and carry payment.
+              Publish or replace all standing offers using "offers":{"sale":{"give":"bread","quantity":1,"receive":"wheat","price":3}}.
+              Use {} to withdraw. Both participants must have real goods and space.
             - mine_block: remembered block or x,y,z; optional block ID verification. Appropriate equipped tool required for hard blocks; produces actual drops.
             - collect_items: optional item ID, picks up nearby dropped items physically.
             - place_block: item ID and remembered block or x,y,z; requires physical block item and valid placement.

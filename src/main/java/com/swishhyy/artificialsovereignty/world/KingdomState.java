@@ -11,6 +11,7 @@ import java.util.Map;
 final class KingdomState {
     public String kingUuid;
     public String kingDimension = "minecraft:overworld";
+    public Map<String, Barter> offers = new HashMap<>();
     public String objective = "";
     public String memory = "";
     public String history = "";

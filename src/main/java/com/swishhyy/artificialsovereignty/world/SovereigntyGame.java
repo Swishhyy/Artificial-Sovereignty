@@ -200,7 +200,6 @@ public final class SovereigntyGame {
             fields.put("model", settings.model());
             fields.put("endpoint", settings.endpoint() == null ? "" : settings.endpoint());
             fields.put("deathPolicy", settings.deathPolicy());
-            fields.put("apiKeyEnvironmentVariable", settings.apiKeyEnvironmentVariable() == null ? "" : settings.apiKeyEnvironmentVariable());
             fields.put("startingVillagers", Integer.toString(settings.startingVillagers()));
             fields.put("startingBread", Integer.toString(settings.startingBread()));
             fields.put("starterBeds", Integer.toString(settings.starterBeds()));
@@ -522,6 +521,7 @@ public final class SovereigntyGame {
             state.memory = "";
             state.knowledgeNotes = "";
             if (!config.world().inheritHistory()) state.history = "";
+            state.offers.clear();
             state.government = new Government();
             state.successionPending = false;
             state.nextReviewTick = server.getTickCount() + 20;
@@ -724,6 +724,19 @@ public final class SovereigntyGame {
     private BehaviorInterpreter.Outcome perform(MinecraftServer server, ModConfiguration.King settings,
             KingdomState state, CitizenState worker, Villager villager, String action, Map<String, String> args) {
         return switch (action) {
+            case "trade" -> {
+                String destination = args.get("king");
+                KingdomState other = kingdoms.get(destination);
+                if (other == null || other == state || other.collapsed
+                    || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
+                    || other.government.hostileTo("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
+                Villager seller = kingEntity(server, other);
+                Barter offer = other.offers.get(args.get("offer"));
+                if (seller == null || seller.level() != villager.level() || offer == null || villager.distanceToSqr(seller) > 16
+                    || !offer.exchange(seller.getInventory(), villager.getInventory())) yield BehaviorInterpreter.Outcome.FAILURE;
+                appendEvent(server, destination, "trade", settings.id() + " accepted " + args.get("offer"));
+                yield BehaviorInterpreter.Outcome.SUCCESS;
+            }
             case "move_to" -> {
                 String target = args.getOrDefault("target", "");
                 if (!target.startsWith("king:")) yield worldAction(server, settings, state, worker, villager, action, args);
@@ -824,6 +837,8 @@ public final class SovereigntyGame {
             + "; recent events: " + state.history + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
+            + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
+                .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + safe(state.inbox.toString(), 2000)
             + "; trigger: " + safe(reason, 500);
         state.requests++;

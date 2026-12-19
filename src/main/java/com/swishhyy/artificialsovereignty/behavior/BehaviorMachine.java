@@ -14,7 +14,7 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     public static final Set<String> PRIMITIVES = Set.of(
         "move_to", "observe", "find_block", "mine_block", "place_block", "craft",
         "attack", "interact", "transfer_items", "equip", "eat", "sleep",
-        "send_message", "wait", "check_condition", "collect_items", "delegate", "build", "unequip"
+        "send_message", "wait", "check_condition", "collect_items", "delegate", "build", "unequip", "trade", "harvest"
     );
 
     public record State(String action, Map<String, String> arguments,

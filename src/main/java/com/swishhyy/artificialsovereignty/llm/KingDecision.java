@@ -14,7 +14,7 @@ public final class KingDecision {
     private static final Gson GSON = new Gson();
     private static final Set<String> FIELDS = Set.of("message", "objective", "memory", "behavior",
         "assignAll", "assignments", "titles", "kingBehavior", "recruit", "recruitTemplate", "government",
-        "diplomacy", "blueprint", "membership", "knowledge");
+        "diplomacy", "blueprint", "membership", "knowledge", "offers");
     private KingDecision() {}
 
     public static JsonObject parse(String raw) {

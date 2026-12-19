@@ -102,11 +102,16 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
 
     public ModConfiguration editKing(String id, String field, String value) {
         if (value == null || value.length() > 256) throw new IllegalArgumentException("Invalid value");
+        if (field.equals("apiKeyEnvironmentVariable"))
+            throw new IllegalArgumentException("Configure secret bindings in the server file");
         var updated = new java.util.ArrayList<King>();
         boolean found = false;
         for (King k : kings) {
             if (!k.id.equals(id)) { updated.add(k); continue; }
             found = true;
+            if ((field.equals("endpoint") || field.equals("provider")) && k.apiKeyEnvironmentVariable != null
+                && !k.apiKeyEnvironmentVariable.isBlank())
+                throw new IllegalArgumentException("Change authenticated providers in the server file");
             if (!Set.of("enabled", "provider", "model", "endpoint", "deathPolicy", "apiKeyEnvironmentVariable", "startingVillagers", "startingBread", "starterBeds").contains(field))
                 throw new IllegalArgumentException("Unsupported editable field");
             if (field.equals("enabled") && !Set.of("true", "false").contains(value))

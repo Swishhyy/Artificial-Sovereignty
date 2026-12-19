@@ -18,6 +18,26 @@ final class PlayerPolicies {
         if (state == null || state.collapsed) return false;
         String name = player.getName().getString();
         MinecraftServer server = player.level().getServer();
+        if (game.configuration().kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return false;
+        if (text.equalsIgnoreCase("offers")) {
+            player.sendSystemMessage(Component.literal(id + " offers " + state.offers));
+            return true;
+        }
+        if (text.startsWith("trade ")) {
+            String key = text.substring(6).trim();
+            Barter offer = state.offers.get(key);
+            Villager seller = game.kingEntity(server, state);
+            if (offer == null || seller == null || seller.level() != player.level()
+                || player.distanceToSqr(seller) > 16 || player.isSpectator()
+                || state.government.hostileTo("player:" + name)) {
+                player.sendSystemMessage(Component.literal("Check the offer ID and approach a friendly King."));
+            } else if (offer.exchange(seller.getInventory(), player.getInventory())) {
+                game.appendEvent(server, id, "trade", name + " accepted " + key);
+                player.sendSystemMessage(Component.literal("Trade completed. Received " + offer.quantity() + " " + offer.give()));
+                game.save();
+            } else player.sendSystemMessage(Component.literal("Trade failed. Check stock and inventory space."));
+            return true;
+        }
         if (text.equalsIgnoreCase("leave")) {
             state.members.remove(name);
             game.appendEvent(server, id, "membership", name + " left the kingdom.");
