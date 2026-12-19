@@ -43,6 +43,10 @@ See [ECONOMY.md](ECONOMY.md#money-wages-and-budgets).
 
 Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) and the per-project scaffold cap (`maxScaffoldBlocks`). Re-read by `/sovereignty reload`. See [CONSTRUCTION.md](CONSTRUCTION.md#server-settings-constructionjson).
 
+## Updates (`updates.json`)
+
+`enabled` (false), `checkOnStartup` (true), `autoInstall` (false), `includePrereleases` (false). Nothing contacts GitHub unless `enabled` is true. The file is re-read by each `/sovereignty update` command. See [UPDATES.md](UPDATES.md).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

@@ -140,6 +140,7 @@ final class SovereigntyCommands {
                 }))
             ));
         KingdomCommand.register(game);
+        UpdateCommand.register();
     }
 
 }

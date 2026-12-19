@@ -17,6 +17,7 @@ Fabric integrated/dedicated server
   ├─ governance/Government: laws, relationships, offices, claims
   ├─ memory/EventJournal: append-only structured events
   ├─ network/: redacted admin view
+  ├─ update/: opt-in GitHub release check, validated download, staging and shutdown-time jar replacement
   └─ client/: admin screen and procedural citizen textures
 ```
 
