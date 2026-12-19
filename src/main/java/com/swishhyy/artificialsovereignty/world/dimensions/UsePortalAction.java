@@ -12,7 +12,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import java.util.Map;
 
 /**
- * use_portal: walks into a nearby nether portal and lets vanilla move the actor once its portal
+ * use_portal: walks into a nearby portal block (nether, end or configured modded portal; not end gateways) and lets vanilla move the actor once its portal
  * cooldown allows. Succeeds when the actor is found in another dimension; never teleports by itself.
  */
 public final class UsePortalAction implements WorldAction {
@@ -85,8 +85,11 @@ public final class UsePortalAction implements WorldAction {
         long day = Portals.day(level);
         memory.entered(citizen.portalDeparture, entry.getX(), entry.getY(), entry.getZ(), here, day);
         BlockPos exit = Portals.nearest(level, context.actor().blockPosition(), ARRIVAL_SEARCH);
-        if (exit != null) memory.exited(here, exit.getX(), exit.getY(), exit.getZ(), citizen.portalDeparture, day);
+        if (exit != null) memory.exited(here, exit.getX(), exit.getY(), exit.getZ(), citizen.portalDeparture, day).kind = Portals.kind(level, exit);
         context.report().accept("Arrived in " + here + " at " + context.actor().blockPosition().toShortString() + ".");
+        // Remembered positions and routes belong to the dimension just left; the same coordinates here are another place.
+        citizen.targetBlock = null;
+        citizen.journey = null;
         clear(citizen);
         return Outcome.SUCCESS;
     }

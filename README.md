@@ -46,6 +46,7 @@ For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md
 
 See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), [reliability and recovery](docs/RELIABILITY.md), [identity and appearance](docs/APPEARANCE.md), and [remaining work](docs/ROADMAP.md).
 See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), [farming, livestock and medical help](docs/FARMING.md), [identity and appearance](docs/APPEARANCE.md), and [remaining work](docs/ROADMAP.md).
+See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), [identity and appearance](docs/APPEARANCE.md), [dimensions](docs/DIMENSIONS.md), and [remaining work](docs/ROADMAP.md).
 
 ## Development
 

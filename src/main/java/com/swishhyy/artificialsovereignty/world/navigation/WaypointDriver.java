@@ -50,6 +50,7 @@ final class WaypointDriver {
         }
         for (Point candidate : WaypointPlanner.candidates(here, goal, journey.heading())) {
             BlockPos feet = Terrain.standing(level, candidate, actor.getBlockY());
+            BlockPos feet = Terrain.surface(level, candidate, actor.getBlockY());
             if (feet == null || Terrain.hazard(level, feet) != null) continue;
             BlockPos cliff = Terrain.cliffOnLine(level, actor.blockPosition(), feet);
             if (cliff != null) {

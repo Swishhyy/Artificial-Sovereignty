@@ -41,6 +41,11 @@ final class Terrain {
 
     /** How far above and below the reference height a standing spot is searched for under a ceiling. */
     private static final int CEILING_SEARCH = 16;
+    /** Like {@link #surface(ServerLevel, Point)}, but works under the nether roof and over the End void, near this height. */
+    static BlockPos surface(ServerLevel level, Point column, int nearY) {
+        if (!active(level, column)) return null;
+        return com.swishhyy.artificialsovereignty.world.dimensions.StandingSpots.find(level, column.x(), column.z(), nearY);
+    }
 
     /**
      * Standing position in an active column: the surface, or in a dimension with a ceiling (the Nether)

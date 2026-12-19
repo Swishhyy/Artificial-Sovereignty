@@ -246,6 +246,25 @@ public final class PrimitiveCatalog {
             + "  King in sight and, inside a foreign claim, containers and beds within 8 blocks. Dated reports appear under reconnaissance.");
         add("pay_tribute", "treaty=<proposer>:<id>. Beside the recipient King, hands over this period's items your kingdom owes under\n"
             + "  that treaty's typed terms from the actor's own inventory; records the payment. Succeeds if already paid this period.");
+        add("throw_eye", "throws one carried ender_eye like a player; the ender eye bearings observation records the compass bearing it flew\n"
+            + "  (degrees clockwise from north, or that it sank close by), never a distance. The real eye shatters or drops (collect_items). One throw per kingdom per 5s.");
+        add("fill_end_portal", "x,y,z (or remembered=true) of an empty end_portal_frame, else nearest within radius 1-8 (default 6). Sets one carried\n"
+            + "  ender_eye via vanilla; the portal opens when the ring is full. Frames outside your claim are allowed if dimensions.json permits.");
+        add("use_bucket", "operation=fill (empty bucket from a water/lava source) or empty (item water_bucket default, or lava_bucket) at x,y,z or\n"
+            + "  remembered position. Vanilla rules: water evaporates in the nether; flowing water onto a lava source makes obsidian. Needs edit rights.");
+        add("barter_piglin", "optional radius 1-16 (default 8). Walks to the nearest visible adult piglin with empty hands and tosses it one\n"
+            + "  carried gold_ingot; vanilla bartering drops random loot near it a few seconds later (collect_items).\n"
+            + "  Other dimensions: check_condition also accepts lava_nearby (radius 1-8, default 4), mob_nearby (entity ID, radius 1-32,\n"
+            + "  default 16) and in_dimension (dimension, e.g. the_nether). Outside the home claim, citizens may edit blocks in\n"
+            + "  other dimensions only as dimensions.json allows (default: within 96 blocks of a portal you travelled through there; never in the End).\n"
+            + "  travel/explore stand near the walker's own height under the nether roof and skip End void; explore also records\n"
+            + "  structure blocks (fortress, bastion, end_portal_frame, end_city, spawner, ruined_portal). The End is one-way until its\n"
+            + "  exit portal is active (after the dragon dies); use_portal ignores end gateways (they stay inside the End).");
+        add("loom_banner", "optional pattern (vanilla loom pattern) and color (dye); without them, the next layer of your identity\n"
+            + "  banner. At a loom (x,y,z or nearest within radius 1-8, default 6), uses one carried dye of that color on a carried banner\n"
+            + "  (max 6 layers); patterns such as creeper, skull, flower, globe need their pattern item carried (not used up).");
+        add("place_banner", "x,y,z or remembered position; places one carried banner (your finished identity banner if you have one,\n"
+            + "  else any; any=true allows any) standing on a floor or hung on a wall beside it. Needs edit rights.");
     }
 
     private PrimitiveCatalog() {}

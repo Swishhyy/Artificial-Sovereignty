@@ -55,6 +55,10 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 
 `warfare.json` controls friendly fire, war destruction, plunder, prisoners and territory transfer; destruction and plunder are off by default. See [WARFARE.md](WARFARE.md#warfarejson). `succession.json` controls succession modes, successor models, instability, reserved King slots, secession, mergers and re-founding; everything that can split or merge kingdoms is off by default. See [GOVERNMENT.md](GOVERNMENT.md#successionjson). Both are re-read by `/sovereignty reload`.
 
+## Dimensions (`dimensions.json`)
+
+Where citizens may edit blocks outside their home dimension (`foreignEdits`: `none`, `near_portals` (default) or `anywhere`; `outpostRadius` 96), whether they may fill end portal frames outside their claim (`endPortalFrames`, true), extra modded portal block ids (`portalBlocks`) and the dimensions where nether portals may be lit (`netherPortalDimensions`). Re-read by `/sovereignty reload`. Protected areas and other claims always apply. See [DIMENSIONS.md](DIMENSIONS.md#dimensionsjson).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

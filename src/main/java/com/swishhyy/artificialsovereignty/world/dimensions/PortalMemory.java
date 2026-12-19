@@ -76,7 +76,8 @@ public final class PortalMemory {
     public String render(long today) {
         StringBuilder text = new StringBuilder();
         list().stream().sorted(Comparator.<KnownPortal>comparingLong(p -> p.lastSeenDay).reversed()).limit(RENDERED_PORTALS).forEach(p ->
-            text.append(shortName(p.dimension)).append(' ').append(p.x).append(',').append(p.y).append(',').append(p.z)
+            text.append(p.kind == null || p.kind.equals("minecraft:nether_portal") ? "" : shortName(p.kind) + " ")
+                .append(shortName(p.dimension)).append(' ').append(p.x).append(',').append(p.y).append(',').append(p.z)
                 .append(" -> ").append(p.destination == null ? "untraversed" : shortName(p.destination))
                 .append(p.uses == 0 ? "" : ", used " + p.uses + "x")
                 .append(", seen ").append(today - p.lastSeenDay).append("d ago; "));

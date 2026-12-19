@@ -58,6 +58,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | check_condition | condition=inventory/hungry/has_bed/health_below/hostile_nearby/block, or hydrated/mature (position), night, time_between (from,to), alarm |
 | hold_formation, escort, scout, request_reinforcement, answer_alert, equip_offhand, drink, throw_potion, hand_over, raze, plunder, besiege, capture | squad formations, escorts, scouting, reinforcement alerts, shields, potions, equipment hand-over and the war-only acts; see [WARFARE.md](WARFARE.md#primitives) |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also alert (optional radius) and objective (optional place/king) for military orders |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also lava_nearby, mob_nearby (entity) and in_dimension (dimension), see [DIMENSIONS.md](DIMENSIONS.md) |
 | delegate | citizen UUID and template ID |
 | check_condition | condition plus its arguments; see [Conditions](#conditions) |
 | delegate | citizen UUID and template ID; only the King or an officer of that citizen's department (see [Delegation](#delegation)) |
@@ -114,6 +115,12 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | escort_prisoner | optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both stand inside |
 | scout | optional radius 8–24; counts foreign citizens, armed ones and players in line of sight; see [DIPLOMACY.md](DIPLOMACY.md#reconnaissance) |
 | pay_tribute | treaty=<proposer>:<id>; beside the recipient King, hands over this period's owed items; see [DIPLOMACY.md](DIPLOMACY.md#tribute) |
+| throw_eye | throws one carried ender_eye; records only its flight bearing (or that it sank nearby) in the `ender eye bearings` observation; see [DIMENSIONS.md](DIMENSIONS.md) |
+| fill_end_portal | x,y,z, remembered=true or nearest empty end_portal_frame within radius 1–8; sets one carried ender_eye through vanilla |
+| use_bucket | operation=fill (empty bucket from a fluid source) or empty (item water_bucket/lava_bucket) at a position; vanilla bucket rules |
+| barter_piglin | optional radius 1–16; tosses one carried gold_ingot to the nearest visible adult piglin; loot drops nearby |
+| loom_banner | at a loom, adds one layer (pattern+color, or the next layer of the identity banner) to a carried banner using one carried dye; see [APPEARANCE.md](APPEARANCE.md#banners) |
+| place_banner | x,y,z or remembered; places one carried banner (the finished identity banner unless any=true) on a floor or wall; needs edit rights |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Blueprints may also declare params and include other blueprints as parts (see [CONSTRUCTION.md](CONSTRUCTION.md#parameters-parts-scale-and-substitution)). Example:
 

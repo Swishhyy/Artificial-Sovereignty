@@ -80,6 +80,8 @@ public final class CitizenState {
     public transient long idleCountedAt = -1;
     /** Temporary blocks, placed vehicle and pursuit of navigation primitives; null until first used. */
     public com.swishhyy.artificialsovereignty.world.navigation.NavigationRecord navigation;
+    /** Personal name the King gave this citizen; null when none (and in older saves). */
+    public String givenName;
 
     public void assign(String template) {
         assign(template, null);

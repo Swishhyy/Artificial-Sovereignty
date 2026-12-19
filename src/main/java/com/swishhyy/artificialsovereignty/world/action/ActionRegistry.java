@@ -119,6 +119,12 @@ public final class ActionRegistry {
         register("escort_prisoner", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
         register("reconnoiter", new com.swishhyy.artificialsovereignty.world.diplomacy.ReconnoiterAction());
         register("pay_tribute", new com.swishhyy.artificialsovereignty.world.diplomacy.PayTributeAction());
+        register("throw_eye", new com.swishhyy.artificialsovereignty.world.dimensions.ThrowEyeAction());
+        register("fill_end_portal", new com.swishhyy.artificialsovereignty.world.dimensions.FillEndPortalAction());
+        register("use_bucket", new com.swishhyy.artificialsovereignty.world.dimensions.UseBucketAction());
+        register("barter_piglin", new com.swishhyy.artificialsovereignty.world.dimensions.BarterPiglinAction());
+        register("loom_banner", new com.swishhyy.artificialsovereignty.world.identity.LoomBannerAction());
+        register("place_banner", new com.swishhyy.artificialsovereignty.world.identity.PlaceBannerAction());
     }
 
     private ActionRegistry() {}

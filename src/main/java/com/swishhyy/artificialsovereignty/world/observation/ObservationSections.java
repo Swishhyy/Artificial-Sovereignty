@@ -84,6 +84,11 @@ public final class ObservationSections {
                 king -> context.kingdoms().get(king) == null ? null : context.kingdoms().get(king).relations().foreign()));
         register("reconnaissance", 1000, context -> context.kingdom().relations == null ? null
             : context.kingdom().relations().foreign().reconnaissance(context.day()));
+        register("citizens abroad", com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation::render);
+        register("citizen names", 600, com.swishhyy.artificialsovereignty.world.identity.CitizenNamesObservation::render);
+        register("ender eye bearings", 600, context -> context.kingdom().eyeBearings == null ? null
+            : context.kingdom().eyeBearings.render(context.day()));
     }
 
     private ObservationSections() {}

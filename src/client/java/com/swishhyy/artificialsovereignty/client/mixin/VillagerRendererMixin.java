@@ -5,6 +5,11 @@ import com.swishhyy.artificialsovereignty.client.skin.CitizenAppearance;
 import com.swishhyy.artificialsovereignty.client.skin.AppearanceBook;
 
 import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
+import com.swishhyy.artificialsovereignty.identity.ArmorColors;
+import com.swishhyy.artificialsovereignty.identity.Outfit;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.component.DyedItemColor;
 import com.swishhyy.artificialsovereignty.identity.Palette;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
@@ -41,11 +46,26 @@ public abstract class VillagerRendererMixin {
     private static CitizenAppearance.Skin sovereignty$skinOf(Villager entity) {
         boolean armed = sovereignty$isWeapon(entity.getMainHandItem());
         AppearanceBook.Entry entry = AppearanceBook.get(entity.getUUID());
-        if (entry != null) return CitizenAppearance.Skin.of(entity.getUUID(), entry.role().armed(armed), entry.primary(), entry.secondary());
+        if (entry != null) return CitizenAppearance.Skin.of(entity.getUUID(), entry.role().armed(armed), entry.primary(), entry.secondary(),
+            AppearanceBook.outfit(entity.getUUID()), sovereignty$armor(entity));
         String name = entity.getCustomName() == null ? "" : entity.getCustomName().getString();
         if (!name.startsWith("AS ")) return null;
         AppearanceRole role = name.startsWith("AS King ") ? AppearanceRole.ROYAL : AppearanceRole.COMMONER.armed(armed);
-        return CitizenAppearance.Skin.of(entity.getUUID(), role, Palette.NO_COLOR, Palette.NO_COLOR);
+        return CitizenAppearance.Skin.of(entity.getUUID(), role, Palette.NO_COLOR, Palette.NO_COLOR, Outfit.PLAIN, sovereignty$armor(entity));
+    }
+
+    /** Armor the server synced into the villager's equipment slots, as paint colors. */
+    @Unique
+    private static CitizenAppearance.Armor sovereignty$armor(Villager entity) {
+        return new CitizenAppearance.Armor(sovereignty$color(entity.getItemBySlot(EquipmentSlot.HEAD)),
+            sovereignty$color(entity.getItemBySlot(EquipmentSlot.CHEST)), sovereignty$color(entity.getItemBySlot(EquipmentSlot.LEGS)),
+            sovereignty$color(entity.getItemBySlot(EquipmentSlot.FEET)));
+    }
+
+    @Unique
+    private static int sovereignty$color(ItemStack stack) {
+        if (stack.isEmpty()) return ArmorColors.NONE;
+        return ArmorColors.of(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(), DyedItemColor.getOrDefault(stack, DyedItemColor.LEATHER_COLOR));
     }
 
     @Unique

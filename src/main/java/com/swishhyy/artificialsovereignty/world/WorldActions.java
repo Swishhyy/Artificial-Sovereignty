@@ -538,6 +538,11 @@ final class WorldActions {
                 e -> e != actor && e.isAlive() && mayAttack.test(e)
                     && (!args.containsKey("name") || args.get("name").equals(e.getName().getString()))).isEmpty();
             case "hungry" -> citizen.hungerDays > 0;
+            case "lava_nearby" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.lavaNearby(level, actor,
+                number(args, "radius", 4, 1, com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.MAX_LAVA_RADIUS));
+            case "mob_nearby" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.mobNearby(level, actor, args.get("entity"),
+                number(args, "radius", 16, 1, com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.MAX_MOB_RADIUS));
+            case "in_dimension" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.inDimension(level, args.get("dimension"));
             case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
             case "alert", "objective" -> com.swishhyy.artificialsovereignty.world.military.MilitaryConditions.test(args.get("condition"), actor, args);
             default -> throw new IllegalArgumentException("unknown condition '" + args.get("condition") + "'");
