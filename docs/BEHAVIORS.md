@@ -174,6 +174,7 @@ Shared memory: `set_var` with `scope=department` writes variables shared by the 
 | relation | king, status=neutral/peaceful/allied/hostile | your stance toward that King is that status |
 | emergency | none | the kingdom, or the citizen's department, is in an emergency |
 | has_task | none | the citizen holds a claimed task |
+| hurt_recently | seconds 1-60 (default 10) | the citizen took damage from anything within that many seconds (not saved; a restart forgets it) |
 
 Publishing checks each primitive's and condition's arguments: required keys, whole-number ranges, closed choices, coordinates given together, and that literal item, block and entity IDs exist in the running game. Values containing `${...}` are checked when they run. A rejected template is reported with the state, the field, the broken rule and a corrected example. Templates already saved are only re-checked for structure at load, so rules added later never remove them.
 
@@ -334,6 +335,8 @@ Kings can tell each other what their own citizens saw:
 ```
 
 Up to 32 of the sender's own sightings of those kinds, freshest first, are copied into the other kingdom's memory as `reported by king_1`, keeping the reporter's age of each sighting. A report never overrides something the receiver saw more recently, and reported features are never passed on again. In messenger mode the two Kings must stand together, as for treaties. The receiver gets an inbox note; both chronicles record it. The sender chooses only kinds and a count, never positions, so a King cannot invent geography; it can, however, decline to share or share selectively.
+
+Self-protection is behavior the King writes: for example an interrupt on `hurt_recently` or `health_below` that runs `retreat`, `eat`, `treat` or `travel` to a remembered shelter, without a strategic request per hit. The only involuntary reflexes are in [SETTLEMENT.md](SETTLEMENT.md#survival-reflexes-survivaljson): stepping out of lava or fire and eating carried food when badly hurt.
 
 `retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
 ## Gathering, farming and livestock

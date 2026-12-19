@@ -51,6 +51,10 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 - `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
 - `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
 
+## Settlement (`settlement.json`) and survival (`survival.json`)
+
+`settlement.json`: `minKingdomSeparation` (256 blocks, 0-4096, 0 = off), `scoutingDays` (1, 0-7, 0 = found the claim at the spawn point at once) and `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true) and `eatBelowHealth` (6, 0-19, 0 = off). Both are re-read by `/sovereignty reload` and editable from the operator panel. See [SETTLEMENT.md](SETTLEMENT.md).
+
 ## Warfare (`warfare.json`) and succession (`succession.json`)
 
 `warfare.json` controls friendly fire, war destruction, plunder, prisoners and territory transfer; destruction and plunder are off by default. See [WARFARE.md](WARFARE.md#warfarejson). `succession.json` controls succession modes, successor models, instability, reserved King slots, secession, mergers and re-founding; everything that can split or merge kingdoms is off by default. See [GOVERNMENT.md](GOVERNMENT.md#successionjson). Both are re-read by `/sovereignty reload`.
