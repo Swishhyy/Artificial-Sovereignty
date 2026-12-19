@@ -1,0 +1,30 @@
+package com.swishhyy.artificialsovereignty.world;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
+
+/** Persistent identity, assignment and housing; transient action execution state. */
+final class CitizenState {
+    public String uuid;
+    public String template;
+    public String title = "Citizen";
+    public String bed;
+    public String bedDimension;
+    public int hungerDays;
+    public boolean completed;
+    public transient BehaviorInterpreter interpreter;
+    public transient int waiting;
+    public transient long lastSpoken;
+    public transient Long targetBlock;
+    public transient int actionTicks;
+    public transient String currentAction;
+    public transient long lastObservation;
+
+    void assign(String template) {
+        this.template = template;
+        completed = false;
+        interpreter = null;
+        waiting = 0;
+        actionTicks = 0;
+        targetBlock = null;
+    }
+}

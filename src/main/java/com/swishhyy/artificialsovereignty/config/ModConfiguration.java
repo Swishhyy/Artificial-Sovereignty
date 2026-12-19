@@ -15,7 +15,21 @@ import java.util.Set;
  * Server-owned configuration. Secrets are looked up in environment variables, not serialized.
  * The example King is disabled to prevent unexpected paid inference.
  */
-public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
+public record ModConfiguration(Rules rules, Limits limits, List<King> kings, WorldRules world) {
+    public ModConfiguration(Rules rules, Limits limits, List<King> kings) {
+        this(rules, limits, kings, WorldRules.defaults());
+    }
+
+    public ModConfiguration { if (world == null) world = WorldRules.defaults(); }
+
+    public record ProtectedArea(String dimension, int x, int z, int radius) {}
+
+    public record WorldRules(boolean allowWorldEdits, int maxClaimRadius, boolean inheritHistory,
+                             boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas) {
+        public static WorldRules defaults() {
+            return new WorldRules(true, 64, true, true, "instant", List.of());
+        }
+    }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Set<String> PROVIDERS = Set.of(
         "ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli"
@@ -72,11 +86,18 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
                 || rules.minimumBedLight < 0 || rules.minimumBedLight > 15) {
             throw new IllegalArgumentException("Invalid economy/housing rules");
         }
-        if (limits.maxTotalVillagers < 1 || limits.maxVillagersPerKing < 1
-                || limits.maxRequestsPerMinute < 1 || limits.reviewIntervalDays < 1
+        if (limits.maxTotalVillagers < 1 || limits.maxTotalVillagers > 4096 || limits.maxVillagersPerKing < 1 || limits.maxVillagersPerKing > limits.maxTotalVillagers
+                || limits.maxRequestsPerMinute < 1 || limits.maxRequestsPerMinute > 60 || limits.reviewIntervalDays < 1
                 || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128) {
             throw new IllegalArgumentException("Invalid simulation limits");
         }
+        if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256
+                || !Set.of("instant", "messenger").contains(config.world.communication)
+                || config.world.protectedAreas == null || config.world.protectedAreas.size() > 256)
+            throw new IllegalArgumentException("Invalid world settings");
+        for (var area : config.world.protectedAreas)
+            if (area == null || area.dimension == null || area.radius < 0 || area.radius > 10000)
+                throw new IllegalArgumentException("Invalid protected area");
         var ids = new java.util.HashSet<String>();
         for (King king : config.kings) {
             Objects.requireNonNull(king, "king");
@@ -86,7 +107,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
             }
             if (!PROVIDERS.contains(king.provider)
                     || king.model == null || king.model.isBlank()
-                    || king.startingVillagers < 1 || king.startingBread < 0
+                    || king.startingVillagers < 1 || king.startingVillagers > limits.maxVillagersPerKing || king.startingBread < 0 || king.startingBread > 512
                     || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);
             }

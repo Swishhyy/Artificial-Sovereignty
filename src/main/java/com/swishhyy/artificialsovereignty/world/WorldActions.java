@@ -1,0 +1,351 @@
+package com.swishhyy.artificialsovereignty.world;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
+import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.phys.AABB;
+
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+/** Bounded, local, synchronous primitives. No model or command execution. */
+final class WorldActions {
+    private final ServerLevel level;
+    private final Villager actor;
+    private final CitizenState citizen;
+    private final Villager king;
+    private final Predicate<BlockPos> mayEdit;
+    private final Predicate<LivingEntity> mayAttack;
+    private final Consumer<String> report;
+
+    WorldActions(Villager actor, CitizenState citizen, Villager king,
+                 Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report) {
+        this.level = (ServerLevel) actor.level();
+        this.actor = actor;
+        this.citizen = citizen;
+        this.king = king;
+        this.mayEdit = mayEdit;
+        this.mayAttack = mayAttack;
+        this.report = report;
+    }
+
+    Outcome perform(String action, Map<String, String> args) {
+        try {
+            return switch (action) {
+                case "find_block" -> find(args);
+                case "move_to" -> move(args);
+                case "observe" -> observe();
+                case "mine_block" -> mine(args);
+                case "place_block" -> place(args);
+                case "collect_items" -> collect(args);
+                case "craft" -> craft(args);
+                case "transfer_items" -> transfer(args);
+                case "equip" -> equip(args);
+                case "eat" -> eat();
+                case "sleep" -> sleep();
+                case "attack" -> attack(args);
+                case "interact" -> interact(args);
+                case "check_condition" -> check(args);
+                default -> Outcome.FAILURE;
+            };
+        } catch (IllegalArgumentException exception) {
+            return Outcome.FAILURE;
+        }
+    }
+
+    private static Identifier id(String value) {
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
+        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+    }
+
+    private static Item item(String value) {
+        Item item = BuiltInRegistries.ITEM.getValue(id(value));
+        if (item == null || item == Items.AIR) throw new IllegalArgumentException("Unknown item");
+        return item;
+    }
+
+    private static Block block(String value) {
+        Block block = BuiltInRegistries.BLOCK.getValue(id(value));
+        if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("Unknown block");
+        return block;
+    }
+
+    private int number(Map<String, String> args, String key, int fallback, int min, int max) {
+        int result = args.containsKey(key) ? Integer.parseInt(args.get(key)) : fallback;
+        if (result < min || result > max) throw new IllegalArgumentException("Out of range");
+        return result;
+    }
+
+    private boolean loaded(BlockPos pos) {
+        return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos);
+    }
+
+    private BlockPos position(Map<String, String> args) {
+        if (args.containsKey("x") && args.containsKey("y") && args.containsKey("z")) {
+            return new BlockPos(Integer.parseInt(args.get("x")), Integer.parseInt(args.get("y")), Integer.parseInt(args.get("z")));
+        }
+        if (citizen.targetBlock == null) throw new IllegalArgumentException("No remembered target");
+        return BlockPos.of(citizen.targetBlock);
+    }
+
+    private boolean near(BlockPos pos, double distance) {
+        return actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= distance * distance;
+    }
+
+    private Outcome navigate(BlockPos pos, double range) {
+        if (!loaded(pos) || !near(pos, 64)) return Outcome.FAILURE;
+        if (near(pos, range)) return Outcome.SUCCESS;
+        return actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)
+            ? Outcome.RUNNING : Outcome.FAILURE;
+    }
+
+    private Outcome find(Map<String, String> args) {
+        Block target = block(args.get("block"));
+        int radius = number(args, "radius", 8, 1, 16);
+        BlockPos center = actor.blockPosition();
+        BlockPos closest = null;
+        double best = Double.MAX_VALUE;
+        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -4, -radius), center.offset(radius, 4, radius))) {
+            if (!loaded(probe) || !level.getBlockState(probe).is(target)) continue;
+            if ("true".equals(args.get("mature")) && target instanceof CropBlock crop && !crop.isMaxAge(level.getBlockState(probe))) continue;
+            double distance = actor.distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
+            if (distance < best) {
+                best = distance;
+                closest = probe.immutable();
+            }
+        }
+        citizen.targetBlock = closest == null ? null : closest.asLong();
+        return closest == null ? Outcome.FAILURE : Outcome.SUCCESS;
+    }
+
+    private Outcome move(Map<String, String> args) {
+        String target = args.getOrDefault("target", "block");
+        if (target.equals("king")) {
+            if (king == null || king.level() != level) return Outcome.FAILURE;
+            return navigate(king.blockPosition(), 3);
+        }
+        if (target.equals("nearest_player")) {
+            ServerPlayer p = level.getServer().getPlayerList().getPlayers().stream()
+                .filter(player -> player.level() == level && actor.distanceToSqr(player) <= 4096)
+                .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+            return p == null ? Outcome.FAILURE : navigate(p.blockPosition(), 3);
+        }
+        if ("bed".equals(target) && citizen.bed != null) return navigate(BlockPos.of(Long.parseLong(citizen.bed)), 2);
+        return navigate(position(args), 2.5);
+    }
+
+    private Outcome observe() {
+        Map<String, Integer> blocks = new TreeMap<>();
+        BlockPos origin = actor.blockPosition();
+        for (BlockPos p : BlockPos.betweenClosed(origin.offset(-6,-2,-6), origin.offset(6,3,6))) {
+            if (!loaded(p)) continue;
+            var state = level.getBlockState(p);
+            if (!state.isAir()) blocks.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), 1, Integer::sum);
+        }
+        report.accept("At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory()));
+        return Outcome.SUCCESS;
+    }
+
+    static String describe(Container inventory) {
+        Map<String, Integer> counts = new TreeMap<>();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack s = inventory.getItem(i);
+            if (!s.isEmpty()) counts.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+        }
+        return counts.toString();
+    }
+
+    private Outcome mine(Map<String, String> args) {
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        var state = level.getBlockState(pos);
+        if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) return Outcome.FAILURE;
+        if (args.containsKey("block") && !state.is(block(args.get("block")))) return Outcome.FAILURE;
+        if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        // Mining is paced, never an instantaneous bulk edit.
+        if (citizen.actionTicks < Math.max(1, Math.min(15, (int) Math.ceil(state.getDestroySpeed(level, pos) * 2)))) return Outcome.RUNNING;
+        boolean removed = level.destroyBlock(pos, true, actor);
+        return removed ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+
+    private Outcome place(Map<String, String> args) {
+        Item item = item(args.get("item"));
+        if (!(item instanceof BlockItem blockItem) || PhysicalInventory.count(actor.getInventory(), item) < 1) return Outcome.FAILURE;
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).isAir()) return Outcome.FAILURE;
+        if (actor.blockPosition().equals(pos) || actor.blockPosition().above().equals(pos)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        Block block = blockItem.getBlock();
+        var state = block.defaultBlockState();
+        if (block instanceof BedBlock) {
+            Direction direction = Direction.NORTH;
+            BlockPos head = pos.relative(direction);
+            if (!loaded(head) || !mayEdit.test(head) || !level.getBlockState(head).isAir()
+                || !level.getBlockState(pos.below()).isSolid() || !level.getBlockState(head.below()).isSolid()) return Outcome.FAILURE;
+            var footState = state.setValue(BedBlock.FACING, direction).setValue(BedBlock.PART, BedPart.FOOT);
+            var headState = footState.setValue(BedBlock.PART, BedPart.HEAD);
+            if (!level.setBlock(pos, footState, 2)) return Outcome.FAILURE;
+            if (!level.setBlock(head, headState, 3)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                return Outcome.FAILURE;
+            }
+        } else {
+            if (!state.canSurvive(level, pos) || !level.setBlock(pos, state, 3)) return Outcome.FAILURE;
+        }
+        PhysicalInventory.take(actor.getInventory(), item, 1);
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome collect(Map<String, String> args) {
+        Item filter = args.containsKey("item") ? item(args.get("item")) : null;
+        var nearby = level.getEntitiesOfClass(ItemEntity.class, actor.getBoundingBox().inflate(8),
+            e -> e.isAlive() && (filter == null || e.getItem().is(filter)));
+        ItemEntity closest = nearby.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+        if (closest == null) return Outcome.FAILURE;
+        if (actor.distanceToSqr(closest) > 4) return navigate(closest.blockPosition(), 1.5);
+        var stack = closest.getItem();
+        // Never strip item components from special stacks: only ordinary default stacks are handled.
+        if (!ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem()))) return Outcome.FAILURE;
+        int take = Math.min(stack.getCount(), PhysicalInventory.capacity(actor.getInventory(), stack.getItem()));
+        if (take <= 0 || !PhysicalInventory.put(actor.getInventory(), stack.getItem(), take)) return Outcome.FAILURE;
+        stack.shrink(take);
+        if (stack.isEmpty()) closest.discard();
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome craft(Map<String, String> args) {
+        String name = id(args.get("item")).getPath();
+        var recipe = SurvivalRecipes.RECIPES.get(name);
+        if (recipe == null) return Outcome.FAILURE;
+        if (recipe.table()) {
+            boolean table = false;
+            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
+                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
+            if (!table) return Outcome.FAILURE;
+        }
+        var inventory = actor.getInventory();
+        Item output = item(name);
+        if (PhysicalInventory.capacity(inventory, output) < recipe.output()) return Outcome.FAILURE;
+        for (var ingredient : recipe.inputs().entrySet())
+            if (PhysicalInventory.count(inventory, item(ingredient.getKey())) < ingredient.getValue()) return Outcome.FAILURE;
+        for (var ingredient : recipe.inputs().entrySet())
+            PhysicalInventory.take(inventory, item(ingredient.getKey()), ingredient.getValue());
+        PhysicalInventory.put(inventory, output, recipe.output());
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome transfer(Map<String, String> args) {
+        Item item = item(args.get("item"));
+        int count = number(args, "count", 1, 1, 64);
+        Container other;
+        if ("chest".equals(args.get("target"))) {
+            BlockPos pos = position(args);
+            if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+            Outcome approach = navigate(pos, 3);
+            if (approach != Outcome.SUCCESS) return approach;
+            if (!(level.getBlockEntity(pos) instanceof Container container)) return Outcome.FAILURE;
+            other = container;
+        } else {
+            if (king == null || king == actor || king.level() != level) return Outcome.FAILURE;
+            Outcome approach = navigate(king.blockPosition(), 3);
+            if (approach != Outcome.SUCCESS) return approach;
+            other = king.getInventory();
+        }
+        Container own = actor.getInventory();
+        boolean success = "take".equals(args.get("direction"))
+            ? PhysicalInventory.transfer(other, own, item, count)
+            : PhysicalInventory.transfer(own, other, item, count);
+        return success ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+
+    private Outcome equip(Map<String, String> args) {
+        Item item = item(args.get("item"));
+        if (!actor.getMainHandItem().isEmpty() || !PhysicalInventory.take(actor.getInventory(), item, 1)) return Outcome.FAILURE;
+        actor.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome eat() {
+        if (!PhysicalInventory.take(actor.getInventory(), Items.BREAD, 1)) return Outcome.FAILURE;
+        citizen.hungerDays = 0;
+        actor.heal(2);
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome sleep() {
+        if (citizen.bed == null) return Outcome.FAILURE;
+        BlockPos pos = BlockPos.of(Long.parseLong(citizen.bed));
+        if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 2);
+        if (approach != Outcome.SUCCESS) return approach;
+        // The vanilla villager brain handles actual sleep when it has a home POI.
+        return Outcome.SUCCESS;
+    }
+
+    private Outcome interact(Map<String, String> args) {
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        String operation = args.get("operation");
+        if ("till".equals(operation)) {
+            if (!level.getBlockState(pos.above()).isAir() || !(level.getBlockState(pos).is(Blocks.DIRT) || level.getBlockState(pos).is(Blocks.GRASS_BLOCK))) return Outcome.FAILURE;
+            return level.setBlock(pos, Blocks.FARMLAND.defaultBlockState(), 3) ? Outcome.SUCCESS : Outcome.FAILURE;
+        }
+        if ("plant_wheat".equals(operation)) {
+            if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)
+                || PhysicalInventory.count(actor.getInventory(), Items.WHEAT_SEEDS) == 0) return Outcome.FAILURE;
+            if (!level.setBlock(pos, Blocks.WHEAT.defaultBlockState(), 3)) return Outcome.FAILURE;
+            PhysicalInventory.take(actor.getInventory(), Items.WHEAT_SEEDS, 1);
+            return Outcome.SUCCESS;
+        }
+        return Outcome.FAILURE;
+    }
+
+    private Outcome check(Map<String, String> args) {
+        boolean result = switch (args.getOrDefault("condition", "inventory")) {
+            case "inventory" -> PhysicalInventory.count(actor.getInventory(), item(args.get("item"))) >= number(args, "count", 1, 1, 512);
+            case "has_bed" -> citizen.bed != null;
+            case "hungry" -> citizen.hungerDays > 0;
+            case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
+            default -> false;
+        };
+        return result ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+
+    private Outcome attack(Map<String, String> args) {
+        var targets = level.getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(32),
+            e -> e != actor && e.isAlive() && mayAttack.test(e)
+                && (!args.containsKey("name") || args.get("name").equals(e.getName().getString())));
+        LivingEntity target = targets.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+        if (target == null) return Outcome.FAILURE;
+        if (actor.distanceToSqr(target) > 6.25) return navigate(target.blockPosition(), 2);
+        if (!actor.hasLineOfSight(target)) return Outcome.FAILURE;
+        return target.hurtServer(level, actor.damageSources().mobAttack(actor), 2.0f) ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+}
