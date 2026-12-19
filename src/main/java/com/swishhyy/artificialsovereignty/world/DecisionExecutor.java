@@ -25,8 +25,13 @@ final class DecisionExecutor {
 
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
-    void apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
+    /** Why a decision was rejected; {@code beforeMutation} means only parsing/validation failed and nothing changed. */
+    record Rejection(String reason, boolean beforeMutation) {}
+
+    /** Returns null when the decision was applied. */
+    Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
+        boolean validated = false;
         try {
             JsonObject response = KingDecision.parse(raw);
             var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
@@ -56,6 +61,7 @@ final class DecisionExecutor {
                 DecisionHandler handler = DecisionHandlers.get(entry.getKey());
                 if (handler != null) appliers.add(handler.prepare(context, entry.getValue()));
             }
+            validated = true;
             if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
                 StringBuilder notes = new StringBuilder();
@@ -133,6 +139,7 @@ final class DecisionExecutor {
             if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
+            return null;
         } catch (RuntimeException exception) {
             state.failedRequests++;
             state.nextReviewTick = server.getTickCount() + 1200;
@@ -141,6 +148,8 @@ final class DecisionExecutor {
                 safe(exception.getMessage(), 300));
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
                 "King " + settings.id() + " produced an invalid decision; inspect server logs."));
+            return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
+                : safe(exception.getMessage(), 300), !validated);
         }
     }
 

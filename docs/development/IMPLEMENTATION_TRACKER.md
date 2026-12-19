@@ -95,9 +95,9 @@ Status: `[ ]` pending · `[~]` in progress · `[x]` implemented and verified · 
 
 ## 19–20. Providers and performance
 
-- [ ] Retry with exponential backoff, fallback provider, provider health
-- [ ] Per-King daily request / token budgets
-- [ ] Bounded correction request on invalid output
+- [?] Retry with exponential backoff, fallback provider, provider health (unit-tested with mock transports; not live-tested)
+- [?] Per-King daily request / token budgets (unit-tested; not smoke-tested)
+- [?] Bounded correction request on invalid output (unit-tested bound; not smoke-tested)
 - [ ] Tick budgets, simulation tiers, TPS-aware throttling
 - [ ] Measured benchmarks
 
