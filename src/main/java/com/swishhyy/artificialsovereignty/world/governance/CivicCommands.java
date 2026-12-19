@@ -86,6 +86,9 @@ final class CivicCommands {
         if ("member".equals(state.members.get(name))) return "You are already a member of " + id + ".";
         String refusal = refusal(server, state, player);
         if (refusal != null) return refusal;
+        // A repeated application changes nothing, so it writes no event, save or early review.
+        if (state.civic().citizenship.application(player.getUUID().toString()) != null)
+            return "Your application to " + id + " is already recorded; the King will answer.";
         if (!state.civic().citizenship.apply(player.getUUID().toString(), name, CivicWorld.day(server)))
             return "The King's list of applications is full; try again later.";
         Payments.note(server, state, player, "applied", "");

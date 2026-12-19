@@ -284,6 +284,7 @@ public final class SovereigntyGame {
             game.entityLevels.clear();
             game.performance.reset();
             game.generatedSites.clear();
+            game.pendingRemains.clear();
             game.appearance.clear();
             game.adminRequests.clear();
             game.stateFile = null;

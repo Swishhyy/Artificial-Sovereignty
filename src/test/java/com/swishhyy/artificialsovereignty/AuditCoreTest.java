@@ -78,6 +78,9 @@ class AuditCoreTest {
         assertThrows(IllegalArgumentException.class, () -> ModConfiguration.validate(withKing(defaults, noProvider)));
         assertThrows(IllegalArgumentException.class, () -> ModConfiguration.validate(
             new ModConfiguration(null, defaults.limits(), defaults.kings(), defaults.world())));
+        var noScheme = new ModConfiguration.King(king.id(), false, king.provider(), king.model(), "api.example.com/v1", "",
+            List.of(), 1, 10, "succession");
+        assertThrows(IllegalArgumentException.class, () -> ModConfiguration.validate(withKing(defaults, noScheme)));
         var noCommunication = new ModConfiguration.WorldRules(true, 64, true, true, null, List.of());
         assertThrows(IllegalArgumentException.class, () -> ModConfiguration.validate(
             new ModConfiguration(defaults.rules(), defaults.limits(), defaults.kings(), noCommunication)));

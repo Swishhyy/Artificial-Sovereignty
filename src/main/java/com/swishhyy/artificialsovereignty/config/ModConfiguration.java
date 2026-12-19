@@ -256,7 +256,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
                 java.net.URI uri;
                 try { uri = java.net.URI.create(king.endpoint); }
                 catch (IllegalArgumentException malformed) { throw new IllegalArgumentException("Invalid endpoint URL for " + king.id); }
-                if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
+                if (uri.getScheme() == null || !Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
                     || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null)
                     throw new IllegalArgumentException("Use an HTTP(S) base URL without credentials or query");
             }
