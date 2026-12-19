@@ -1,18 +1,22 @@
 # Model provider setup
 
-The mod creates `config/artificial-sovereignty/config.json` on first launch. Each configured King has its own `provider`, `model`, `endpoint`, `apiKeyEnvironmentVariable` and optional `cliCommand`. Kings are **disabled by default**, and the foundation does not yet schedule any model calls.
+The mod creates `config/artificial-sovereignty/config.json` on first launch. Every King has independent provider/model settings and personal memory. Kings are **disabled by default**. After enabling, the model receives bounded strategic reviews and event prompts; routine citizen actions do not consume inference.
 
 | provider | endpoint example | authentication |
 | --- | --- | --- |
 | `ollama` | `http://127.0.0.1:11434` | none |
 | `openai` | `https://api.openai.com/v1` | environment variable |
-| `openai_compatible` | `http://127.0.0.1:1234/v1` | environment variable (may be dummy for local endpoints) |
+| `openai_compatible` | `http://127.0.0.1:1234/v1` | optional environment variable for local endpoints |
 | `anthropic` | `https://api.anthropic.com` | environment variable |
 | `gemini` | `https://generativelanguage.googleapis.com` | environment variable |
 | `cli` | unused | administrator-maintained `cliCommand` list |
 
-For example, to use Anthropic, set `provider` to `anthropic`, `model` to an available model identifier, and `apiKeyEnvironmentVariable` to `ANTHROPIC_API_KEY`. Configure that variable **on the server process**, not in a tracked file. To run local Ollama, set `provider` to `ollama`; its local HTTP endpoint does not require a key.
+For Ollama, install the selected model (e.g. `ollama pull llama3.2`), run Ollama on the server's machine, then enable the King in `/sovereignty panel`. On a dedicated server, localhost means the **server machine**, not the player's desktop. Use a reachable HTTP(S) host for a remote inference service.
 
-CLI adapters launch the exact executable and argument vector defined by the server operator, pass the prompt on standard input, and read stdout. A CLI tool must support noninteractive stdin/stdout operation. Never configure a shell interpreter or feed arbitrary model-generated command text to the CLI. No CLI auto-detection or authentication is currently implemented.
+For Anthropic, set provider to `anthropic`, model to an available model ID, and key environment-variable name to `ANTHROPIC_API_KEY`. Configure the actual key **on the server process**. OpenAI and Gemini are analogous. Never put secrets, userinfo, or tokens in endpoint URLs or repository files.
 
-Current transports are infrastructure only. In particular, native provider formats are basic single-turn text messages, not tool-calling loops; no inference scheduler, budget enforcement, King entity linkage or in-game configuration exists yet. The eventual scheduler must track cost, enforce concurrency and rate limits, redact logs and validate decision schemas before taking any world action.
+CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in.
+
+Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Exact pricing depends on the selected model and provider; monetary cost is not automatically estimated.
+
+Native live services and arbitrary third-party CLI tools need real-provider testing. The dedicated-server smoke test uses a local mock Ollama-compatible HTTP service and does not spend tokens.

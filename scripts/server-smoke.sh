@@ -17,7 +17,10 @@ config = {
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
-               "cliCommand": [], "startingVillagers": 1, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1}}]
+               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1}, "starterBeds":1},
+              {"id":"rival", "enabled":True, "provider":"ollama", "model":"test-rival",
+               "endpoint":"http://127.0.0.1:25577", "apiKeyEnvironmentVariable":"", "cliCommand":[],
+               "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
 calls = []
@@ -29,7 +32,9 @@ class MockModel(http.server.BaseHTTPRequestHandler):
         decision = {"objective":"smoke-test-passed","message":"Mock sovereign initialized",
                     "behavior":{"id":"smoke_craft","initialState":"craft","states":{
                         "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"STOP","onFailure":"STOP"}}},
-                    "kingBehavior":"smoke_craft"}
+                    "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
+        if request.get("model") == "test-rival":
+            decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized"}
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -76,6 +81,7 @@ try:
     for _ in range(15):
         try:
             print(command("forceload add 1024 1024"))
+            print(command("forceload add 1280 1280"))
             break
         except (OSError, RuntimeError): time.sleep(1)
     else: raise RuntimeError("Could not connect RCON")
@@ -83,10 +89,10 @@ try:
     while time.monotonic()<deadline:
         status=command("sovereignty status")
         print(status)
-        if calls and "smoke-test-passed" in status:
+        if calls and "smoke-test-passed" in status and "rival-smoke-passed" in status and "workers=1" in status:
             inspection=command("sovereignty inspect smoke")
             print(inspection)
-            if "oak_planks=4" in inspection: break
+            if "oak_planks=4" in inspection and "bread=5" in inspection and any(call.get("model") == "test-rival" and "Greetings from smoke" in json.dumps(call) for call in calls): break
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
@@ -96,6 +102,10 @@ try:
     snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
     assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
     assert "smoke_craft" in snapshot["smoke"]["templates"]
+    assert len(snapshot["smoke"]["workers"]) == 1
+    assert snapshot["rival"]["kingUuid"] and snapshot["rival"]["objective"] == "rival-smoke-passed"
+    assert snapshot["rival"]["kingUuid"] != snapshot["smoke"]["kingUuid"]
+    assert any(call.get("model") == "test-rival" for call in calls)
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()

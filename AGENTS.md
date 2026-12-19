@@ -14,7 +14,7 @@ Fabric Minecraft 26.4, Java 25. This mod simulates autonomous civilizations led 
 - Store state per world, preserve compatibility with existing saves/configurations, and keep the mod usable during outages.
 - Separate behavior, economy, governance, persistence, provider, world integration and client presentation. Prefer small focused classes, meaningful names and straightforward control flow.
 - Use Mojang's 26.4 names and Fabric APIs; avoid reflection and ad hoc protocol hacks.
-- Add regression tests for decisions, state machines and economy. Run `./gradlew build` (Windows: `gradlew.bat build`); distinguish compile/unit testing from actual game testing.
+- Add regression tests for decisions, state machines and economy. Run `./gradlew build` (Windows: `gradlew.bat build`); distinguish compile/unit testing from actual game testing. CI also runs a disposable dedicated-server mock-provider smoke test; client rendering and real model behavior still require gameplay testing.
 - Update README/docs when changing player-facing behavior; describe limitations honestly.
 - Keep commits cohesive and descriptive. MIT license. No AI co-author/sign-off trailers.
 
@@ -25,6 +25,8 @@ Fabric Minecraft 26.4, Java 25. This mod simulates autonomous civilizations led 
 - `economy/`: resource accounting and physical inventory transactions.
 - `governance/`: claims, laws and relationships.
 - `llm/`: provider adapters, budget and decision schema.
+- `knowledge/`: searchable factual mechanics reference.
+- `network/`: server-to-client redacted admin view.
 - `memory/`: event journals and bounded memory.
 - `world/`: Minecraft integration, state and action implementations.
 - `src/client/`: client-only presentation.
