@@ -143,14 +143,14 @@ class CivilizationTest {
             {"government":{"taxBread":5,"laws":{"old":""},
              "enforcement":{"missing":{"event":"armed","response":"warn"}}}}
             """);
-        assertThrows(IllegalArgumentException.class, () -> GovernmentPlan.preview(current, invalid, 64));
+        assertThrows(IllegalArgumentException.class, () -> GovernmentPlan.preview(current, invalid, 64, 0));
         assertEquals(0, current.taxBread);
         assertEquals("Original", current.laws.get("old"));
         var valid = KingDecision.parse("""
             {"government":{"taxBread":5,"radius":99,
              "enforcement":{"old":{"event":"armed","response":"warn"}}}}
             """);
-        var changed = GovernmentPlan.preview(current, valid, 64);
+        var changed = GovernmentPlan.preview(current, valid, 64, 0);
         assertEquals(64, changed.radius);
         assertEquals(5, changed.taxBread);
         assertTrue(current.enforcement.isEmpty());

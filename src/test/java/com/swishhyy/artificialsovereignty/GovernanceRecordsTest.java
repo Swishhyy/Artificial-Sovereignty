@@ -49,8 +49,8 @@ class GovernanceRecordsTest {
         for (int i = 0; i < Justice.RECENT_OFFENSES + 2; i++)
             justice.record(ALICE, "Alice", new Justice.Offense(i, "no_sprint", "sprint", 2, "fine"));
         justice.record(ALICE, "Alice", new Justice.Offense(13, "no_theft", "block_break", 4, "wanted"));
-        justice.demandFine(ALICE, 200);
-        justice.demandFine(ALICE, 200);
+        justice.demandFine(ALICE, 200, 1);
+        justice.demandFine(ALICE, 200, 1);
         justice.declareWanted(ALICE, 15);
         var record = justice.get(ALICE);
         assertEquals(Justice.RECENT_OFFENSES + 2, record.lawCounts.get("no_sprint"));
