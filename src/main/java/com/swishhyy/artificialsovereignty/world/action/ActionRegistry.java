@@ -12,6 +12,9 @@ public final class ActionRegistry {
     private static final Map<String, WorldAction> ACTIONS = new HashMap<>();
 
     static {
+        register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
+        register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
+        register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
     }
 
     private ActionRegistry() {}

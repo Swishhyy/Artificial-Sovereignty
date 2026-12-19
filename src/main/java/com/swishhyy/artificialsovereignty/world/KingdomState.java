@@ -46,4 +46,11 @@ public final class KingdomState {
     public long inputTokens, outputTokens;
     public int tokenReportedRequests;
     public final List<String> inbox = new ArrayList<>();
+    /** Optional task board and departments; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.management.Management management;
+
+    public com.swishhyy.artificialsovereignty.management.Management management() {
+        if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
+        return management;
+    }
 }

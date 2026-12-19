@@ -98,3 +98,25 @@ Guards can branch on `check_condition` with health_below (health threshold) or h
 The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
 
 A proposed government is validated against a copy of the existing laws before changes take effect. A rule referencing a missing law invalidates the proposal. A blank office description removes that office. Tax rates and claim radii must be whole numbers.
+
+## Tasks and departments (optional)
+
+The King may keep a task board and define departments, or ignore both. Nothing is created by default.
+
+- `"tasks"` decision field: a list of up to 32 orders. An upsert `{id, description, department?, priority 0-9 (default 5), requires?, dependsOn?, deadlineDay?, assignee?, template?, args?}` replaces the task with that id (a closed task reopens; a claimed one stays claimed unless reassigned to someone else). `{"op":"cancel","id":..}` and `{"op":"release","id":..}` cancel or unclaim. At most 128 open/claimed tasks; the 64 most recent closed tasks are kept unless an active task depends on them. Unknown dependencies and dependency cycles reject the whole decision. Statuses: open, claimed, done, failed, cancelled.
+- `"departments"` decision field: `{name: {members, officers?, permissions?, workerQuota?, defaultTemplate?}}`, or `null` to dissolve. Members must be living citizens (never the King), a citizen belongs to at most one department, officers must be members. Permissions are a closed set: `assign_idle`, `release_missing`, `report`. They gate only `manage_department` and grant no server or operator power.
+
+| Action | Arguments / effect |
+|---|---|
+| claim_task | Claims the highest-priority open task the actor may take: task department is the actor's or none, assignee is the actor or none, every dependency is done, and the named template exists. Ties go to the earlier deadline, then the lower id. Keeps a task already held (one per citizen). If the task names a different template, the actor switches to it and starts at its initial state on the next tick. Fails when nothing is claimable. |
+| finish_task | outcome=done/failed, optional note (120 chars); closes the actor's task. Failures go to a short recent-failures list. |
+| manage_department | The actor must be an officer, and acts only on its own department. `assign_idle` assigns the default template to idle members (no template, or stopped), never the officer itself, until `workerQuota` members are running it (no quota means all idle members). `release_missing` reopens claimed tasks of the department or its members whose claimant is no longer in the kingdom. `report` stores open, claimed, failed, overdue and idle counts, plus the items the department's active tasks require that the officer is not carrying. |
+
+The King's observation gets a "tasks and departments" section: status counts, overdue tasks, tasks blocked by unfinished dependencies, tasks naming unknown templates, recent failures, and members, idle count, quota and last report for each department.
+
+Limits:
+- `requires` and `args` are planning notes. Nothing consumes them, and they are not substituted into template arguments.
+- A failed or cancelled dependency blocks its dependents until the King replaces or cancels them.
+- "Missing" means dead, that is, removed from the kingdom roster. An unloaded citizen keeps its claim.
+- Reassigning a worker with `assignments` does not release its task; use the `release` op.
+- Templates and departments are resolved when a task is claimed, so one decision can create a template, a department and tasks together.

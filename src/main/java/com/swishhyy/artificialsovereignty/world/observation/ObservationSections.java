@@ -14,6 +14,8 @@ public final class ObservationSections {
     private static final List<Section> SECTIONS = new ArrayList<>();
 
     static {
+        register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
     }
 
     private ObservationSections() {}

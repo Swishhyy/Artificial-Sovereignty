@@ -1,0 +1,24 @@
+package com.swishhyy.artificialsovereignty.world.management;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.management.Task;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import java.util.Map;
+
+/** claim_task: claim the best task this citizen may take; switch to the task's template when it names one. */
+public final class ClaimTaskAction implements WorldAction {
+    @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
+        var kingdom = context.kingdom();
+        Task task = kingdom.management().claim(context.actor().getUUID().toString(), kingdom.templates::containsKey);
+        if (task == null) return Outcome.FAILURE;
+        var citizen = context.citizen();
+        if (task.template == null || task.template.equals(citizen.template)) return Outcome.SUCCESS;
+        citizen.assign(task.template);
+        // The caller is still inside the old interpreter's tick: install the new one and return RUNNING so the
+        // old machine stops stepping and the new template starts on the next tick.
+        citizen.interpreter = new BehaviorInterpreter(kingdom.templates.get(task.template));
+        return Outcome.RUNNING;
+    }
+}
