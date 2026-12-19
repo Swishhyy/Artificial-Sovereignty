@@ -183,4 +183,23 @@ public final class KingdomState {
         if (eyeBearings == null) eyeBearings = new com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings();
         return eyeBearings;
     }
+
+    /** Scouting before the claim is founded; null in saves founded at spawn, which never scout. */
+    public com.swishhyy.artificialsovereignty.world.settlement.SettlementRecord settlement;
+
+    /** True while the King scouts and its claim is not founded yet. */
+    public boolean scouting() {
+        return settlement != null && settlement.scouting;
+    }
+
+    /** Recent harm and deaths by cause; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger survival;
+
+    public com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger survival() {
+        if (survival == null) survival = new com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger();
+        return survival;
+    }
+
+    /** What would stop a recruitment now: empty when the King could recruit, null until first checked; recomputed on housing checks. */
+    public transient String recruitmentBlocker;
 }

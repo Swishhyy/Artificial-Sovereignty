@@ -59,6 +59,7 @@ public final class ConditionCatalog {
         add("dark", rule().range("light", 1, 15).example("{\"condition\":\"dark\",\"light\":\"8\"}"));
         add("block_tag", rule().require("tag").together("x,y,z")
             .example("{\"condition\":\"block_tag\",\"tag\":\"minecraft:logs\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"}"));
+        add("hurt_recently", rule().range("seconds", 1, 60).example("{\"condition\":\"hurt_recently\",\"seconds\":\"10\"}"));
         add("site_status", rule().require("site").require("status").choice("status", "active", "depleted", "abandoned")
             .example("{\"condition\":\"site_status\",\"site\":\"north_mine\",\"status\":\"depleted\"}"));
     }

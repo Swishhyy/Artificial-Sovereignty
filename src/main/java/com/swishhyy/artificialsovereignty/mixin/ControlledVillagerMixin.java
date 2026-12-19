@@ -14,6 +14,7 @@ public abstract class ControlledVillagerMixin {
     @Inject(method = "customServerAiStep", at = @At("HEAD"), cancellable = true)
     private void sovereignty$replaceBrainTick(ServerLevel level, CallbackInfo callback) {
         if (!SovereigntyGame.isControlled((Villager) (Object) this)) return;
+        com.swishhyy.artificialsovereignty.world.survival.SurvivalReflex.tick(level, (Villager) (Object) this);
         com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.tick(level, (Villager) (Object) this);
         callback.cancel();
     }

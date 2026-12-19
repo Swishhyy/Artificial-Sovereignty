@@ -9,7 +9,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Loaded-only terrain reads for navigation. Never reads a position whose chunk is not loaded. */
-final class Terrain {
+public final class Terrain {
+    /** {@link #hazard} result for a spot whose chunk is not loaded. */
+    public static final String UNLOADED = "unloaded terrain";
+
     private Terrain() {}
 
     static String blockId(ServerLevel level, BlockPos pos) {
@@ -93,9 +96,9 @@ final class Terrain {
      * Dangerous block at the feet, head or floor of a standing spot, or null if none. Falls on the way
      * are checked by {@link #cliffOnLine} and limited by vanilla pathfinding (drops of at most 3 blocks).
      */
-    static String hazard(ServerLevel level, BlockPos feet) {
+    public static String hazard(ServerLevel level, BlockPos feet) {
         for (BlockPos probe : new BlockPos[] {feet, feet.above(), feet.below()}) {
-            if (!level.hasChunkAt(probe)) return "unloaded terrain";
+            if (!level.hasChunkAt(probe)) return UNLOADED;
             String id = blockId(level, probe);
             if (FeatureKind.isDangerous(id)) return id;
         }

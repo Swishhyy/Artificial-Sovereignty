@@ -136,8 +136,7 @@ final class DecisionExecutor {
             afterCommit(server, settings, "renaming titled citizens", () -> renameTitled(server, settings, state, response));
             if (response.has("recruit") && response.get("recruit").getAsInt() > 0) afterCommit(server, settings, "recruitment", () -> {
                 if (!game.recruit(server, settings.id())) {
-                    game.appendEvent(server, settings.id(), "recruitment_failed",
-                        "Recruitment requires bread, room under population cap and safe unclaimed bed.");
+                    game.appendEvent(server, settings.id(), "recruitment_failed", "Recruitment failed: " + game.recruitFailure(server, settings.id()));
                 } else if (response.has("recruitTemplate")) {
                     String template = response.get("recruitTemplate").getAsString();
                     if (state.templates.containsKey(template)) state.workers.getLast().assign(template);

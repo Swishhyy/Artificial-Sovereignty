@@ -22,6 +22,12 @@ public final class ObservationSections {
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
         register("geography", 1500, context -> GeographyMemory.of(context.kingdom()).render(context.day()));
+        register("founding", com.swishhyy.artificialsovereignty.world.settlement.FoundingSection.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.settlement.FoundingSection::render);
+        register("recruitment", com.swishhyy.artificialsovereignty.world.settlement.FoundingSection.MAX_RECRUITMENT_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.settlement.FoundingSection::recruitment);
+        register("harm and deaths", 600, context -> context.kingdom().survival == null ? null
+            : context.kingdom().survival.render(context.day()));
         register("threats", 200, com.swishhyy.artificialsovereignty.world.navigation.ThreatSurvey::renderAroundKing);
         register("food", 600, FoodSection::render);
         register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
