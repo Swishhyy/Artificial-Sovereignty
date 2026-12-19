@@ -22,7 +22,7 @@ The repository is the fixed constant `Swishhyy/Artificial-Sovereignty`. Models, 
 `/sovereignty update status|check|download|apply` needs operator permission level 3 (`COMMANDS_ADMIN`). A singleplayer world without cheats does not grant it, so there the toast and chat notice are the only parts you will see.
 
 - `status`: the running version, the Minecraft version, the last result, and the release notes of an available update (shortened to 600 characters, control and formatting codes removed).
-- `check`: ask GitHub for the newest suitable release.
+- `check`: ask GitHub for the newest suitable release. The reply includes its tag and notes.
 - `download`: check if needed, download the jar, check it, and stage it in `<gameDir>/artificial-sovereignty-updates/`.
 - `apply`: check the staged jar again, copy the running jar to `artificial-sovereignty-updates/backup/`, and schedule the replacement for when the game stops.
 
@@ -44,9 +44,9 @@ Without `includePrereleases`, the updater reads `/releases/latest`, which is a s
 
 ## What is checked
 
-- **API:** HTTPS to `api.github.com` only, at most 1 MB, with a 30 s timeout.
+- **API:** HTTPS to `api.github.com` only, at most 1 MB. Each request may wait 30 s for an answer, and the whole exchange, body included, is abandoned after 40 s. GitHub answers 404 while the repository has no published release; that is reported as "No published release found.". A private repository returns the same 404.
 - **Downloads:** the asset link must be `https://github.com/Swishhyy/Artificial-Sovereignty/releases/download/...`. Redirects are followed by hand, at most 5. Every hop must be plain HTTPS (default port, no user info) to exactly `github.com`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`. GitHub currently redirects asset downloads to `release-assets.githubusercontent.com`. If GitHub moves to another host, downloads fail safely until the allow-list is updated.
-- **Jar:** at most 32 MiB, with a 2 min timeout. The listed size is checked before download and the size is enforced again while streaming. The jar must be a readable archive: every entry is read and CRC-checked, with at most 20,000 entries and 256 MiB uncompressed. It must contain a `fabric.mod.json` with `id` `artificial-sovereignty` and the release's version. The published SHA-256 is checked when one exists.
+- **Jar:** at most 32 MiB, abandoned after 2 min 10 s. The listed size is checked before download and the size is enforced again while streaming. The jar must be a readable archive: every entry is read and CRC-checked, with at most 20,000 entries and 256 MiB uncompressed. It must contain a `fabric.mod.json` with `id` `artificial-sovereignty` and the release's version. The published SHA-256 is checked when one exists.
 - **Before applying:** the staged jar is checked again and must be strictly newer than the running version.
 
 A `.sha256` file from the same release proves only that the download is intact. It does not prove who made it: anyone who can publish releases on the repository can publish both files. Jars are not signed.
@@ -65,7 +65,7 @@ The mods folder never holds two copies of the mod. A hook runs only on a normal 
 
 If the game is not running from a jar, for example a development run, `apply` refuses. A staged jar that is not newer than the running version is never applied.
 
-At the next start, a staged jar is reported in the log. With `autoInstall` it is scheduled again.
+At the next start, a staged jar is reported in the log. With `autoInstall` it is scheduled again. A staged jar that is not newer than the running version, for example one you already copied in by hand, is deleted.
 
 ## Testing status
 

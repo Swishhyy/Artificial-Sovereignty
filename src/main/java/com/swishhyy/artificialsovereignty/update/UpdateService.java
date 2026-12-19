@@ -80,12 +80,15 @@ public final class UpdateService {
     public String status() {
         StringBuilder text = new StringBuilder("Updater ").append(settings().enabled() ? "enabled" : "disabled (updates.json)")
             .append(". Running ").append(running.getFriendlyString()).append(" on Minecraft ").append(minecraftVersion).append(". ")
-            .append(status);
-        ReleaseSelector.Candidate candidate = available;
-        if (candidate != null) text.append("\nRelease ").append(clean(candidate.rawTag(), MAX_FIELD)).append(" notes:\n")
-            .append(clean(candidate.notes(), MAX_NOTES));
+            .append(status).append(releaseNotes());
         if (replacementScheduled.get()) text.append("\nReplacement is scheduled for when the game stops.");
         return text.toString();
+    }
+
+    /** The available release's tag and cleaned notes, shown with every reply that could lead to applying it. */
+    private String releaseNotes() {
+        ReleaseSelector.Candidate candidate = available;
+        return candidate == null ? "" : "\nRelease " + clean(candidate.rawTag(), MAX_FIELD) + " notes:\n" + clean(candidate.notes(), MAX_NOTES);
     }
 
     public CompletableFuture<String> check() {
@@ -94,7 +97,10 @@ public final class UpdateService {
 
     public CompletableFuture<String> download() {
         return run(() -> {
-            if (available == null) checkNow();
+            if (available == null) {
+                String checked = checkNow();
+                if (available == null) return checked;
+            }
             return downloadNow();
         });
     }
@@ -124,7 +130,10 @@ public final class UpdateService {
     private void onStartup(UpdateSettings settings) {
         try {
             Optional<UpdateStaging.Staged> staged = staging.staged();
-            if (staged.isPresent()) {
+            if (staged.isPresent() && compare(staged.get().version()) <= 0) {
+                Files.delete(staged.get().jar());
+                record("Removed staged " + staged.get().version() + ": it is not newer than the running version.");
+            } else if (staged.isPresent()) {
                 record(settings.autoInstall() ? scheduleReplacement()
                     : "Update " + staged.get().version() + " is staged at " + staged.get().jar()
                         + ". Run /sovereignty update apply, or stop the game and replace the mod jar with it.");
@@ -147,7 +156,7 @@ public final class UpdateService {
         List<GitHubRelease> releases = GitHubRelease.parse(json);
         ReleaseSelector.Selection selection = ReleaseSelector.select(releases, running, minecraftVersion, prereleases);
         available = selection.candidate().orElse(null);
-        return clean(selection.explanation(), MAX_NOTES);
+        return clean(selection.explanation(), MAX_NOTES) + releaseNotes();
     }
 
     private String downloadNow() throws IOException {
@@ -162,7 +171,7 @@ public final class UpdateService {
             UpdateJarValidator.validate(part, candidate.version(), checksum);
             UpdateStaging.Staged staged = staging.stage(part, candidate.tag().jarName(), candidate.version());
             return "Downloaded and validated " + staged.jar().getFileName() + (checksum == null ? " (no published checksum)" : " (SHA-256 verified)")
-                + " into " + staging.directory() + ". Run /sovereignty update apply to install it when the game stops.";
+                + " into " + staging.directory() + ". Run /sovereignty update apply to install it when the game stops." + releaseNotes();
         } finally {
             Files.deleteIfExists(part);
         }

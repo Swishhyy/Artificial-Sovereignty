@@ -1,55 +1,61 @@
 package com.swishhyy.artificialsovereignty.update;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 
 /**
  * Blocking HTTPS transport for the updater; callers run it on the updater's background thread. Redirects
- * are followed by hand so every hop is checked against {@link DownloadHosts}, and every body is size-capped.
+ * are followed by hand so every hop is checked against {@link DownloadHosts}; every body is size-capped
+ * and every exchange, body included, is bounded in time.
  */
 final class ReleaseFetcher {
     private static final int HTTP_OK = 200;
+    private static final int HTTP_NOT_FOUND = 404;
     private static final String USER_AGENT = "artificial-sovereignty-updater";
-    private static final int COPY_BUFFER = 8192;
+    /** Extra time beyond the request timeout before a whole exchange, including the body, is abandoned. */
+    private static final Duration EXCHANGE_GRACE = Duration.ofSeconds(10);
+    private static final String NO_RELEASES = "[]";
 
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(UpdateLimits.CONNECT_TIMEOUT)
         .followRedirects(HttpClient.Redirect.NEVER)
         .build();
 
+    /** The releases JSON; an empty list when the repository has no published release (GitHub answers 404). */
     String releasesJson(URI endpoint) throws IOException {
-        try (InputStream body = open(endpoint, DownloadHosts::isAllowedApi, UpdateLimits.API_TIMEOUT, "application/vnd.github+json")) {
-            return new String(readCapped(body, UpdateLimits.MAX_API_BYTES), StandardCharsets.UTF_8);
-        }
+        HttpResponse<byte[]> response = fetch(endpoint, DownloadHosts::isAllowedApi, UpdateLimits.API_TIMEOUT,
+            "application/vnd.github+json", HttpResponse.BodyHandlers.ofByteArray(), UpdateLimits.MAX_API_BYTES);
+        if (response.statusCode() == HTTP_NOT_FOUND) return NO_RELEASES;
+        return new String(ok(response), StandardCharsets.UTF_8);
     }
 
     String smallAsset(String url) throws IOException {
-        try (InputStream body = open(official(url), DownloadHosts::isAllowedDownload, UpdateLimits.API_TIMEOUT, "application/octet-stream")) {
-            return new String(readCapped(body, UpdateLimits.MAX_CHECKSUM_BYTES), StandardCharsets.UTF_8);
-        }
+        HttpResponse<byte[]> response = fetch(official(url), DownloadHosts::isAllowedDownload, UpdateLimits.API_TIMEOUT,
+            "application/octet-stream", HttpResponse.BodyHandlers.ofByteArray(), UpdateLimits.MAX_CHECKSUM_BYTES);
+        return new String(ok(response), StandardCharsets.UTF_8);
     }
 
     void download(String url, Path target) throws IOException {
-        try (InputStream body = open(official(url), DownloadHosts::isAllowedDownload, UpdateLimits.DOWNLOAD_TIMEOUT, "application/octet-stream");
-             OutputStream output = Files.newOutputStream(target)) {
-            byte[] buffer = new byte[COPY_BUFFER];
-            long total = 0;
-            for (int read; (read = body.read(buffer)) > 0; ) {
-                total += read;
-                if (total > UpdateLimits.MAX_JAR_BYTES) throw new IOException("Download exceeds " + UpdateLimits.MAX_JAR_BYTES + " bytes");
-                output.write(buffer, 0, read);
-            }
-        }
+        ok(fetch(official(url), DownloadHosts::isAllowedDownload, UpdateLimits.DOWNLOAD_TIMEOUT, "application/octet-stream",
+            HttpResponse.BodyHandlers.ofFile(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING),
+            UpdateLimits.MAX_JAR_BYTES));
+    }
+
+    private static <T> T ok(HttpResponse<T> response) throws IOException {
+        if (response.statusCode() != HTTP_OK) throw new IOException("GitHub answered HTTP " + response.statusCode());
+        return response.body();
     }
 
     private static URI official(String url) throws IOException {
@@ -57,24 +63,21 @@ final class ReleaseFetcher {
         return DownloadHosts.parse(url);
     }
 
-    private InputStream open(URI start, Predicate<URI> allowed, Duration timeout, String accept) throws IOException {
+    /** Follows redirects through allowed hosts; the final non-redirect response is returned whatever its status. */
+    private <T> HttpResponse<T> fetch(URI start, Predicate<URI> allowed, Duration timeout, String accept,
+                                      HttpResponse.BodyHandler<T> handler, long cap) throws IOException {
+        // Only a 200 body is kept; redirect and error bodies are discarded unread.
+        HttpResponse.BodyHandler<T> bounded = HttpResponse.BodyHandlers.limiting(info -> info.statusCode() == HTTP_OK
+            ? handler.apply(info) : HttpResponse.BodySubscribers.replacing(null), cap);
         URI current = start;
         for (int hop = 0; hop <= UpdateLimits.MAX_REDIRECTS; hop++) {
             if (!allowed.test(current)) throw new IOException("Refusing host " + current.getHost());
             HttpRequest request = HttpRequest.newBuilder(current).timeout(timeout)
                 .header("User-Agent", USER_AGENT).header("Accept", accept).GET().build();
-            HttpResponse<InputStream> response;
-            try {
-                response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Update request interrupted", exception);
-            }
+            HttpResponse<T> response = await(http.sendAsync(request, bounded), timeout.plus(EXCHANGE_GRACE));
             int status = response.statusCode();
-            if (status == HTTP_OK) return response.body();
-            response.body().close();
             String location = response.headers().firstValue("Location").orElse(null);
-            if (status / 100 != 3 || location == null) throw new IOException("GitHub answered HTTP " + status);
+            if (status / 100 != 3 || location == null) return response;
             try {
                 current = current.resolve(location);
             } catch (IllegalArgumentException malformed) {
@@ -84,9 +87,19 @@ final class ReleaseFetcher {
         throw new IOException("Too many redirects");
     }
 
-    static byte[] readCapped(InputStream input, long cap) throws IOException {
-        byte[] bytes = input.readNBytes((int) Math.min(Integer.MAX_VALUE - 1, cap + 1));
-        if (bytes.length > cap) throw new IOException("Response exceeds " + cap + " bytes");
-        return bytes;
+    private static <T> T await(CompletableFuture<T> exchange, Duration deadline) throws IOException {
+        try {
+            return exchange.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException timedOut) {
+            exchange.cancel(true);
+            throw new IOException("GitHub did not answer within " + deadline.toSeconds() + " s", timedOut);
+        } catch (InterruptedException interrupted) {
+            exchange.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new IOException("Update request interrupted", interrupted);
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause();
+            throw cause instanceof IOException io ? io : new IOException("Update request failed", cause);
+        }
     }
 }

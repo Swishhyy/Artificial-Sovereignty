@@ -28,7 +28,6 @@ Fabric Minecraft 26.4, Java 25. This mod simulates autonomous civilizations led 
 - `knowledge/`: searchable factual mechanics reference.
 - `network/`: server-to-client redacted admin view.
 - `memory/`: event journals and bounded memory.
-- `update/`: opt-in updater for the mod's own published releases.
 - `world/`: Minecraft integration, state and action implementations.
 - `src/client/`: client-only presentation.
 - `src/test/`: automated regression tests.
