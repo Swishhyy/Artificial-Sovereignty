@@ -61,7 +61,7 @@ public final class ReputationWatch {
         long day = host.day(server);
         Agreements.Agreement broken = state.relations().players().agreements.breakBy(player.getUUID().toString(), "player", day);
         if (broken == null) return;
-        PlayerContact.setStance(state.government, player.getName().getString(), player.getUUID().toString(), PlayerContact.NEUTRAL);
+        PlayerContact.endAgreementStance(state.government, player.getName().getString(), player.getUUID().toString(), broken.kind.stance());
         PlayerContact.note(state, player, day, "betrayed", broken.kind.id() + " " + broken.id);
         host.event(server, kingdom, "player_agreement", player.getName().getString() + " broke " + broken.kind.id() + " agreement " + broken.id + " by harming a citizen");
         PlayerContact.tell(player, "[" + kingdom + "] You broke your " + broken.kind.id() + " agreement by harming its people.");
@@ -81,13 +81,13 @@ public final class ReputationWatch {
         host.nudge(server, state);
     }
 
-    /** A player is breaking a container that still holds items inside a kingdom's claim without being its member. */
+    /** A player who is not a member is breaking one of a kingdom's registered storage containers while it still holds items. */
     public void containerBroken(ServerLevel level, ServerPlayer player, BlockPos pos, BlockEntity blockEntity) {
         if (!(blockEntity instanceof Container container) || container.isEmpty() || player.isSpectator()) return;
         MinecraftServer server = level.getServer();
         for (String id : host.kingdoms().keySet()) {
             KingdomState state = host.standing(id);
-            if (state == null || !host.inClaim(state, level, pos) || "member".equals(state.members.get(player.getName().getString()))) continue;
+            if (state == null || !registeredStorage(state, level, pos) || "member".equals(state.members.get(player.getName().getString()))) continue;
             String block = BuiltInRegistries.BLOCK.getKey(blockEntity.getBlockState().getBlock()).getPath();
             PlayerContact.note(state, player, host.day(server), "stole", "broke stocked " + block + " at " + pos.toShortString());
             host.event(server, id, "theft", player.getName().getString() + " broke a stocked " + block + " at " + pos.toShortString());
@@ -98,6 +98,13 @@ public final class ReputationWatch {
     public void forget(ServerPlayer player) {
         String suffix = "|" + player.getUUID();
         lastNoted.keySet().removeIf(key -> key.endsWith(suffix));
+    }
+
+    private static boolean registeredStorage(KingdomState state, ServerLevel level, BlockPos pos) {
+        if (state.construction == null) return false;
+        String dimension = level.dimension().identifier().toString();
+        return state.construction.storage().sites.values().stream()
+            .anyMatch(site -> site.x == pos.getX() && site.y == pos.getY() && site.z == pos.getZ() && dimension.equals(site.dimension));
     }
 
     /** Kingdoms whose claim holds the spot or whose loaded citizens stand near it. */

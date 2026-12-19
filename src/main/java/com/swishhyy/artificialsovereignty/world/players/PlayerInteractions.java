@@ -88,7 +88,6 @@ public final class PlayerInteractions {
             return true;
         });
         ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
-            desk.forget(listener.player.getUUID());
             reputation.forget(listener.player);
             lastRequest.remove(listener.player.getUUID());
         });

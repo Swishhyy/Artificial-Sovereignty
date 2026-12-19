@@ -72,6 +72,8 @@ public final class PlayerDesk {
             PlayerContact.tell(player, "Wait " + (settings.kingChatCooldownSeconds() - (now - last) / TICKS_PER_SECOND) + "s before speaking to a King again.");
             return false;
         }
+        // Kept across reconnects so relogging does not skip the cooldown; entries older than the longest cooldown are dropped.
+        lastSpoke.values().removeIf(tick -> now - tick > (long) PlayerSettings.MAX_CHAT_COOLDOWN_SECONDS * TICKS_PER_SECOND);
         lastSpoke.put(player.getUUID(), now);
         state.relations().players().conversations.add(player.getUUID().toString(), player.getName().getString(), host.day(server), "you", text);
         return true;
@@ -85,9 +87,6 @@ public final class PlayerDesk {
                 host.day(player.level().getServer()), "King", speech);
     }
 
-    public void forget(UUID player) {
-        lastSpoke.remove(player);
-    }
 
     private String perform(MinecraftServer server, ServerPlayer player, String id, KingdomState state, ChatRequest request, long day) {
         PlayerRelations relations = state.relations().players();
@@ -106,7 +105,7 @@ public final class PlayerDesk {
                 Agreements.Agreement agreement = relations.agreements.active(uuid);
                 if (agreement == null) throw new IllegalArgumentException("You have no agreement with this kingdom.");
                 relations.agreements.end(agreement.id, "player", day);
-                PlayerContact.setStance(state.government, name, uuid, PlayerContact.NEUTRAL);
+                PlayerContact.endAgreementStance(state.government, name, uuid, agreement.kind.stance());
                 host.event(server, id, "player_agreement", name + " renounced " + agreement.kind.id() + " agreement " + agreement.id);
                 host.nudge(server, state);
                 yield "You renounced your " + agreement.kind.id() + " agreement.";
@@ -152,7 +151,9 @@ public final class PlayerDesk {
         PlayerRelations relations = state.relations().players();
         String name = player.getName().getString(), uuid = player.getUUID().toString();
         Petition petition = relations.petitions.settleable(petitionId, uuid);
+        if (state.relations().foreign().sanctionsPlayer(name, uuid)) throw new IllegalArgumentException("This kingdom sanctions you; nothing can be settled.");
         if (petition.kind == Petition.Kind.TRADE) {
+            if (!PlayerSettings.active().allowTrading()) throw new IllegalArgumentException("Player trading is disabled on this server.");
             Villager king = host.king(server, state);
             if (!PlayerContact.nearKing(player, king) || state.government.hostileToPlayer(name, uuid))
                 throw new IllegalArgumentException("Approach a friendly King (within 4 blocks) to settle.");

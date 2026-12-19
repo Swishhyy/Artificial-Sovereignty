@@ -100,7 +100,7 @@ public final class PlayersHandler implements DecisionHandler {
         });
         for (String id : orders.end()) {
             Agreements.Agreement agreement = relations.agreements.end(id, "king", day);
-            PlayerContact.setStance(kingdom.government, agreement.name, agreement.player, PlayerContact.NEUTRAL);
+            PlayerContact.endAgreementStance(kingdom.government, agreement.name, agreement.player, agreement.kind.stance());
             tell(server, relations, agreement.player, agreement.name, day, "King " + self + " ended your " + agreement.kind.id() + " agreement.");
             context.events().append(self, "player_agreement", "Ended " + agreement);
         }

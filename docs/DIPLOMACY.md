@@ -115,3 +115,7 @@ Known limits:
 - Attack detection covers citizens hurting citizens. Damage from arrows counts when the arrow's shooter is
   a citizen; damage from fire, lava or falling blocks a citizen caused does not.
 - Meetings and defence alerts are deduplicated in memory, so a restart can repeat one notice that day.
+- A King that names another King in its relationships (`king:<id>`) counts as knowing that kingdom, so a
+  guessed ID reveals that kingdom's standing offers (not its location).
+- Tribute is not turned into tasks automatically: the paying King must write a behaviour that gathers
+  the items and runs `pay_tribute`; due and missed payments are shown in its observation.

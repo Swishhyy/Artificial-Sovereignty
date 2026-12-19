@@ -20,7 +20,10 @@ public record ChatRequest(Verb verb, String argument, Petition.Kind kind, Map<St
         "claim", "renounce", "petitions", "history");
     private static final String ID = "[a-z0-9_-]{1,32}";
 
-    /** Null when the text does not start with a request verb. Throws with usage help for a malformed request. */
+    /**
+     * Null when the text is not a request (no request verb, or a verb followed by ordinary words). Throws
+     * with usage help for a malformed propose, apply or petition.
+     */
     public static ChatRequest parse(String text) {
         String trimmed = text.strip();
         int space = trimmed.indexOf(' ');
@@ -31,14 +34,12 @@ public record ChatRequest(Verb verb, String argument, Petition.Kind kind, Map<St
             case "propose" -> propose(rest);
             case "apply" -> apply(rest);
             case "petition" -> petition(rest);
-            case "renounce", "petitions", "history" -> {
-                if (!rest.isEmpty()) throw new IllegalArgumentException("Use: " + verb);
-                yield new ChatRequest(Verb.valueOf(verb.toUpperCase(Locale.ROOT)), null, null, null, null, null);
-            }
+            // Anything else after these verbs is ordinary speech ("accept my apology"), not a request.
+            case "renounce", "petitions", "history" -> rest.isEmpty()
+                ? new ChatRequest(Verb.valueOf(verb.toUpperCase(Locale.ROOT)), null, null, null, null, null) : null;
             default -> {
                 String id = rest.toLowerCase(Locale.ROOT);
-                if (!id.matches(ID)) throw new IllegalArgumentException("Use: " + verb + " <id>");
-                yield new ChatRequest(Verb.valueOf(verb.toUpperCase(Locale.ROOT)), id, null, null, null, null);
+                yield id.matches(ID) ? new ChatRequest(Verb.valueOf(verb.toUpperCase(Locale.ROOT)), id, null, null, null, null) : null;
             }
         };
     }

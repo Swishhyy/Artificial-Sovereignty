@@ -43,6 +43,11 @@ public final class PlayerContact {
             government.setRelationship(subject, stance);
     }
 
+    /** Returns the stance to neutral only if it is still the one the agreement set, so hostility set meanwhile stays. */
+    public static void endAgreementStance(Government government, String name, String uuid, String agreementStance) {
+        if (agreementStance.equals(government.playerStance(name, uuid))) setStance(government, name, uuid, NEUTRAL);
+    }
+
     /** UUID of an online player with this name, else of a player the kingdom has spoken with, else null. */
     public static String uuidOf(MinecraftServer server, KingdomState state, String name) {
         ServerPlayer online = server.getPlayerList().getPlayerByName(name);

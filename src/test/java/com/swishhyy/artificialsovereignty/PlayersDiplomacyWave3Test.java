@@ -91,8 +91,10 @@ class PlayersDiplomacyWave3Test {
         assertEquals(Petition.Kind.PEACE, peace.kind());
         assertEquals("we mean no harm", peace.text());
         assertEquals("p3", ChatRequest.parse("settle P3").argument());
-        for (String bad : List.of("propose wheat for emerald", "propose 1 wheat for 1 wheat", "petition trade", "settle", "claim ../x", "history now"))
+        for (String bad : List.of("propose wheat for emerald", "propose 1 wheat for 1 wheat", "petition trade", "apply for knighthood"))
             assertThrows(IllegalArgumentException.class, () -> ChatRequest.parse(bad), bad);
+        for (String speech : List.of("accept my apology", "settle", "claim ../x", "history now"))
+            assertNull(ChatRequest.parse(speech), "ordinary speech goes to the King: " + speech);
     }
 
     @Test void petitionsFlowThroughAnswerCounterSettlementAndExpiry() {

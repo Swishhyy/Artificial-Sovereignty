@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.players;
 
 import com.swishhyy.artificialsovereignty.construction.ConstructionProject;
+import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.players.Contract;
 import com.swishhyy.artificialsovereignty.players.ContractKind;
 import com.swishhyy.artificialsovereignty.players.ContractProgress;
@@ -34,6 +35,10 @@ public final class ContractWork {
         if (!contract.type().tracked()) return "Contract " + id + " is a delivery: bring the items with \"deliver " + id + "\".";
         if (state.government.hostileToPlayer(player.getName().getString(), player.getUUID().toString()))
             throw new IllegalArgumentException("This kingdom is hostile to you and offers you no work.");
+        if (contract.type() == ContractKind.BUILD) {
+            ConstructionProject project = state.construction().projects.get(contract.target());
+            if (project == null || project.complete) throw new IllegalArgumentException("Project " + contract.target() + " needs no more help.");
+        }
         state.relations().players().contracts.engage(id, player.getUUID().toString());
         return "Accepted contract " + id + ": " + contract.task() + ". Then claim " + contract.reward() + " beside the King with \"claim " + id + "\".";
     }
@@ -113,6 +118,7 @@ public final class ContractWork {
     }
 
     private boolean matches(KingdomState state, String target, ServerPlayer killer, LivingEntity victim) {
+        if ((target.startsWith("player:") || target.startsWith("king:")) && protectedArea(victim)) return false;
         if (target.startsWith("player:")) {
             return victim instanceof ServerPlayer prey && prey != killer && prey.getName().getString().equalsIgnoreCase(target.substring(7))
                 && host.configuration().rules().allowPlayerHostility()
@@ -124,6 +130,12 @@ public final class ContractWork {
                 && state.military != null && state.military.wars.containsKey(enemy);
         }
         return BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).toString().equals(target);
+    }
+
+    private boolean protectedArea(LivingEntity victim) {
+        String dimension = dimension((ServerLevel) victim.level());
+        return host.configuration().world().protectedAreas().stream().anyMatch(area -> area.dimension().equals(dimension)
+            && Government.contains(area.x(), area.z(), victim.getBlockX(), victim.getBlockZ(), area.radius()));
     }
 
     private boolean working(MinecraftServer server, KingdomState state, Contract contract, ServerPlayer player) {
@@ -143,7 +155,7 @@ public final class ContractWork {
             }
             case BUILD -> {
                 ConstructionProject project = state.construction().projects.get(contract.target());
-                yield project != null && dimension(level).equals(project.dimension)
+                yield project != null && !project.complete && dimension(level).equals(project.dimension)
                     && near(at, new int[] {project.x, project.y, project.z}, ContractKind.BUILD_SITE_RADIUS);
             }
             case DELIVER, BOUNTY -> false;
