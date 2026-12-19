@@ -17,6 +17,17 @@ Use a **disposable world**: the mod can break/place real blocks and citizens can
 - Test the following in a disposable world: provider failure/recovery, duplicate spawns, actual gathering/crafting and upkeep, reload persistence, citizen and King death, state machine transitions, skin rendering, hostile/peaceful relations, protected zones and multi-King correspondence.
 - A successful build does not certify the navigation, rendering, model quality, or every vanilla block/recipe interaction.
 
+## Updater checks (not yet run)
+
+See [UPDATES.md](UPDATES.md). These need a published release that follows the tag and asset convention, or a test release on a fork with the repository constant changed in a throwaway build.
+
+- With `updates.json` left at its defaults, start the game. The log shows no GitHub contact, and `/sovereignty update check` says the updater is disabled.
+- Set `enabled` true. `/sovereignty update check` replies after the request finishes and the server keeps ticking. `status` shows the version and the cleaned release notes. On a dedicated server, the same lines appear in the console log.
+- `download` stages `artificial-sovereignty-updates/artificial-sovereignty-<v>.jar`. A tampered `.sha256` asset makes it fail.
+- `apply`, then stop the game. On Linux, the mods folder holds only the new jar and `backup/` holds the old one. On Windows, expect `INSTALL-INSTRUCTIONS.txt` and an unchanged mods folder.
+- With `autoInstall` true and a staged jar, starting the game logs the scheduled replacement.
+- Client: after a check finds an update, joining a world shows one toast and one chat line.
+
 ## Reliability checks (dedicated server, disposable world)
 
 Not yet run; see [RELIABILITY.md](RELIABILITY.md).

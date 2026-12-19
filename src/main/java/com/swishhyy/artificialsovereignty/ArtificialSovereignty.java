@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty;
 
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
+import com.swishhyy.artificialsovereignty.update.UpdateService;
 import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -17,6 +18,7 @@ public final class ArtificialSovereignty implements ModInitializer {
         var configDirectory = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
         ModConfiguration config = ModConfiguration.load(configDirectory);
         SovereigntyGame.install(configDirectory, config);
+        UpdateService.install(configDirectory);
         LOGGER.info("Artificial Sovereignty loaded. Kings: {}, enabled: {}",
             config.kings().size(), config.kings().stream().filter(ModConfiguration.King::enabled).count());
     }

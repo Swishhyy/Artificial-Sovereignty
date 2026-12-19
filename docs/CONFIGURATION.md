@@ -58,6 +58,9 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 ## Dimensions (`dimensions.json`)
 
 Where citizens may edit blocks outside their home dimension (`foreignEdits`: `none`, `near_portals` (default) or `anywhere`; `outpostRadius` 96), whether they may fill end portal frames outside their claim (`endPortalFrames`, true), extra modded portal block ids (`portalBlocks`) and the dimensions where nether portals may be lit (`netherPortalDimensions`). Re-read by `/sovereignty reload`. Protected areas and other claims always apply. See [DIMENSIONS.md](DIMENSIONS.md#dimensionsjson).
+## Updates (`updates.json`)
+
+`enabled` (false), `checkOnStartup` (true), `autoInstall` (false), `includePrereleases` (false). Nothing contacts GitHub unless `enabled` is true. The file is re-read by each `/sovereignty update` command. See [UPDATES.md](UPDATES.md).
 
 ## Performance (`performance.json`)
 
