@@ -39,6 +39,8 @@ class IdentityAppearanceTest {
         assertEquals(0xffd700, identity.secondaryRgb());
         assertEquals("Old Hearth", identity.settlementNames.get("home"));
         assertTrue(identity.summary().contains("Ashen Vale"));
+        identity.primary = "red";
+        assertEquals(Palette.NO_COLOR, identity.primaryRgb(), "a hand-edited bad color falls back instead of failing");
     }
 
     @Test void identityIsAcceptedAsADecisionField() {

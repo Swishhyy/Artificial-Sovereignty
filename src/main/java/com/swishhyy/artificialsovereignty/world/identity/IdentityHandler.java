@@ -9,6 +9,9 @@ import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 public final class IdentityHandler implements DecisionHandler {
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
         KingdomIdentity identity = KingdomIdentity.parse(value);
+        KingdomIdentity current = context.kingdom().identity;
+        // Kings often restate their identity; only a change is worth a history entry.
+        if (current != null && current.summary().equals(identity.summary())) return () -> { };
         return () -> {
             context.kingdom().identity = identity;
             context.events().append(context.kingId(), "identity", "Adopted identity " + identity.summary());

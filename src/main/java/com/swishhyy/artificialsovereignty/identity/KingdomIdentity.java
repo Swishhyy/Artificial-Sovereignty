@@ -26,12 +26,17 @@ public final class KingdomIdentity {
     public Map<String, String> settlementNames = new LinkedHashMap<>();
     public String citizenNaming;
 
+    /** 0xRRGGBB, or Palette.NO_COLOR when a hand-edited save holds something else, so the tick never fails on it. */
     public int primaryRgb() {
-        return Palette.parseHex(primary);
+        return rgb(primary);
     }
 
     public int secondaryRgb() {
-        return Palette.parseHex(secondary);
+        return rgb(secondary);
+    }
+
+    private static int rgb(String hex) {
+        return hex != null && COLOR.matcher(hex).matches() ? Palette.parseHex(hex) : Palette.NO_COLOR;
     }
 
     /** Parses a whole replacement identity; throws IllegalArgumentException naming the offending part. */

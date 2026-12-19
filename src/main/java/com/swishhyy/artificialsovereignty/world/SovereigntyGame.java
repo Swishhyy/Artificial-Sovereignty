@@ -369,7 +369,7 @@ public final class SovereigntyGame {
         if (!(spawned instanceof Villager villager)) return false;
         villager.addTag("artificial_sovereignty_king");
         villager.addTag("as_" + settings.id());
-        villager.setCustomName(Component.literal("AS King " + settings.id()));
+        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
         villager.setCustomNameVisible(true);
         villager.setPersistenceRequired();
         PhysicalInventory.put(villager.getInventory(), Items.BREAD,
@@ -871,7 +871,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(Component.literal("AS Citizen " + kingId + " " + worker.getUUID().toString().substring(0, 8)));
+        worker.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString())));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();

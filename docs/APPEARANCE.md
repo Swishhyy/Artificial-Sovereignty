@@ -12,6 +12,7 @@ A King may give its kingdom a name and colors. They are cosmetic and for record-
 - Each decision replaces the whole identity. `name` (1-48 characters) and both `colors` (`#RRGGBB`) are required.
 - `emblem` (up to 32 characters), `citizenNaming` (up to 120) and `settlementNames` (up to 16 entries, keys `[a-z0-9_-]{1,32}`, names up to 48) are optional. They are stored and shown back to the King in the `your identity` section of its observation (up to 1200 characters). Nothing else interprets them: `citizenNaming` is a note to itself, and settlement keys need not match a named place.
 - Text may not contain control characters, Unicode format characters or `§`, which would add formatting to name tags. Unknown keys reject the whole decision.
+- Restating the current identity changes nothing and adds no history entry.
 - Saved as `identity` on the kingdom in `artificial-sovereignty.json`. Older saves load without it, and the kingdom keeps the previous look.
 
 ## Name tags
@@ -21,7 +22,7 @@ Managed villagers keep the `AS ` prefix that the server and older clients recogn
 - King: `AS King <identity name or king id> #<generation>`
 - Citizen: `AS <title> [<identity name or king id>] <first 8 UUID characters>`
 
-Every 40 ticks the server corrects the name of each loaded managed villager to this form, so a new identity or title shows within about two seconds. This also replaces any name a player puts on a managed villager with a name tag. Unloaded villagers are renamed when they next load.
+Every 40 ticks the server corrects the name of each loaded managed villager to this form, so a new identity or title shows within about two seconds. This also replaces any name a player puts on a managed villager with a name tag. Unloaded villagers are renamed when they next load. Kingdoms without an identity are normalised too: Kings gain the `#<generation>` suffix and fresh recruits change from `AS Citizen <king id> <uuid>` to the bracketed form.
 
 ## Appearance data sent to clients
 
@@ -51,5 +52,6 @@ Generated textures are cached per skin (citizen, role, colors). The cache holds 
 
 - Client rendering, the crown's position on the model and the soldier and officer details have not been checked in game. Only the Minecraft-free parts (validation, role and color selection, cache bounds, name format, save round-trip) have automated tests.
 - The crown is painted on the top rows of both the head and the hat layer. If a resource pack's `king.png` puts other art there, the crown covers it.
+- During a resource reload, a generated texture released while the texture manager is mid-reload may leak its GPU memory until the client exits. This is not checked.
 - Nothing stops two Kings from choosing the same name or colors, or a name that looks like another King's id.
 - The weapon check uses the held item the client sees. A soldier who puts its weapon away is drawn by its title alone.
