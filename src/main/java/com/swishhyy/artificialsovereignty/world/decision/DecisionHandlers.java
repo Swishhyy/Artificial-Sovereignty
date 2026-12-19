@@ -18,6 +18,8 @@ public final class DecisionHandlers {
         register("justice", new com.swishhyy.artificialsovereignty.world.governance.JusticeHandler());
         register("treaties", new com.swishhyy.artificialsovereignty.world.governance.TreatyHandler());
         register(PlacesField.NAME, new PlacesHandler());
+        register("tasks", new com.swishhyy.artificialsovereignty.world.management.TasksDecision());
+        register("departments", new com.swishhyy.artificialsovereignty.world.management.DepartmentsDecision());
     }
 
     private DecisionHandlers() {}

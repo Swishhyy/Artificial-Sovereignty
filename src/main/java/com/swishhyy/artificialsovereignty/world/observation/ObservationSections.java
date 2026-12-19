@@ -23,6 +23,8 @@ public final class ObservationSections {
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
         register("geography", 1500, context -> GeographyMemory.of(context.kingdom()).render(context.day()));
         register("food", 600, FoodSection::render);
+        register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
     }
 
     private ObservationSections() {}

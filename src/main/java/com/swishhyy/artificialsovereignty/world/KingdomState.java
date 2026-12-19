@@ -63,5 +63,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.governance.CivicRecords civic() {
         if (civic == null) civic = new com.swishhyy.artificialsovereignty.governance.CivicRecords();
         return civic;
+    /** Optional task board and departments; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.management.Management management;
+
+    public com.swishhyy.artificialsovereignty.management.Management management() {
+        if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
+        return management;
     }
 }

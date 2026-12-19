@@ -16,6 +16,8 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.governance.JusticeField());
         register(new com.swishhyy.artificialsovereignty.governance.TreatiesField());
         register(new PlacesField());
+        register(new com.swishhyy.artificialsovereignty.management.TasksField());
+        register(new com.swishhyy.artificialsovereignty.management.DepartmentsField());
     }
 
     private DecisionFields() {}

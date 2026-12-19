@@ -32,6 +32,8 @@ public final class CitizenState {
     /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
     public transient Journey journey;
     public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
+    /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
+    public String taskId;
 
     public void assign(String template) {
         assign(template, null);

@@ -73,6 +73,12 @@ public final class PrimitiveCatalog {
             + "  succeeds when two are in love. Eggs: collect_items item=egg, blue_egg or brown_egg.");
         add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
         add("milk", "optional radius 1-16. Fills one empty inventory bucket from the nearest adult cow or mooshroom.");
+        add("claim_task", "claim your highest-priority open task (own department or none, assignee you or none, dependencies done).\n"
+            + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
+            + "  like any failure this can prompt an early royal review, so avoid tight claim loops on an empty board.");
+        add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
+        add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
+            + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
     }
 
     private PrimitiveCatalog() {}

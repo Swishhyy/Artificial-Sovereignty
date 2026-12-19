@@ -40,6 +40,9 @@ public final class ActionRegistry {
         register("smith", new SmithAction());
         register("equip_armor", ArmorActions.EQUIP);
         register("unequip_armor", ArmorActions.UNEQUIP);
+        register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
+        register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
+        register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
     }
 
     private ActionRegistry() {}
