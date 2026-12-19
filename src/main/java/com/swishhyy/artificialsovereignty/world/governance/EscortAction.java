@@ -9,7 +9,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import java.util.Map;
 
 /**
- * "escort": lead an arrested player to the prison on foot. The citizen walks only while the player keeps
+ * "escort_prisoner": lead an arrested player to the prison on foot. The citizen walks only while the player keeps
  * up, waits when they fall behind, and succeeds when both stand in the prison; the player chose to follow,
  * so they are then in custody awaiting trial. Nobody is moved or held by force.
  */

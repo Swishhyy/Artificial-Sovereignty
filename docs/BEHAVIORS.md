@@ -109,7 +109,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | explore_cave | hops 1–32; walks open underground space it can see and records caves and ores |
 | survey_site | site; counts visible resource blocks and marks the site depleted when none remain |
 | arrest | optional name, radius 4–24; walks up to a visible wanted, exiled or accused player in the claim and arrests them (a record and a summons, never force); needs `allowArrests` (see [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life)) |
-| escort | optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both stand inside |
+| escort_prisoner | optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both stand inside |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Blueprints may also declare params and include other blueprints as parts (see [CONSTRUCTION.md](CONSTRUCTION.md#parameters-parts-scale-and-substitution)). Example:
 

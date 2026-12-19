@@ -24,12 +24,6 @@ public final class HaulAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
         if (context.actionTicks() == 1) context.citizen().journey = null;
-        String fromName = args.get("from");
-        String toName = destination(context, args.get("to"));
-        if (toName.equals(fromName)) throw new IllegalArgumentException("haul needs two different storages");
-        StorageSite from = StorageAccess.site(context, fromName);
-        com.swishhyy.artificialsovereignty.world.governance.StorageOwnership.requireAccess(context, fromName);
-        StorageSite to = StorageAccess.site(context, toName);
         Item item = GatheringSupport.item(args.get("item"));
         int count = GatheringSupport.number(args, "count", 1, 1, MAX_COUNT);
         return haul(context, args.get("from"), destination(context, args.get("to")), item, count, args.get("route"));
@@ -45,6 +39,7 @@ public final class HaulAction implements WorldAction {
         int carried = PhysicalInventory.count(context.actor().getInventory(), item);
         if (carried < count) {
             StorageSite from = StorageAccess.site(context, fromName);
+            com.swishhyy.artificialsovereignty.world.governance.StorageOwnership.requireAccess(context, fromName);
             Outcome pickup = StorageAccess.take(context, fromName, from, item, count - carried, count - carried);
             return pickup == Outcome.SUCCESS ? Outcome.RUNNING : pickup;
         }

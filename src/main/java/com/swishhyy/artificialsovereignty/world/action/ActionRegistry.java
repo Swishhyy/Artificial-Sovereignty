@@ -105,7 +105,7 @@ public final class ActionRegistry {
         register("call", new com.swishhyy.artificialsovereignty.world.behavior.CallAction());
         register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
         register("arrest", new com.swishhyy.artificialsovereignty.world.governance.ArrestAction());
-        register("escort", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
+        register("escort_prisoner", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
     }
 
     private ActionRegistry() {}

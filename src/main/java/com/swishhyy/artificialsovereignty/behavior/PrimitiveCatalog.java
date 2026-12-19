@@ -218,7 +218,7 @@ public final class PrimitiveCatalog {
         add("raise_shield", "optional steps 1-120 (default 20). Holds the off-hand shield up so vanilla blocking applies, then lowers it.");
         add("arrest", "optional name, radius 4-24 (default 16); walks up to a visible wanted, exiled or accused survival player in your claim\n"
             + "  and arrests them (a record and a summons to trial; never force). Server must allow arrests; offices with the arrest power restrict who may.");
-        add("escort", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
+        add("escort_prisoner", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
     }
 
     private PrimitiveCatalog() {}

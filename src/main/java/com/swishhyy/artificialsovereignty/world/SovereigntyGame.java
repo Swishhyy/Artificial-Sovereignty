@@ -963,10 +963,9 @@ public final class SovereigntyGame {
         return result.toString();
     }
 
-    private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
+    boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         if (state.claimEstablished && state.kingDimension.equals(dimension(level))
             && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ())) return true;
-    boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
     }
