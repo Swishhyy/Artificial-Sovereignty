@@ -102,6 +102,20 @@ public final class PrimitiveCatalog {
             + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
         add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
             + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
+        add("throw_eye", "throws one carried ender_eye like a player; the ender eye bearings observation records the compass bearing it flew\n"
+            + "  (degrees clockwise from north, or that it sank close by), never a distance. The real eye shatters or drops (collect_items). One throw per kingdom per 5s.");
+        add("fill_end_portal", "x,y,z (or remembered=true) of an empty end_portal_frame, else nearest within radius 1-8 (default 6). Sets one carried\n"
+            + "  ender_eye via vanilla; the portal opens when the ring is full. Frames outside your claim are allowed if dimensions.json permits.");
+        add("use_bucket", "operation=fill (empty bucket from a water/lava source) or empty (item water_bucket default, or lava_bucket) at x,y,z or\n"
+            + "  remembered position. Vanilla rules: water evaporates in the nether; flowing water onto a lava source makes obsidian. Needs edit rights.");
+        add("barter_piglin", "optional radius 1-16 (default 8). Walks to the nearest visible adult piglin with empty hands and tosses it one\n"
+            + "  carried gold_ingot; vanilla bartering drops random loot near it a few seconds later (collect_items).\n"
+            + "  Other dimensions: check_condition also accepts lava_nearby (radius 1-8, default 4), mob_nearby (entity ID, radius 1-32,\n"
+            + "  default 16) and in_dimension (dimension, e.g. the_nether). Outside the home claim, citizens may edit blocks in\n"
+            + "  other dimensions only as dimensions.json allows (default: within 96 blocks of a portal you travelled through there).\n"
+            + "  travel/explore stand near the walker's own height under the nether roof and skip End void; explore also records\n"
+            + "  structure blocks (fortress, bastion, end_portal_frame, end_city, spawner, ruined_portal). The End is one-way until its\n"
+            + "  exit portal is active (after the dragon dies); end gateways also appear only then.");
     }
 
     private PrimitiveCatalog() {}

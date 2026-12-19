@@ -4,7 +4,10 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Loaded-only portal reads and the kingdom's portal memory updates shared by the portal primitives. */
 final class Portals {
@@ -28,11 +31,19 @@ final class Portals {
         return false;
     }
 
+    /** Any block an entity travels through: the vanilla #portals tag (nether, end portal, end gateway, mod additions) or a configured id. */
     static boolean isPortal(ServerLevel level, BlockPos pos) {
+        if (!GatheringSupport.loaded(level, pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        return state.is(BlockTags.PORTALS) || !state.isAir() && DimensionSettings.active().portalBlocks()
+            .contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+    }
+
+    static boolean isNetherPortal(ServerLevel level, BlockPos pos) {
         return GatheringSupport.loaded(level, pos) && level.getBlockState(pos).is(Blocks.NETHER_PORTAL);
     }
 
-    /** Nearest loaded nether portal block within the cube radius, or null. */
+    /** Nearest loaded portal block within the cube radius, or null. */
     static BlockPos nearest(ServerLevel level, BlockPos origin, int radius) {
         BlockPos best = null;
         for (BlockPos probe : BlockPos.betweenClosed(origin.offset(-radius, -radius, -radius), origin.offset(radius, radius, radius))) {
@@ -42,7 +53,21 @@ final class Portals {
     }
 
     static void sighted(ActionContext context, BlockPos pos) {
-        context.kingdom().portals().sighted(dimension(context.level()), pos.getX(), pos.getY(), pos.getZ(), day(context.level()));
+        context.kingdom().portals().sighted(dimension(context.level()), pos.getX(), pos.getY(), pos.getZ(), day(context.level()))
+            .kind = kind(context.level(), pos);
+    }
+
+    /** First inventory stack of the item, or EMPTY; the stack itself, so shrinking it spends the real item. */
+    static net.minecraft.world.item.ItemStack carried(net.minecraft.world.entity.npc.villager.Villager actor, net.minecraft.world.item.Item item) {
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).is(item)) return inventory.getItem(slot);
+        return net.minecraft.world.item.ItemStack.EMPTY;
+    }
+
+    /** Block id of a portal block, kept on the remembered portal so the King can tell nether, end and modded portals apart. */
+    static String kind(ServerLevel level, BlockPos pos) {
+        return BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
     }
 
     /** Forgets a remembered portal at a loaded spot only when no portal block stands anywhere near it. */

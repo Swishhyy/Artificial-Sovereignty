@@ -55,6 +55,10 @@ public final class ActionRegistry {
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
+        register("throw_eye", new com.swishhyy.artificialsovereignty.world.dimensions.ThrowEyeAction());
+        register("fill_end_portal", new com.swishhyy.artificialsovereignty.world.dimensions.FillEndPortalAction());
+        register("use_bucket", new com.swishhyy.artificialsovereignty.world.dimensions.UseBucketAction());
+        register("barter_piglin", new com.swishhyy.artificialsovereignty.world.dimensions.BarterPiglinAction());
     }
 
     private ActionRegistry() {}

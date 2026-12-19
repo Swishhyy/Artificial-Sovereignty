@@ -42,7 +42,7 @@ final class WaypointDriver {
             journey.waypointReached();
         }
         for (Point candidate : WaypointPlanner.candidates(here, goal, journey.heading())) {
-            BlockPos feet = Terrain.surface(level, candidate);
+            BlockPos feet = Terrain.surface(level, candidate, actor.getBlockY());
             if (feet == null || Terrain.hazard(level, feet) != null) continue;
             if (actor.getNavigation().moveTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5, WALK_SPEED)) {
                 journey.setWaypoint(candidate);

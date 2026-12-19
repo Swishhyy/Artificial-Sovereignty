@@ -12,7 +12,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.PortalShape;
 import java.util.ArrayList;
@@ -30,13 +29,13 @@ public final class LightPortalAction implements WorldAction {
         ServerLevel level = context.level();
         BlockPos requested = GatheringSupport.position(context, args);
         if (!Portals.withinSight(context, requested, "light_portal")) return Outcome.FAILURE;
-        // Vanilla fire only opens portals in these two dimensions.
-        if (level.dimension() != Level.OVERWORLD && level.dimension() != Level.NETHER) {
-            context.report().accept("light_portal: nether portals only light in the overworld or the nether.");
+        // Vanilla fire opens portals only in the overworld and the nether; administrators may list modded dimensions too.
+        if (!DimensionSettings.active().netherPortalDimensions().contains(Portals.dimension(level))) {
+            context.report().accept("light_portal: nether portals only light in " + DimensionSettings.active().netherPortalDimensions() + ".");
             return Outcome.FAILURE;
         }
         for (BlockPos candidate : candidates(requested)) {
-            if (Portals.isPortal(level, candidate)) {
+            if (Portals.isNetherPortal(level, candidate)) {
                 Portals.sighted(context, candidate);
                 context.report().accept("light_portal: portal at " + candidate.toShortString() + " is already lit.");
                 return Outcome.SUCCESS;
@@ -82,7 +81,7 @@ public final class LightPortalAction implements WorldAction {
                 ? Outcome.RUNNING : Outcome.FAILURE;
         }
         shape.createPortalBlocks(level);
-        if (!Portals.isPortal(level, interior)) {
+        if (!Portals.isNetherPortal(level, interior)) {
             context.report().accept("light_portal: the frame at " + interior.toShortString() + " did not open.");
             return Outcome.FAILURE;
         }

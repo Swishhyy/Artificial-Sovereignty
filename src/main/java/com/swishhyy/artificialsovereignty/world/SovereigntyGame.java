@@ -152,6 +152,8 @@ public final class SovereigntyGame {
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
         this.housing = new Housing(HousingSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.activate(
+            com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
     }
@@ -233,12 +235,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var dimensionSettings = com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.activate(dimensionSettings);
         invalidatePendingDecisions();
     }
 
@@ -772,7 +776,13 @@ public final class SovereigntyGame {
     }
 
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position) {
-        if (!config.world().allowWorldEdits() || !inClaim(state, level, position)) return false;
+        return mayEdit(state, level, position, false);
+    }
+
+    /** Citizen actions may also edit outside the claim where dimensions.json allows it; housing and spawning never do. */
+    private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position, boolean citizenAction) {
+        if (!config.world().allowWorldEdits() || !(inClaim(state, level, position)
+            || citizenAction && com.swishhyy.artificialsovereignty.world.dimensions.ForeignEdits.allows(state, level, position))) return false;
         for (var area : config.world().protectedAreas())
             if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;
         for (var other : kingdoms.values()) if (other != state && !other.collapsed && inClaim(other, level, position)) return false;
@@ -1011,7 +1021,7 @@ public final class SovereigntyGame {
     private ActionContext actionContext(MinecraftServer server, ModConfiguration.King settings,
                                         KingdomState state, CitizenState worker, Villager villager) {
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
-            pos -> mayEdit(state, (ServerLevel) villager.level(), pos),
+            pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true),
             entity -> mayAttack(state, entity),
             summary -> {
                 if (server.getTickCount() - worker.lastObservation >= 200 || worker.lastObservation == 0) {

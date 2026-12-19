@@ -132,4 +132,12 @@ public final class KingdomState {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
         return portals;
     }
+
+    /** Directions thrown eyes of ender were seen to fly; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings eyeBearings;
+
+    public com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings eyeBearings() {
+        if (eyeBearings == null) eyeBearings = new com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings();
+        return eyeBearings;
+    }
 }

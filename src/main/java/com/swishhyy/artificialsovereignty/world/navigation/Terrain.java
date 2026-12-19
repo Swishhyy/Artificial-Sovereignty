@@ -38,6 +38,12 @@ final class Terrain {
         return new BlockPos(column.x(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.x(), column.z()), column.z());
     }
 
+    /** Like {@link #surface(ServerLevel, Point)}, but works under the nether roof and over the End void, near this height. */
+    static BlockPos surface(ServerLevel level, Point column, int nearY) {
+        if (!active(level, column)) return null;
+        return com.swishhyy.artificialsovereignty.world.dimensions.StandingSpots.find(level, column.x(), column.z(), nearY);
+    }
+
     /**
      * Dangerous block at the feet, head or floor of a standing spot, or null if none. Spots come from
      * the surface heightmap or vanilla searches, so they always have a floor; falls on the way are

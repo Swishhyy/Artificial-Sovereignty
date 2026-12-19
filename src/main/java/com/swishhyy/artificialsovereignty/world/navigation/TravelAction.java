@@ -27,7 +27,7 @@ public final class TravelAction implements WorldAction {
             citizen.journey = new Journey(List.of(destination), TIMEOUT_ATTEMPTS);
         }
         Point goal = citizen.journey.goal();
-        BlockPos arrival = Terrain.surface(context.level(), goal);
+        BlockPos arrival = Terrain.surface(context.level(), goal, context.actor().getBlockY());
         String hazard = arrival == null ? null : Terrain.hazard(context.level(), arrival);
         if (hazard != null) {
             context.report().accept("Refused travel to " + WaypointDriver.describe(goal) + ": destination has " + hazard);

@@ -43,6 +43,10 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("citizens abroad", com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation::render);
+        register("ender eye bearings", 600, context -> context.kingdom().eyeBearings == null ? null
+            : context.kingdom().eyeBearings.render(context.day()));
     }
 
     private ObservationSections() {}

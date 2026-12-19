@@ -1,6 +1,6 @@
 # Dimensions and portals
 
-Citizens can light and use nether portals the way a survival player does. The King decides whether, when and why. The mod only supplies the two primitives, a record of portals the kingdom has actually seen, and fixes that stop the existing logic from misreading a citizen in another dimension.
+Citizens can light and use portals, gather in other dimensions and find strongholds the way a survival player does. The King decides whether, when and why. The mod only supplies primitives, a record of portals the kingdom has actually seen, and fixes that stop the existing logic from misreading a citizen in another dimension.
 
 ## Primitives
 
@@ -47,15 +47,55 @@ The King sees these in the `portals` observation section, freshest first, at mos
 - Leaving a dimension does not count as death: only a real death event removes a citizen.
 - Upkeep uses the shared game clock, which is the same in every vanilla dimension. A citizen pays its own bread wherever it is. The King pays only when it is in the same dimension and nearby.
 - A citizen keeps its bed while away (`has_bed` stays true). `sleep` already failed outside the bed's dimension. `move_to target=bed` now fails there too, instead of walking to the bed's coordinates in the wrong dimension. This was the one fix needed.
-- Positions are not tagged with a dimension. A remembered `find_block` target, `x,y,z` arguments and blueprint anchors all mean "in the dimension the citizen is in now".
+
+## Other dimensions: gathering, threats and the End
+
+Wave 3 added these, all through vanilla mechanics and real items:
+
+| Action | Arguments / effect |
+|---|---|
+| use_bucket | `operation=fill` fills one carried empty `bucket` from a water or lava source at x,y,z (or the remembered block). `operation=empty` pours a carried `water_bucket` (default) or `lava_bucket` (`item=`) through vanilla's bucket code, so water evaporates in the nether and water flowing onto a lava source makes obsidian. Needs edit rights. |
+| barter_piglin | Optional `radius` 1-16 (default 8). Walks to the nearest visible adult piglin with an empty off hand and tosses it one carried `gold_ingot`. Vanilla piglin AI picks it up, admires it and throws random barter loot (ender pearls, among others) a few seconds later; gather it with `collect_items`. A piglin that is angry or busy simply ignores the ingot, which stays on the ground. |
+| throw_eye | Throws one carried `ender_eye` exactly as a player does: vanilla's own structure search (100 chunks) picks the target and spawns the real eye entity, which then shatters or drops. The kingdom learns only the compass bearing it flew, rounded to 5 degrees, or that it sank nearby (the stronghold is within about 12 blocks horizontally). Never a distance or position. At most one throw per kingdom every 5 seconds, because each throw runs the vanilla search on the server thread. Where the eye will not fly (no strongholds in that dimension) nothing is spent. |
+| fill_end_portal | x,y,z or `remembered=true` of an empty `end_portal_frame`, else the nearest within `radius` 1-8 (default 6). Sets one carried eye through vanilla's eye-of-ender code, which opens the portal when the ring is full. One frame per run; loop the state for a whole ring. |
+
+`use_portal` now walks into any block in the vanilla `#minecraft:portals` tag (nether portal, end portal, end gateway, and mod portals that add themselves to the tag) plus any block id an administrator lists in `portalBlocks`. Remembered portals record their block kind, rendered as e.g. `end_portal overworld 5,30,5 -> the_end`. After a dimension change the citizen's remembered target block and travel route are cleared, because the same coordinates are another place there.
+
+`check_condition` also accepts:
+
+- `lava_nearby` (`radius` 1-8, default 4): a loaded lava block within the cube.
+- `mob_nearby` (`entity`, e.g. `ghast` or a modded id; `radius` 1-32, default 16).
+- `in_dimension` (`dimension`, e.g. `the_nether`).
+
+The King sees two new observation sections:
+
+- `citizens abroad`: each loaded citizen outside the home dimension, with dimension, position, health, carried item count, lava within 4 blocks and the creatures in line of sight within 16 blocks by type (hostile ones marked). At most 1200 characters.
+- `ender eye bearings`: the last 12 throws, newest first.
+
+`travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`.
+
+### dimensions.json
+
+`config/artificial-sovereignty/dimensions.json`, reloaded with the other settings. Missing keys keep their defaults.
+
+| Key | Default | Meaning |
+|---|---|---|
+| foreignEdits | `near_portals` | Where citizens may edit blocks (mine, place, pour, light) in dimensions other than the kingdom's home: `none`, `near_portals` (within `outpostRadius` horizontally of a portal the kingdom has travelled through in that dimension) or `anywhere`. |
+| outpostRadius | 96 | Radius for `near_portals`, 1-1024. |
+| endPortalFrames | true | Whether citizens may set eyes into end portal frames outside their claim (strongholds are rarely inside one). |
+| portalBlocks | `[]` | Extra portal block ids (`namespace:path`, at most 32) for modded portals that are not in `#minecraft:portals`. |
+| netherPortalDimensions | overworld, the_nether | Dimensions where `light_portal` may ignite an obsidian frame, for modded dimensions that allow nether portals. |
+
+Protected areas, other kingdoms' claims and the global world-edit switch still apply everywhere. Housing and spawning never use the foreign-edit rule.
 
 ## Limits
 
 - **Chunk loading.** Villagers do not load chunks, and the mod never force-loads them. Vanilla's portal ticket keeps the arrival area loaded for only 300 ticks, the same as the mob portal cooldown. That cooldown only starts counting once the citizen steps out of the exit portal, so an unattended citizen sent straight back will usually be unloaded before it can re-enter. A citizen in an area no player keeps loaded becomes unloaded: it is neither dead nor working, and it resumes when the chunk loads again.
-- **Claims.** Claims exist only in the kingdom's home dimension. `mayEdit` therefore refuses every block elsewhere, including lighting a portal or mining in the nether. Citizens there can walk, observe, collect items, fight where permitted, and use the exit portal that vanilla generated.
-- **Travel.** `travel` aims at the surface heightmap, which in the nether is the bedrock roof. Use `move_to x,y,z` for short trips in the nether.
-- **Threat awareness.** Dimension-specific threats (ghasts, piglins with gold rules, lava seas) get no special handling. `hostile_nearby` and `retreat` treat nether monsters like any other monster, and `travel` refuses lava at its stops.
-- **End portals.** End portals and gateways are not supported.
+- **Claims.** Claims exist only in the kingdom's home dimension. Edits elsewhere follow `foreignEdits`; with `none` citizens there can only walk, observe, collect items, fight where permitted, and use portals.
+- **Travel.** Under the nether roof, `travel` looks for a floor within 16 blocks below and 8 above the walker's current height, so long trips across big height changes can stall; `move_to x,y,z` remains the fallback.
+- **Positions.** Remembered targets, `x,y,z` arguments and blueprint anchors mean "in the dimension the citizen is in now". Named places, storages and construction projects carry their own dimension and refuse a citizen in the wrong one; the task board does not, so a template should branch on `in_dimension` before working a task tied to another dimension.
+- **The End.** Vanilla's End exit portal only appears after the dragon dies, and end gateways only after that. Killing the dragon is not required or prescribed; without it a trip to the End is one-way for citizens. Elytra in item frames cannot be taken (no item-frame primitive).
+- **Bartering.** Piglins react to the ingot only while not angry; a citizen wearing no gold does not anger them by itself, but attacking piglins does.
 - **Mob portal pathfinding.** Whether vanilla pathfinding lets a villager step fully into a thin portal pane, and whether the final `MoveControl` step is enough, has not been verified in-game.
 - **Frame edits.** Only the interior block that the frame search starts from is checked against edit rights. A large frame straddling a claim edge can therefore fill portal blocks just outside the claim.
-- **Testing.** Only compile and unit tests have run. Unit tests cover the memory bookkeeping and validation. Nothing here has been verified in-game.
+- **Testing.** Only compile and unit tests have run. Unit tests cover the memory bookkeeping, eye bearings, settings and structure classification. Nothing here has been verified in-game.

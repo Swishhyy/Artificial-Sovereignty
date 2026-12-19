@@ -8,6 +8,8 @@ public final class KnownPortal {
     public long firstSeenDay;
     public long lastSeenDay;
     public int uses;
+    /** Portal block id, e.g. minecraft:end_portal; null in saves from before other portal kinds were recorded (nether). */
+    public String kind;
 
     KnownPortal() {}
 
