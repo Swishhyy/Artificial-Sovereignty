@@ -1,0 +1,12 @@
+{
+  "id": "king_1",
+  "enabled": false,
+  "provider": "ollama",
+  "model": "llama3.2",
+  "endpoint": "http://127.0.0.1:11434",
+  "apiKeyEnvironmentVariable": "",
+  "cliCommand": [],
+  "startingVillagers": 1,
+  "startingBread": 10,
+  "deathPolicy": "succession"
+}

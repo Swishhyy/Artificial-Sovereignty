@@ -1,0 +1,101 @@
+package com.swishhyy.artificialsovereignty.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Server-owned configuration. Secrets are looked up in environment variables, not serialized.
+ * The example King is disabled to prevent unexpected paid inference.
+ */
+public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Set<String> PROVIDERS = Set.of(
+        "ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli"
+    );
+
+    public record Rules(int recruitmentBread, int dailyUpkeepBread, int minimumBedLight,
+                        boolean requireDedicatedBed, boolean requireSafeBed,
+                        boolean allowPlayerHostility, boolean allowKingWarfare,
+                        boolean allowPlayerJoining) {}
+
+    public record Limits(int maxTotalVillagers, int maxVillagersPerKing,
+                         int maxRequestsPerMinute, int reviewIntervalDays,
+                         int maxBehaviorStepsPerTick) {}
+
+    public record King(String id, boolean enabled, String provider, String model,
+                       String endpoint, String apiKeyEnvironmentVariable,
+                       List<String> cliCommand, int startingVillagers, int startingBread,
+                       String deathPolicy) {}
+
+    public static ModConfiguration defaults() {
+        return new ModConfiguration(
+            new Rules(5, 1, 5, true, true, true, true, true),
+            new Limits(128, 64, 3, 1, 8),
+            List.of(new King("king_1", false, "ollama", "llama3.2",
+                "http://127.0.0.1:11434", "", List.of(), 1, 10, "succession"))
+        );
+    }
+
+    public static ModConfiguration load(Path directory) {
+        try {
+            Files.createDirectories(directory);
+            Path file = directory.resolve("config.json");
+            if (Files.notExists(file)) {
+                Files.writeString(file, GSON.toJson(defaults()) + "\n", StandardCharsets.UTF_8);
+                return defaults();
+            }
+            ModConfiguration config = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8),
+                ModConfiguration.class);
+            validate(config);
+            return config;
+        } catch (IOException | JsonParseException | IllegalArgumentException exception) {
+            throw new IllegalStateException("Cannot load Artificial Sovereignty configuration. Fix config.json; refusing to silently reset settings.", exception);
+        }
+    }
+
+    public static void validate(ModConfiguration config) {
+        Objects.requireNonNull(config, "config");
+        Objects.requireNonNull(config.rules, "rules");
+        Objects.requireNonNull(config.limits, "limits");
+        Objects.requireNonNull(config.kings, "kings");
+        Rules rules = config.rules;
+        Limits limits = config.limits;
+        if (rules.recruitmentBread < 0 || rules.dailyUpkeepBread < 0
+                || rules.minimumBedLight < 0 || rules.minimumBedLight > 15) {
+            throw new IllegalArgumentException("Invalid economy/housing rules");
+        }
+        if (limits.maxTotalVillagers < 1 || limits.maxVillagersPerKing < 1
+                || limits.maxRequestsPerMinute < 1 || limits.reviewIntervalDays < 1
+                || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128) {
+            throw new IllegalArgumentException("Invalid simulation limits");
+        }
+        var ids = new java.util.HashSet<String>();
+        for (King king : config.kings) {
+            Objects.requireNonNull(king, "king");
+            if (king.id == null || !king.id.matches("[a-zA-Z0-9_-]{1,40}")
+                    || !ids.add(king.id)) {
+                throw new IllegalArgumentException("King IDs must be unique, 1–40 characters, using letters/numbers/_/-");
+            }
+            if (!PROVIDERS.contains(king.provider)
+                    || king.model == null || king.model.isBlank()
+                    || king.startingVillagers < 1 || king.startingBread < 0
+                    || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
+                throw new IllegalArgumentException("Invalid King settings for " + king.id);
+            }
+            if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
+                throw new IllegalArgumentException("CLI Kings require a configured command");
+            }
+            if (!king.provider.equals("cli") && (king.endpoint == null || king.endpoint.isBlank())) {
+                throw new IllegalArgumentException("HTTP Kings require an endpoint");
+            }
+        }
+    }
+}
