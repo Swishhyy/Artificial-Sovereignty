@@ -18,4 +18,9 @@ class ConditionCoverageTest {
         runtime.removeAll(ConditionCatalog.names());
         assertTrue(runtime.isEmpty(), "conditions evaluated in the world but missing from ConditionCatalog: " + runtime);
     }
+
+    /** Loading the registry runs its duplicate and catalog checks, so two clusters cannot claim one primitive name. */
+    @Test void actionRegistryLoadsWithoutDuplicates() {
+        assertNotNull(com.swishhyy.artificialsovereignty.world.action.ActionRegistry.get("travel"));
+    }
 }

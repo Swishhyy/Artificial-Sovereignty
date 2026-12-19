@@ -132,8 +132,6 @@ public final class PrimitiveCatalog {
         add("patrol", "route=x,z;x,z;... or places=a,b,... (2-16 waypoints, legs up to 64 blocks, loop closes back to the first),\n"
             + "  radius 4-16 (default 8). Walks one lap engaging permitted hostiles it sees; succeeds when the lap is done.");
         add("rally", "walk to your squad's rally point (within 48 blocks; see the military decision field).");
-        add("follow_leader", "distance 2-8 (default 3). Takes position that far behind your squad leader; succeeds once in place,\n"
-            + "  fails if the leader is not loaded within 24 blocks.");
         add("manage_department", "officers (or members whose role grants permissions), own department only. operation=round (default):\n"
             + "  hand open department tasks to idle members (assign_tasks), staff idle members with the current shift's or default\n"
             + "  template up to workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), and record a report\n"
@@ -146,15 +144,11 @@ public final class PrimitiveCatalog {
         add("hold_formation", "x,y,z, optional facing north/south/east/west (default north), radius 4-24 (default 8), watch 10-120\n"
             + "  (default 60). Each squad member holds its slot of the squad formation (default circle) around the point, engaging\n"
             + "  permitted hostiles within radius; succeeds when the watch ends.");
-        add("escort", "target=king or a citizen UUID, distance 2-8 (default 3), radius 4-16 (default 8), watch 10-120 (default 30).\n"
-            + "  Stays behind the escorted one and engages permitted hostiles near it; fails if it is not loaded within 24 blocks.");
         add("scout", "radius 8-24 (default 16). Counts what it can see from here (other kingdoms' people and how many are armed,\n"
             + "  players, monsters) into the military observation's intel.");
         add("request_reinforcement", "radius 4-24 (default 16). Raises the kingdom's alert here with the visible threat count for 5 minutes;\n"
             + "  others test it with check_condition condition=alert (optional radius) and go with answer_alert.");
         add("answer_alert", "walk to the newest live alert (same dimension, within 64 blocks); succeeds on arrival, fails if none.");
-        add("equip_offhand", "item=<id> moves one carried item (e.g. shield) to the empty off hand; item=none stows it. A held shield\n"
-            + "  is raised automatically while closing in and between blows.");
         add("drink", "optional effect=<id> (e.g. healing). Drinks one carried potion with vanilla effects; the bottle returns.");
         add("throw_potion", "optional effect=<id>, target=self (beneficial only) or the nearest visible permitted enemy within range 5-10\n"
             + "  (default 8, optional name). Throws one carried splash or lingering potion; holds if anyone else is in the splash.");
@@ -169,8 +163,6 @@ public final class PrimitiveCatalog {
             + "  of its claim center with no defender in sight occupies its seat. Both Kings see sieges and occupations.");
         add("capture", "radius 4-16 (default 12). Takes the nearest visible citizen (not a King) of a kingdom you declared war on\n"
             + "  prisoner: strikes only non-lethal blows until it yields at low health, then it walks beside the captor. Server option.");
-        add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
-            + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
         add("build_project", "project ID. Places the project's missing blocks one per step from inventory, reserving each position\n"
             + "  so builders never collide, lowest layer first; fetches missing items (up to 16) from the project's storage. Places doors\n"
             + "  and beds with both halves. Optional scaffold=<full block item>: builds a temporary ramp from carried blocks to reach\n"
@@ -250,7 +242,7 @@ public final class PrimitiveCatalog {
         add("arrest", "optional name, radius 4-24 (default 16); walks up to a visible wanted, exiled or accused survival player in your claim\n"
             + "  and arrests them (a record and a summons to trial; never force). Server must allow arrests; offices with the arrest power restrict who may.");
         add("escort_prisoner", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
-        add("scout", "optional radius 8-24 (default 24). Counts foreign citizens, armed ones and players in line of sight, notes a foreign\n"
+        add("reconnoiter", "optional radius 8-24 (default 24). Counts foreign citizens, armed ones and players in line of sight, notes a foreign\n"
             + "  King in sight and, inside a foreign claim, containers and beds within 8 blocks. Dated reports appear under reconnaissance.");
         add("pay_tribute", "treaty=<proposer>:<id>. Beside the recipient King, hands over this period's items your kingdom owes under\n"
             + "  that treaty's typed terms from the actor's own inventory; records the payment. Succeeds if already paid this period.");

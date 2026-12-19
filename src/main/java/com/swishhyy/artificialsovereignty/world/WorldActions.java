@@ -539,9 +539,8 @@ final class WorldActions {
                     && (!args.containsKey("name") || args.get("name").equals(e.getName().getString()))).isEmpty();
             case "hungry" -> citizen.hungerDays > 0;
             case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
-            default -> throw new IllegalArgumentException("unknown condition '" + args.get("condition") + "'");
             case "alert", "objective" -> com.swishhyy.artificialsovereignty.world.military.MilitaryConditions.test(args.get("condition"), actor, args);
-            default -> false;
+            default -> throw new IllegalArgumentException("unknown condition '" + args.get("condition") + "'");
         };
         return result ? Outcome.SUCCESS : Outcome.FAILURE;
     }

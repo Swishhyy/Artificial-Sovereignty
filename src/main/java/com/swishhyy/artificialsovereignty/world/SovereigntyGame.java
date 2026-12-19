@@ -1026,8 +1026,6 @@ public final class SovereigntyGame {
     boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         if (state.claimEstablished && state.kingDimension.equals(dimension(level))
             && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ())) return true;
-        return state.claimEstablished && state.kingDimension.equals(dimension(level))
-    private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         boolean circle = state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
         // Accords can cede parts of the circle away or annex areas from another kingdom.

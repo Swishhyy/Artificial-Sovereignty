@@ -25,7 +25,7 @@ Other kingdoms' populations, inventories, plans and strength are never shown exc
 
 ## Reconnaissance
 
-The `scout` primitive (optional `radius` 8-24, default 24) looks around the citizen running it and
+The `reconnoiter` primitive (optional `radius` 8-24, default 24) looks around the citizen running it and
 records, per foreign kingdom seen:
 
 - how many of its citizens are in line of sight, and how many of them hold a weapon;

@@ -61,11 +61,9 @@ public final class ActionRegistry {
         register("rally", new com.swishhyy.artificialsovereignty.world.military.RallyAction());
         register("follow_leader", new com.swishhyy.artificialsovereignty.world.military.FollowLeaderAction());
         register("hold_formation", new com.swishhyy.artificialsovereignty.world.military.HoldFormationAction());
-        register("escort", new com.swishhyy.artificialsovereignty.world.military.EscortAction());
         register("scout", new com.swishhyy.artificialsovereignty.world.military.ScoutAction());
         register("request_reinforcement", new com.swishhyy.artificialsovereignty.world.military.RequestReinforcementAction());
         register("answer_alert", new com.swishhyy.artificialsovereignty.world.military.AnswerAlertAction());
-        register("equip_offhand", new com.swishhyy.artificialsovereignty.world.military.EquipOffhandAction());
         register("drink", new com.swishhyy.artificialsovereignty.world.military.DrinkAction());
         register("throw_potion", new com.swishhyy.artificialsovereignty.world.military.ThrowPotionAction());
         register("hand_over", new com.swishhyy.artificialsovereignty.world.military.HandOverAction());
@@ -119,7 +117,7 @@ public final class ActionRegistry {
         register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
         register("arrest", new com.swishhyy.artificialsovereignty.world.governance.ArrestAction());
         register("escort_prisoner", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
-        register("scout", new com.swishhyy.artificialsovereignty.world.diplomacy.ScoutAction());
+        register("reconnoiter", new com.swishhyy.artificialsovereignty.world.diplomacy.ReconnoiterAction());
         register("pay_tribute", new com.swishhyy.artificialsovereignty.world.diplomacy.PayTributeAction());
     }
 

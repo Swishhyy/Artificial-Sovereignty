@@ -49,6 +49,8 @@ public final class ConditionCatalog {
         add("has_task", rule().example("{\"condition\":\"has_task\"}"));
         add("hydrated", rule().together("x,y,z").example("{\"condition\":\"hydrated\",\"x\":\"10\",\"y\":\"63\",\"z\":\"-3\"} (or a remembered place)"));
         add("mature", rule().together("x,y,z").example("{\"condition\":\"mature\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"}"));
+        add("alert", rule().range("radius", 1, 128).example("{\"condition\":\"alert\",\"radius\":\"48\"}"));
+        add("objective", rule().example("{\"condition\":\"objective\"} or with \"place\":\"ford\" or \"king\":\"king_2\""));
         add("night", rule().example("{\"condition\":\"night\"}"));
         add("time_between", rule().range("from", 0, 23999).range("to", 0, 23999)
             .example("{\"condition\":\"time_between\",\"from\":\"12000\",\"to\":\"23999\"}"));

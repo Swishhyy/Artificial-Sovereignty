@@ -23,11 +23,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 
 /**
- * "scout": counts the foreign citizens, armed citizens and players this citizen can see, notes a
+ * "reconnoiter": counts the foreign citizens, armed citizens and players this citizen can see, notes a
  * foreign King in sight and, inside a foreign claim, the containers and beds close around it. Only
  * what is in line of sight now; the report is dated and goes stale.
  */
-public final class ScoutAction implements WorldAction {
+public final class ReconnoiterAction implements WorldAction {
     public static final int DEFAULT_RADIUS = 24;
     public static final int MIN_RADIUS = 8;
     /** Containers and beds are only counted this close, where a scout could see into the buildings. */
@@ -84,10 +84,10 @@ public final class ScoutAction implements WorldAction {
         try {
             radius = Integer.parseInt(value);
         } catch (NumberFormatException malformed) {
-            throw new IllegalArgumentException("scout radius must be a whole number " + MIN_RADIUS + "-" + DEFAULT_RADIUS);
+            throw new IllegalArgumentException("reconnoiter radius must be a whole number " + MIN_RADIUS + "-" + DEFAULT_RADIUS);
         }
         if (radius < MIN_RADIUS || radius > DEFAULT_RADIUS)
-            throw new IllegalArgumentException("scout radius must be " + MIN_RADIUS + "-" + DEFAULT_RADIUS);
+            throw new IllegalArgumentException("reconnoiter radius must be " + MIN_RADIUS + "-" + DEFAULT_RADIUS);
         return radius;
     }
 

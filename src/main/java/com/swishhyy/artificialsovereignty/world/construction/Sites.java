@@ -38,9 +38,10 @@ public final class Sites {
 
     /** The claim test the game uses for edits (main claim or an outpost), applied to a column; other checks happen at placement. */
     public static boolean inClaim(KingdomState kingdom, ModConfiguration config, int x, int z) {
-        return kingdom.claimEstablished && (Government.contains(kingdom.centerX, kingdom.centerZ, x, z,
-            Math.min(kingdom.government.radius, config.world().maxClaimRadius()))
-            || com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(kingdom.construction, x, z));
+        if (kingdom.claimEstablished && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(kingdom.construction, x, z)) return true;
+        boolean square = Government.contains(kingdom.centerX, kingdom.centerZ, x, z, Math.min(kingdom.government.radius, config.world().maxClaimRadius()));
+        // Accords and secession can cede parts of the square away or annex areas (home dimension only).
+        return kingdom.claimEstablished && com.swishhyy.artificialsovereignty.military.Territory.contains(kingdom.military, square, kingdom.kingDimension, x, z);
     }
 
     /** The project named by args "project" in the actor's dimension, or null after reporting why not. */
@@ -67,9 +68,6 @@ public final class Sites {
             report.accept("Cannot build " + args.get("blueprint") + ": " + invalid.getMessage());
             return null;
         }
-        boolean square = Government.contains(kingdom.centerX, kingdom.centerZ, x, z, Math.min(kingdom.government.radius, config.world().maxClaimRadius()));
-        // Accords and secession can cede parts of the square away or annex areas (home dimension only).
-        return kingdom.claimEstablished && com.swishhyy.artificialsovereignty.military.Territory.contains(kingdom.military, square, kingdom.kingDimension, x, z);
     }
 
     /** The block item for a validated blueprint item ID, or null when the ID names no placeable block. */

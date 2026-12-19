@@ -173,6 +173,6 @@ public final class Realignment {
 
     private static BehaviorMachine rename(BehaviorMachine machine, String name) {
         return machine.id().equals(name) ? machine : new BehaviorMachine(name, machine.initialState(), machine.states(), machine.parameters(),
-            machine.interrupts(), machine.interruptEveryTicks());
+            machine.interrupts(), machine.interruptEveryTicks(), machine.parent());
     }
 }

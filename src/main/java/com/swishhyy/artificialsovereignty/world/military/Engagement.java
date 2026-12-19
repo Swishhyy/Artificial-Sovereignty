@@ -71,14 +71,12 @@ public final class Engagement {
         return strike(context, target);
     }
 
-    /** One melee blow with the held item's real attack damage, after its attack-speed cooldown. */
-    public static Outcome strike(ActionContext context, LivingEntity target) {
     /**
      * One melee blow with the held item's real attack damage, after its attack-speed cooldown, within the
      * weapon's vanilla reach (spears reach farther but not point-blank). An offhand shield is raised while
      * closing in and between blows, and lowered to strike.
      */
-    static Outcome strike(ActionContext context, LivingEntity target) {
+    public static Outcome strike(ActionContext context, LivingEntity target) {
         Villager actor = context.actor();
         ServerLevel level = context.level();
         ItemStack weapon = actor.getMainHandItem();
