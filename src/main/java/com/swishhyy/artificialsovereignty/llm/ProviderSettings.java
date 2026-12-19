@@ -22,7 +22,6 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
     public static final String FILE_NAME = "providers.json";
     private static final Set<String> PROVIDERS = Set.of("ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli");
     private static final int MAX_KINGS = 256;
-    private static final int MAX_CLI_ARGUMENTS = 32;
     private static final int MAX_CONCURRENCY = 16;
     private static final int MIN_RESPONSE_TOKENS = 256, MAX_RESPONSE_TOKENS = 65_536;
     private static final int MIN_CONTEXT_CHARACTERS = 20_000, MAX_CONTEXT_CHARACTERS = 2_000_000;
@@ -37,12 +36,9 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
         void validate() {
             if (provider == null || !PROVIDERS.contains(provider)) throw new IllegalArgumentException("Unsupported fallback provider");
             if (model == null || model.isBlank() || model.length() > 128) throw new IllegalArgumentException("Invalid fallback model");
-            if (apiKeyEnvironmentVariable != null && !apiKeyEnvironmentVariable.isEmpty()
-                    && !apiKeyEnvironmentVariable.matches("[A-Za-z_][A-Za-z0-9_]{0,127}"))
-                throw new IllegalArgumentException("apiKeyEnvironmentVariable must be an environment variable name, not a key");
+            com.swishhyy.artificialsovereignty.config.ProviderBindings.requireEnvironmentVariableName(apiKeyEnvironmentVariable);
             if (provider.equals("cli")) {
-                if (cliCommand.isEmpty() || cliCommand.size() > MAX_CLI_ARGUMENTS || cliCommand.stream().anyMatch(a -> a == null || a.isEmpty()))
-                    throw new IllegalArgumentException("A CLI fallback needs an administrator-configured cliCommand");
+                com.swishhyy.artificialsovereignty.config.ProviderBindings.requireCliCommand(cliCommand);
                 return;
             }
             URI uri;

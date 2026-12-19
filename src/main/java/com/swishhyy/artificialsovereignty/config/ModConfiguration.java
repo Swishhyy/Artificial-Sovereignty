@@ -3,7 +3,6 @@ package com.swishhyy.artificialsovereignty.config;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -207,10 +206,11 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     }
 
     public static void validate(ModConfiguration config) {
-        Objects.requireNonNull(config, "config");
-        Objects.requireNonNull(config.rules, "rules");
-        Objects.requireNonNull(config.limits, "limits");
-        Objects.requireNonNull(config.kings, "kings");
+        // Missing sections and fields are configuration errors, reported like any other invalid value.
+        required(config, "config");
+        required(config.rules, "rules");
+        required(config.limits, "limits");
+        required(config.kings, "kings");
         Rules rules = config.rules;
         Limits limits = config.limits;
         if (rules.recruitmentBread < 0 || rules.recruitmentBread > 512 || rules.dailyUpkeepBread < 0 || rules.dailyUpkeepBread > 512
@@ -223,7 +223,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
             throw new IllegalArgumentException("Invalid simulation limits");
         }
         if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256
-                || !Set.of("instant", "messenger").contains(config.world.communication)
+                || config.world.communication == null || !Set.of("instant", "messenger").contains(config.world.communication)
                 || !Set.of("allow", "invitation", "deny").contains(config.world.membershipMode)
                 || config.world.protectedAreas == null || config.world.protectedAreas.size() > MAX_PROTECTED_AREAS)
             throw new IllegalArgumentException("Invalid world settings");
@@ -233,32 +233,37 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         if (config.kings.size() > 64) throw new IllegalArgumentException("Too many Kings");
         var ids = new java.util.HashSet<String>();
         for (King king : config.kings) {
-            Objects.requireNonNull(king, "king");
+            required(king, "king");
             if (king.id == null || !king.id.matches("[a-zA-Z0-9_-]{1,40}")
                     || !ids.add(king.id)) {
                 throw new IllegalArgumentException("King IDs must be unique, 1–40 characters, using letters/numbers/_/-");
             }
-            if (!PROVIDERS.contains(king.provider)
+            if (king.provider == null || !PROVIDERS.contains(king.provider)
                     || king.model == null || king.model.isBlank() || king.model.length() > 128
                     || king.startingVillagers < 1 || king.startingVillagers > limits.maxVillagersPerKing || king.startingBread < 0 || king.startingBread > 512
-                    || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
+                    || king.deathPolicy == null || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);
             }
             if (king.starterBeds < 0 || king.starterBeds > 16 || king.startingItems.size() > 32
                 || king.startingItems.entrySet().stream().anyMatch(e -> e.getKey() == null || !e.getKey().matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
                     || e.getValue() == null || e.getValue() < 1 || e.getValue() > 512))
                 throw new IllegalArgumentException("Invalid starting supplies for " + king.id);
-            if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
-                throw new IllegalArgumentException("CLI Kings require a configured command");
-            }
+            ProviderBindings.requireEnvironmentVariableName(king.apiKeyEnvironmentVariable);
+            if (king.provider.equals("cli")) ProviderBindings.requireCliCommand(king.cliCommand);
             if (!king.provider.equals("cli")) {
                 if (king.endpoint == null || king.endpoint.isBlank() || king.endpoint.length() > 256)
                     throw new IllegalArgumentException("HTTP Kings require an endpoint");
-                var uri = java.net.URI.create(king.endpoint);
+                java.net.URI uri;
+                try { uri = java.net.URI.create(king.endpoint); }
+                catch (IllegalArgumentException malformed) { throw new IllegalArgumentException("Invalid endpoint URL for " + king.id); }
                 if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
                     || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null)
                     throw new IllegalArgumentException("Use an HTTP(S) base URL without credentials or query");
             }
         }
+    }
+
+    private static void required(Object value, String name) {
+        if (value == null) throw new IllegalArgumentException("Missing " + name);
     }
 }

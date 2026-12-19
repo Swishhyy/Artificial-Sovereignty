@@ -15,7 +15,7 @@ For Ollama, install the selected model (e.g. `ollama pull llama3.2`), run Ollama
 
 For Anthropic, set provider to `anthropic`, model to an available model ID, and in the server file set the key environment-variable name to `ANTHROPIC_API_KEY`. Configure the actual key **on the server process**. OpenAI and Gemini are analogous. Never put secrets, userinfo, or tokens in endpoint URLs or repository files.
 
-CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in.
+CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in. When a CLI request times out, the process and every process it started (for example the model process behind a `claude.cmd` wrapper) are killed.
 
 Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Monetary cost is estimated only from prices the administrator enters in `providers.json` (see below); prices are never fetched.
 
