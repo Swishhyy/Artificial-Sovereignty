@@ -35,6 +35,8 @@ public final class CitizenState {
     public transient Long breakingBlock;
     public transient int breakingAttempts;
     public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
+    public transient com.swishhyy.artificialsovereignty.world.mining.MiningPlan mining;
+    public transient com.swishhyy.artificialsovereignty.world.mining.CaveTrip caveTrip;
     /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
     public String taskId;
     /** Melee cooldown, aiming and guard/patrol progress of military primitives. */

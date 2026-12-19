@@ -55,6 +55,11 @@ public final class ActionRegistry {
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
+        register("mine_tunnel", new com.swishhyy.artificialsovereignty.world.mining.ShaftAction(com.swishhyy.artificialsovereignty.world.mining.ShaftAction.Shape.TUNNEL));
+        register("mine_staircase", new com.swishhyy.artificialsovereignty.world.mining.ShaftAction(com.swishhyy.artificialsovereignty.world.mining.ShaftAction.Shape.STAIRCASE));
+        register("branch_mine", new com.swishhyy.artificialsovereignty.world.mining.ShaftAction(com.swishhyy.artificialsovereignty.world.mining.ShaftAction.Shape.BRANCH));
+        register("explore_cave", new com.swishhyy.artificialsovereignty.world.mining.ExploreCaveAction());
+        register("survey_site", new com.swishhyy.artificialsovereignty.world.mining.SurveySiteAction());
     }
 
     private ActionRegistry() {}

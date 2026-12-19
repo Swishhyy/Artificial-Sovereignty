@@ -15,7 +15,7 @@ import java.util.Map;
  * What one citizen can see around itself: a bounded box of loaded blocks, only blocks with an
  * exposed face, plus whose claim it is standing in. Updates the kingdom's geography memory.
  */
-final class FeatureScanner {
+public final class FeatureScanner {
     private static final int RADIUS = 6;
     private static final int BELOW = 3;
     private static final int ABOVE = 4;
@@ -25,7 +25,7 @@ final class FeatureScanner {
     private FeatureScanner() {}
 
     /** Returns how many features were new to the kingdom's memory. */
-    static int scan(ActionContext context) {
+    public static int scan(ActionContext context) {
         ServerLevel level = context.level();
         BlockPos origin = context.actor().blockPosition();
         String dimension = Terrain.dimension(level);
@@ -65,6 +65,7 @@ final class FeatureScanner {
     private static boolean stillPresent(ServerLevel level, Feature feature) {
         BlockPos pos = new BlockPos(feature.x, feature.y, feature.z);
         if (!level.hasChunkAt(pos)) return true;
+        if (feature.kind == FeatureKind.CAVE) return level.getBlockState(pos).isAir();
         if (feature.kind == FeatureKind.CLAIM) return feature.detail.equals(SovereigntyGame.claimOwnerAt(level, pos));
         String id = Terrain.blockId(level, pos);
         return FeatureKind.classify(id) == feature.kind && FeatureKind.detail(feature.kind, id).equals(feature.detail);
