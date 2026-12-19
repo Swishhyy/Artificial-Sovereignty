@@ -41,6 +41,7 @@ final class CivilizationRows {
     private static Map<String, String> government(Government government, KingdomState kingdom) {
         var fields = new LinkedHashMap<String, String>();
         fields.put("name", government.name.isEmpty() ? "unnamed" : government.name);
+        if (kingdom.identity != null) AdminSnapshotBuilder.chunked(fields, "identity", kingdom.identity.summary(), MAX_SECTION_CHARS);
         AdminSnapshotBuilder.chunked(fields, "constitution", government.constitution, MAX_MEMORY_CHARS);
         AdminSnapshotBuilder.chunked(fields, "laws", government.laws.toString(), MAX_SECTION_CHARS);
         if (!government.enforcement.isEmpty()) AdminSnapshotBuilder.chunked(fields, "enforcement", government.enforcement.toString(), MAX_SECTION_CHARS);
@@ -55,6 +56,7 @@ final class CivilizationRows {
     private static Map<String, String> population(KingdomState kingdom) {
         var fields = new LinkedHashMap<String, String>();
         fields.put("generation", Integer.toString(kingdom.generation));
+        if (kingdom.kingUuid != null) fields.put("king", com.swishhyy.artificialsovereignty.world.identity.KingNames.of(kingdom));
         fields.put("citizens", Integer.toString(kingdom.workers.size()));
         fields.put("player members", Integer.toString(kingdom.members.size()));
         var management = kingdom.management();

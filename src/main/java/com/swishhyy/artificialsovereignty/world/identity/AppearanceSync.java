@@ -102,7 +102,7 @@ public final class AppearanceSync {
             String kingId = entry.getKey();
             if (state.kingUuid != null && !state.successionPending)
                 looks.put(UUID.fromString(state.kingUuid), new Look(kingId, AppearanceRole.ROYAL, primary, secondary,
-                    NameTags.king(kingId, identity, state.generation), Outfit.PLAIN));
+                    NameTags.king(kingId, identity, state.generation, KingNames.of(state)), Outfit.PLAIN));
             for (CitizenState citizen : state.workers)
                 looks.put(UUID.fromString(citizen.uuid), new Look(kingId, AppearanceRole.of(false, citizen.title), primary, secondary,
                     NameTags.citizen(kingId, identity, citizen.title, citizen.uuid, citizen.givenName), Outfit.of(citizen.title)));

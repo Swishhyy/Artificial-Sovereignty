@@ -35,8 +35,12 @@ public record PlayerView(String kingdom, String title, List<Section> sections) {
         List<Section> sections = new ArrayList<>();
         sections.add(section("Identity and ruler", List.of(
             "Kingdom " + name + " (" + id + ")" + (state.collapsed ? ", collapsed" : ""),
-            "Ruled by King " + id + ", sovereign #" + state.generation,
-            "Government: " + or(state.government.name, "unnamed"), "Constitution: " + or(state.government.constitution, "none"))));
+            "Ruled by King " + (state.kingUuid == null ? id : com.swishhyy.artificialsovereignty.identity.PersonalNames.of(state.kingUuid,
+                state.kingBehavior == null ? null : state.kingBehavior.givenName)) + ", sovereign #" + state.generation,
+            "Government: " + or(state.government.name, "unnamed"), "Constitution: " + or(state.government.constitution, "none"),
+            "Banner: " + (state.identity == null || state.identity.banner == null ? "none" : state.identity.banner),
+            "Customs: " + (state.identity == null || state.identity.customs == null || state.identity.customs.isEmpty() ? "none"
+                : String.join("; ", state.identity.customs)))));
         List<String> laws = new ArrayList<>();
         state.government.laws.forEach((law, text) -> laws.add(law + ": " + text
             + (state.government.enforcement.containsKey(law) ? " [on " + state.government.enforcement.get(law).event()

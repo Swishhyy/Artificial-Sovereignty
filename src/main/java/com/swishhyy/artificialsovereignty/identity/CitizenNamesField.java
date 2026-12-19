@@ -10,14 +10,17 @@ public final class CitizenNamesField implements DecisionField {
     public static final String NAME = "citizenNames";
     public static final int MAX_NAME = 24;
     public static final int MAX_ENTRIES = 32;
+    /** Key naming the reigning King itself. */
+    public static final String KING = "king";
 
     @Override public String name() {
         return NAME;
     }
 
     @Override public String reference() {
-        return "{\"citizen UUID\":\"Aldric\",\"other UUID\":\"\"} gives citizens personal names (<=" + MAX_NAME
-            + " chars, \"\" clears; at most " + MAX_ENTRIES + " per decision; unknown UUIDs are skipped). Shown on name tags after the title; cosmetic.";
+        return "{\"citizen UUID\":\"Aldric\",\"" + KING + "\":\"Edmund\",\"other UUID\":\"\"} gives your citizens, or yourself with \"" + KING
+            + "\", personal names (<=" + MAX_NAME + " chars, \"\" returns to the default name derived from the UUID; at most " + MAX_ENTRIES
+            + " per decision; unknown UUIDs are skipped). Shown on name tags and to players; cosmetic. A new sovereign starts with its own name.";
     }
 
     @Override public void validate(JsonElement value) {
