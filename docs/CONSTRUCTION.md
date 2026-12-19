@@ -36,6 +36,8 @@ The `projects` decision field orders a stored blueprint at a site:
 - `storage` is optional and must name a registered storage (see [ECONOMY.md](ECONOMY.md#logistics)). Builders fetch missing items from it.
 - The blueprint is copied when the project is created, so later revisions of the blueprint do not reshape it. To build the new version, cancel the project and order it again.
 - A blueprint published in the same decision cannot be used yet. The handler sees only blueprints that existed before the decision.
+- Every blueprint item must be a single placeable block. Doors, beds, tall plants and items that are not blocks reject the order.
+- A storage registered in the same decision cannot be named yet; use it from the next decision.
 - At most 16 projects, up to 8 created per decision, and ids must be unique. Cancelling an unknown id, or creating an existing one, rejects the whole decision. Cancelling changes no blocks.
 
 ### Progress
@@ -59,8 +61,11 @@ Placement rules: the position must be loaded and editable (claim, protected area
 
 - Projects do not place two-block items (doors, beds, tall flowers). Use `place_block` with `facing` for them. The `build` primitive still places doors and beds, turned with the rest of the blueprint.
 - Builders never break wrong blocks at a site. Blocked positions are reported, and the King decides whether to clear them (for example with `mine_block`).
-- Only horizontal facing (and six-way `facing` for blocks such as observers) is set. Other properties, such as a stair's upside-down half or an axis for logs, are left at their defaults. Stair corner shapes recompute from neighbours as usual.
-- A position whose item is not a placeable block can never be placed. The builder reports it and the project shows it as needed.
+- Only horizontal facing (and six-way `facing` for blocks such as observers that face sideways by default) is set. Other properties, such as a stair's upside-down half or an axis for logs, are left at their defaults. Stair corner shapes recompute from neighbours as usual.
+- A position is only offered to builders when its block could stand there now (support, such as a wall for a torch), so builders work around missing supports. If nothing left can stand, the action fails and says so.
+- A builder whose candidate positions are all reserved by others waits (running) until a lease ends rather than failing.
+- A project at a y outside the build height reads as unloaded and is never surveyed.
+- Blocks whose default facing is up or down (end rods, lightning rods) keep it; only horizontal facings are turned.
 - Block reservations live in memory only. After a restart, builders simply reserve again.
 - Builders do not climb or scaffold. Each position must be reachable within 3 blocks by vanilla pathfinding.
 - None of this has been tested in game yet. Only the Minecraft-free math and bookkeeping are covered by unit tests.

@@ -139,6 +139,8 @@ class ConstructionLogisticsTest {
         assertEquals(12, registry.sites.get("granary").indexed("minecraft:bread"));
         registry.register("granary", 1, 64, 2, "minecraft:overworld", "grain");
         assertEquals(12, registry.sites.get("granary").indexed("bread"), "same position keeps its index");
+        registry.register("depot", 9, 64, 9, "minecraft:overworld", null);
+        assertFalse(registry.sites.get("depot").destroyed, "registering again where a container stands clears the flag");
         registry.register("granary", 2, 64, 2, "minecraft:overworld", "grain");
         assertEquals(-1, registry.sites.get("granary").observedDay, "a moved storage must be counted again");
     }

@@ -47,22 +47,23 @@ public final class ProjectWorkAction implements WorldAction {
         List<Integer> open = new ArrayList<>();
         for (Target target : targets) {
             BlockPos pos = ProjectSurvey.pos(target);
-            if (GatheringSupport.loaded(level, pos) && !ProjectSurvey.isPlaced(level, target) && !ProjectSurvey.isObstructed(level, target))
+            BlockItem item = Sites.singleBlockItem(target.item());
+            // Unsupported positions wait for the blocks below or beside them instead of stalling the queue.
+            if (item != null && GatheringSupport.loaded(level, pos) && !ProjectSurvey.isPlaced(level, target)
+                && !ProjectSurvey.isObstructed(level, target) && BlockPlacer.canStand(level, pos, item, target.facing()))
                 open.add(target.index());
         }
         if (open.isEmpty()) {
             project.reservations().release(holder);
             if (surveyed && project.placed == project.total()) return Outcome.SUCCESS;
-            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked by other blocks or unloaded.");
+            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported, unloaded"
+                + " or not a single placeable block.");
         }
         int index = project.reservations().reserve(holder, open, context.server().getTickCount());
-        if (index < 0) return fail(context, "Every remaining position of project " + id + " is reserved by another builder.");
+        // Other builders hold every open position; their leases end within LEASE_TICKS, below the runtime's step cap.
+        if (index < 0) return Outcome.RUNNING;
         Target target = targets.get(index);
-        BlockItem item = Sites.blockItem(target.item());
-        if (item == null) {
-            project.reservations().release(holder);
-            return fail(context, "Project " + id + " needs " + target.item() + ", which is not a placeable block.");
-        }
+        BlockItem item = Sites.singleBlockItem(target.item());
         if (PhysicalInventory.count(context.actor().getInventory(), item) < 1) return fetch(context, project, target, item);
         Outcome placed = BlockPlacer.place(context, ProjectSurvey.pos(target), item, target.facing());
         if (placed == Outcome.RUNNING) return placed;

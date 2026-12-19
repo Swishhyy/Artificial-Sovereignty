@@ -32,13 +32,18 @@ public final class ProjectsHandler implements DecisionHandler {
                 throw new IllegalArgumentException("Project " + order.id() + ": unknown blueprint " + order.blueprint() + "; known: "
                     + kingdom.blueprints.keySet() + ". A blueprint published in this decision can be used from the next one");
             if (order.storage() != null && (kingdom.construction == null || !kingdom.construction.storage().sites.containsKey(order.storage())))
-                throw new IllegalArgumentException("Project " + order.id() + ": storage " + order.storage() + " is not registered");
+                throw new IllegalArgumentException("Project " + order.id() + ": storage " + order.storage()
+                    + " is not registered; storage registered in this decision can be used from the next one");
             var project = new ConstructionProject(order.id(), new Blueprint(blueprint.id(), List.copyOf(blueprint.blocks())),
                 order.x(), order.y(), order.z(), kingdom.kingDimension, order.orientation(), order.storage(), context.day());
-            for (var target : project.targets())
+            for (var target : project.targets()) {
+                if (Sites.singleBlockItem(target.item()) == null)
+                    throw new IllegalArgumentException("Project " + order.id() + ": " + target.item()
+                        + " is not a single placeable block; projects cannot place it (doors and beds use place_block)");
                 if (!Sites.inClaim(kingdom, context.config(), target.x(), target.z()))
                     throw new IllegalArgumentException("Project " + order.id() + " reaches " + target.x() + "," + target.z()
                         + ", outside your claim");
+            }
             created.add(project);
         }
         if (ids.size() > ConstructionRecords.MAX_PROJECTS)

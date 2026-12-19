@@ -13,7 +13,8 @@ Kings can name real containers as storage, count what they hold, and have citize
 - Each name (lowercase `a-z0-9_-`, up to 32 characters) must point at a block entity that is a container (chest, barrel, shulker box, furnace and so on). It must be inside the King's claim, in the King's dimension, and in a loaded chunk when the decision is applied. Otherwise the whole decision is rejected with the reason.
 - `""` forgets a name. Forgetting an unknown name rejects the decision. At most 24 storages.
 - `category` is a free label for the King's own use.
-- Re-registering a name at the same position keeps its counts. Moving it clears them.
+- Re-registering a name at the same position keeps its counts and clears a DESTROYED flag. Moving it clears the counts.
+- A double chest is two containers. Only the half at the registered position is counted and used.
 
 ### Inventory index
 
@@ -24,7 +25,7 @@ The `storage` observation section (1200 characters) shows:
 - each storage with its counts and age ("counted today", "counted 3d ago");
 - "STALE" when counts are more than 2 days old;
 - "never counted";
-- "DESTROYED" when a citizen found the loaded position empty of any container. Registering it again after rebuilding clears this.
+- "DESTROYED" when a citizen found the loaded position empty of any container.
 
 ### Reservations and hauling
 

@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Places one single-block structure piece from the actor's real inventory, turned to the given facing.
- * Two-part blocks (doors, beds, tall plants) are refused so a lone half is never left behind.
+ * Callers pass only single-block items (see {@link Sites#singleBlockItem}) so a lone half is never placed.
  */
 public final class BlockPlacer {
     private BlockPlacer() {}
@@ -29,16 +29,12 @@ public final class BlockPlacer {
             return fail(context, "Cannot build at " + where + ": unloaded, outside the claim or protected.");
         BlockState current = level.getBlockState(pos);
         if (!current.isAir() && !current.canBeReplaced()) return fail(context, "Position " + where + " is blocked by another block.");
-        Direction direction = Direction.byName(facing);
-        BlockState state = item.getBlock().defaultBlockState();
-        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) || state.hasProperty(BlockStateProperties.BED_PART))
-            return fail(context, "Two-block items such as doors and beds are placed with place_block, not by projects.");
-        if (direction != null) state = state.trySetValue(BlockStateProperties.HORIZONTAL_FACING, direction)
-            .trySetValue(BlockStateProperties.FACING, direction);
+        BlockState state = oriented(item, facing);
         String name = BuiltInRegistries.ITEM.getKey(item).toString();
         if (!state.canSurvive(level, pos)) return fail(context, name + " cannot stand at " + where + " (needs support).");
         Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);
         if (approach != Outcome.SUCCESS) return approach;
+        context.actor().getNavigation().stop();
         // Checked after walking, so a builder that stepped into the spot does not wall itself in.
         if (!level.isUnobstructed(state, pos, CollisionContext.empty())
             || !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty())
@@ -47,6 +43,22 @@ public final class BlockPlacer {
         if (!level.setBlock(pos, state, 3)) return Outcome.FAILURE;
         PhysicalInventory.take(context.actor().getInventory(), item, 1);
         return Outcome.SUCCESS;
+    }
+
+    /** The block's default state turned to a horizontal facing; blocks facing up or down by default keep that. */
+    public static BlockState oriented(BlockItem item, String facing) {
+        BlockState state = item.getBlock().defaultBlockState();
+        Direction direction = Direction.byName(facing);
+        if (direction == null) return state;
+        state = state.trySetValue(BlockStateProperties.HORIZONTAL_FACING, direction);
+        if (state.hasProperty(BlockStateProperties.FACING) && state.getValue(BlockStateProperties.FACING).getAxis().isHorizontal())
+            state = state.setValue(BlockStateProperties.FACING, direction);
+        return state;
+    }
+
+    /** Whether the oriented block would be supported at the position right now. */
+    public static boolean canStand(ServerLevel level, BlockPos pos, BlockItem item, String facing) {
+        return oriented(item, facing).canSurvive(level, pos);
     }
 
     private static Outcome fail(ActionContext context, String reason) {

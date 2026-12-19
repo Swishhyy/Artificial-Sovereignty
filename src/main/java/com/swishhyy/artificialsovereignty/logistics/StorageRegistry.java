@@ -46,6 +46,8 @@ public final class StorageRegistry {
         site.z = z;
         site.dimension = dimension;
         site.category = category;
+        // Registration is only accepted where a container stands, so an old destroyed flag no longer holds.
+        site.destroyed = false;
         sites.put(name, site);
     }
 
