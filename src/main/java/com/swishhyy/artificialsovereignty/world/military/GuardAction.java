@@ -32,32 +32,32 @@ public final class GuardAction implements WorldAction {
         int watch = bounded(arguments, "watch", DEFAULT_WATCH, MIN_WATCH, MAX_WATCH);
         Villager actor = context.actor();
         CombatState state = CombatState.of(context.citizen());
-        if (context.actionTicks() == 1 || state.guardPost == null) state.guardPost = post(context, arguments);
+        if (context.actionTicks() == 1 || state.guardPost == null) state.guardPost = post(context, arguments, state.guardPost);
         BlockPos post = state.guardPost;
         if (!post.closerToCenterThan(actor.position(), MAX_POST_DISTANCE))
             throw new IllegalArgumentException("guard post is more than " + (int) MAX_POST_DISTANCE + " blocks away; travel there first");
-        if (context.actionTicks() >= watch) {
-            state.guardPost = null;
-            return Outcome.SUCCESS;
-        }
         LivingEntity target = Engagement.nearestTarget(context, Vec3.atCenterOf(post), radius, null);
         if (target != null) {
             Engagement.engage(context, target);
             return Outcome.RUNNING;
         }
-        if (actor.blockPosition().distSqr(post) > POST_TOLERANCE_SQR && actor.getNavigation().isDone()
-            && !actor.getNavigation().moveTo(post.getX() + .5, post.getY(), post.getZ() + .5, WALK_SPEED)) {
+        if (actor.blockPosition().distSqr(post) <= POST_TOLERANCE_SQR) {
+            // The watch only ends back at the post with nobody to fight, so a looped guard never drifts.
+            return context.actionTicks() < watch ? Outcome.RUNNING : Outcome.SUCCESS;
+        }
+        if (actor.getNavigation().isDone() && !actor.getNavigation().moveTo(post.getX() + .5, post.getY(), post.getZ() + .5, WALK_SPEED)) {
             context.report().accept("Guard cannot reach its post at " + post.toShortString());
             return Outcome.FAILURE;
         }
         return Outcome.RUNNING;
     }
 
-    /** x,y,z, else where the guard stands as the watch begins. */
-    private static BlockPos post(ActionContext context, Map<String, String> arguments) {
+    /** x,y,z, else the previous watch's post when standing at it (a looped guard keeps its post), else where it stands. */
+    private static BlockPos post(ActionContext context, Map<String, String> arguments, BlockPos previous) {
         if (arguments.containsKey("x") && arguments.containsKey("y") && arguments.containsKey("z"))
             return new BlockPos(Integer.parseInt(arguments.get("x")), Integer.parseInt(arguments.get("y")), Integer.parseInt(arguments.get("z")));
-        return context.actor().blockPosition();
+        BlockPos here = context.actor().blockPosition();
+        return previous != null && here.distSqr(previous) <= POST_TOLERANCE_SQR ? previous : here;
     }
 
     static int bounded(Map<String, String> arguments, String name, int fallback, int min, int max) {

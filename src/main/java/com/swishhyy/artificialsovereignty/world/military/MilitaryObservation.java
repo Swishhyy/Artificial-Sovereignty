@@ -24,10 +24,7 @@ public final class MilitaryObservation {
     public static String render(ObservationContext context) {
         Military own = context.kingdom().military;
         List<String> parts = new ArrayList<>();
-        if (own != null) {
-            own.squads.forEach((name, squad) -> parts.add(squad(context.server(), name, squad)));
-            if (!own.wars.isEmpty()) parts.add("we declared war on " + own.wars);
-        }
+        if (own != null && !own.wars.isEmpty()) parts.add("we declared war on " + own.wars);
         List<String> enemies = new ArrayList<>();
         for (var entry : context.kingdoms().entrySet()) {
             KingdomState other = entry.getValue();
@@ -37,16 +34,23 @@ public final class MilitaryObservation {
         }
         if (!enemies.isEmpty()) parts.add("war declared on us by " + enemies);
         if (own != null && !own.combat.isEmpty()) parts.add("recent combat: " + String.join("; ", own.combat));
+        // Squads last: wars and combat matter most if the section is truncated.
+        if (own != null) own.squads.forEach((name, squad) -> parts.add(squad(context, name, squad)));
         return String.join(" | ", parts);
     }
 
-    private static String squad(MinecraftServer server, String name, Squad squad) {
+    private static String squad(ObservationContext context, String name, Squad squad) {
         StringBuilder text = new StringBuilder("squad ").append(name);
         if (squad.leader() != null) text.append(" leader ").append(Engagement.shortId(squad.leader()));
         if (squad.rally() != null) text.append(" rally ").append(squad.rally().x()).append(',').append(squad.rally().y()).append(',').append(squad.rally().z());
         text.append(':');
-        for (String member : squad.members()) text.append(' ').append(Engagement.shortId(member)).append('=').append(equipment(server, member)).append(';');
+        for (String member : squad.members()) text.append(' ').append(Engagement.shortId(member)).append('=')
+            .append(enrolled(context.kingdom(), member) ? equipment(context.server(), member) : "no longer a citizen").append(';');
         return text.toString();
+    }
+
+    private static boolean enrolled(KingdomState kingdom, String uuid) {
+        return uuid.equals(kingdom.kingUuid) || kingdom.workers.stream().anyMatch(worker -> uuid.equals(worker.uuid));
     }
 
     private static String equipment(MinecraftServer server, String uuid) {

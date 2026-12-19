@@ -43,6 +43,8 @@ final class Engagement {
     private static final float SHOT_INACCURACY = 6.0f;
     private static final double BYSTANDER_MARGIN = 0.3;
     private static final float LOOK_SPEED = 30f;
+    /** An aim older than the draw plus this many ticks was abandoned and starts over. */
+    private static final int STALE_AIM_TICKS = 40;
 
     private Engagement() {}
 
@@ -82,7 +84,8 @@ final class Engagement {
         float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source,
             (float) attribute(weapon, Attributes.ATTACK_DAMAGE, WeaponTiming.BASE_ATTACK_DAMAGE));
         state.lastStrikeTick = now;
-        if (!target.hurtServer(level, source, damage)) return Outcome.FAILURE;
+        // A blow absorbed by the target's invulnerability frames (e.g. a squadmate just hit it) is not a failure.
+        if (!target.hurtServer(level, source, damage)) return Outcome.RUNNING;
         if (!weapon.isEmpty()) {
             weapon.hurtEnemy(target, actor);
             weapon.postHurtEnemy(target, actor);
@@ -120,8 +123,8 @@ final class Engagement {
             return Outcome.FAILURE;
         }
         long now = level.getGameTime();
-        if (state.aimStartedTick == CombatState.NEVER) state.aimStartedTick = now;
         int draw = weapon.getItem() instanceof CrossbowItem ? WeaponTiming.CROSSBOW_CHARGE_TICKS : WeaponTiming.BOW_DRAW_TICKS;
+        if (state.aimStartedTick == CombatState.NEVER || now - state.aimStartedTick > draw + STALE_AIM_TICKS) state.aimStartedTick = now;
         if (now - state.aimStartedTick < draw) return Outcome.RUNNING;
         state.aimStartedTick = CombatState.NEVER;
         ItemStack ammo = actor.getInventory().getItem(slot).split(1);

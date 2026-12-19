@@ -20,7 +20,7 @@ Targets are only chosen from loaded entities the citizen can see (line of sight)
 |---|---|
 | `attack` | Approaches the nearest permitted target it can see (optional `name`) and lands one melee blow. Succeeds when a blow lands. Stays RUNNING while approaching or waiting for the cooldown. |
 | `shoot` | Needs a bow or crossbow in the main hand and at least one arrow in inventory (any arrow type). Draws for 20 ticks (crossbow charge: 25), then spawns a real arrow projectile at the nearest visible permitted target within `range` (4–24, default 16). |
-| `guard` | One watch of `watch` steps (10–120, default 60) at `x,y,z` (default: where it stands). Engages permitted hostiles within `radius` (4–24, default 12) of the post and walks back afterwards. Succeeds when the watch ends. The post must be within 48 blocks. |
+| `guard` | One watch of at least `watch` steps (10–120, default 60) at `x,y,z`. Engages permitted hostiles within `radius` (4–24, default 12) of the post and walks back afterwards. Succeeds only once the watch is over, nobody is in reach and the guard is back at its post. The post must be within 48 blocks. Without `x,y,z`, the post is where it stands, and a looped guard keeps the previous watch's post. Give `x,y,z` for a fixed post. |
 | `patrol` | One lap of `route=x,z;x,z;...` or `places=a,b,...` (named places; 2–16 waypoints, every leg including the closing one at most 64 blocks). Engages permitted hostiles within `radius` (4–16, default 8). Succeeds after the lap. |
 | `rally` | Walks to the citizen's squad rally point (same dimension, within 48 blocks). |
 | `follow_leader` | Takes position `distance` (2–8, default 3) behind the squad leader's facing. Succeeds once in place. Fails if the leader is not loaded in the same dimension within 24 blocks. |
@@ -58,11 +58,11 @@ Targets are only chosen from loaded entities the citizen can see (line of sight)
 - Squads grant no powers. They only give `rally` and `follow_leader` something to refer to.
 
 **War declarations**
-- `declare` needs `allowKingWarfare`. The target must be another enabled, standing kingdom you are not already at war with.
+- `declare` needs `allowKingWarfare`. The target must be another enabled, standing kingdom. Re-declaring an existing war only re-asserts the hostile stance; it is not announced again.
 - Declaring sets your stance toward `king:<id>` to `hostile`. It records a formal declaration in both kingdoms' history (category `war`) and delivers it to the other King's inbox as correspondence.
 - It does not change the other kingdom's stance; that King decides its own response.
-- In messenger communication mode, your King must stand beside the other King, as for treaty correspondence.
-- `peace` ends your own declaration. It resets a still-`hostile` stance to `neutral`, and is recorded and delivered the same way.
+- In messenger communication mode, a new declaration needs your King to stand beside the other King, as for treaty correspondence.
+- `peace` is unilateral and never needs the other King nearby. It ends your declaration, resets a `hostile` stance toward that King to `neutral` (even one set through `government.relationships` without a declaration), and is recorded and delivered the same way. With nothing to end it does nothing.
 - At most 4 entries per list; the same King cannot be in both lists.
 - An invalid entry rejects the whole decision with a reason.
 

@@ -32,33 +32,29 @@ public final class MilitaryHandler implements DecisionHandler {
             if (!context.config().rules().allowKingWarfare())
                 throw new IllegalArgumentException("military.war.declare: the server does not allow war between Kings");
             KingdomState enemy = standing(context, target);
-            if (current != null && current.wars.containsKey(target)) throw new IllegalArgumentException("already at war with " + target);
             Map<String, String> relationships = kingdom.government.relationships;
             if (relationships.size() >= MAX_RELATIONSHIPS && !relationships.containsKey(subject(target)))
                 throw new IllegalArgumentException("relationship table is full; remove a relationship before declaring war on " + target);
-            requireEnvoy(context, enemy, target);
-        }
-        for (String target : orders.peace()) {
-            if (current == null || !current.wars.containsKey(target)) throw new IllegalArgumentException("not at war with " + target);
-            KingdomState other = context.kingdoms().get(target);
-            if (other != null) requireEnvoy(context, other, target);
+            // Re-declaring an existing war only re-asserts the stance, so it needs no new delivery.
+            if (current == null || !current.wars.containsKey(target)) requireEnvoy(context, enemy, target);
         }
         return () -> {
             Military military = kingdom.military();
             if (squads != null) military.squads = squads;
             for (String target : orders.declare()) {
-                military.wars.put(target, context.day());
                 // The decision's government replaced the old one before appliers run, so read it now.
                 Government government = kingdom.government;
                 if (government.relationships.size() < MAX_RELATIONSHIPS || government.relationships.containsKey(subject(target)))
                     government.setRelationship(subject(target), FriendlyFire.HOSTILE);
-                announce(context, target, "formally declares war on " + target + " (day " + context.day() + ")");
+                if (military.wars.putIfAbsent(target, context.day()) == null)
+                    announce(context, target, "formally declares war on " + target + " (day " + context.day() + ")");
             }
+            // Peace is unilateral: it never needs the other King's presence and ends whatever hostility we hold.
             for (String target : orders.peace()) {
-                military.wars.remove(target);
-                if (FriendlyFire.HOSTILE.equals(kingdom.government.relationships.get(subject(target))))
-                    kingdom.government.setRelationship(subject(target), NEUTRAL);
-                announce(context, target, "makes peace with " + target + " (day " + context.day() + ")");
+                boolean declared = military.wars.remove(target) != null;
+                boolean hostile = FriendlyFire.HOSTILE.equals(kingdom.government.relationships.get(subject(target)));
+                if (hostile) kingdom.government.setRelationship(subject(target), NEUTRAL);
+                if (declared || hostile) announce(context, target, "makes peace with " + target + " (day " + context.day() + ")");
             }
         };
     }
@@ -94,11 +90,13 @@ public final class MilitaryHandler implements DecisionHandler {
     private static void announce(DecisionContext context, String target, String text) {
         String self = context.kingId();
         KingdomState other = context.kingdoms().get(target);
-        if (other != null && other.inbox.size() < INBOX_LIMIT) {
-            other.inbox.add(self + ": " + self + " " + text);
-            other.nextReviewTick = Math.min(other.nextReviewTick, context.tick() + REVIEW_DELAY_TICKS);
+        if (other != null) {
+            if (other.inbox.size() < INBOX_LIMIT) {
+                other.inbox.add(self + ": " + self + " " + text);
+                other.nextReviewTick = Math.min(other.nextReviewTick, context.tick() + REVIEW_DELAY_TICKS);
+            }
+            context.events().append(target, "war", self + " " + text);
         }
-        context.events().append(target, "war", self + " " + text);
         context.events().append(self, "war", self + " " + text);
     }
 
