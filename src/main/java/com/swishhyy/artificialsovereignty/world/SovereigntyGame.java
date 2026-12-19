@@ -111,7 +111,7 @@ public final class SovereigntyGame {
             String kingId = content.substring(1, separator);
             String text = content.substring(separator + 1).trim();
             if (text.length() > 0 && text.length() <= 300) {
-                game.request(player.getServer(), kingId, "Player "
+                game.request(player.level().getServer(), kingId, "Player "
                     + player.getName().getString() + " says: " + text, player);
             }
         });
@@ -197,7 +197,7 @@ public final class SovereigntyGame {
     }
 
     private void ensureKingsNearPlayer(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null || stateFile == null) return;
         int index = 0;
         for (var settings : config.kings()) {
@@ -209,7 +209,7 @@ public final class SovereigntyGame {
             int x = player.blockPosition().getX() + offset;
             int z = player.blockPosition().getZ() + 4;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            Villager villager = EntityType.VILLAGER.spawn(level, new BlockPos(x, y, z), EntitySpawnReason.COMMAND);
+            Villager villager = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(level, new BlockPos(x, y, z), EntitySpawnReason.COMMAND);
             if (villager == null) {
                 ArtificialSovereignty.LOGGER.warn("Could not spawn King {}", settings.id());
                 continue;
@@ -223,7 +223,7 @@ public final class SovereigntyGame {
                 villager.getInventory().addItem(new ItemStack(Items.BREAD, Math.min(settings.startingBread(), 64)));
             }
             state.kingUuid = villager.getUUID().toString();
-            state.lastUpkeepDay = level.getDayTime() / 24000L;
+            state.lastUpkeepDay = level.getGameTime() / 24000L;
             state.nextReviewTick = server.getTickCount() + 100;
             appendEvent(server, settings.id(), "spawn", "King entered the world at " + x + "," + y + "," + z);
             save();
@@ -241,7 +241,7 @@ public final class SovereigntyGame {
                 // An unloaded King is NOT dead. Never resurrect or duplicate unloaded entities.
                 continue;
             }
-            long nowDay = king.level().getDayTime() / 24000L;
+            long nowDay = king.level().getGameTime() / 24000L;
             if (nowDay > state.lastUpkeepDay) {
                 long elapsed = Math.min(7, nowDay - Math.max(0, state.lastUpkeepDay));
                 for (int day = 0; day < elapsed; day++) processUpkeep(server, settings, state, king);
@@ -305,7 +305,7 @@ public final class SovereigntyGame {
                 worker.hungerDays++;
                 if (worker.hungerDays >= 3) {
                     // Starvation is enforced only while the villager is actually loaded.
-                    villager.kill(king.level());
+                    villager.kill((ServerLevel) king.level());
                     appendEvent(server, settings.id(), "starvation", "Worker died after 3 unpaid days.");
                 } else {
                     appendEvent(server, settings.id(), "shortage", "Insufficient bread for worker upkeep.");
@@ -346,7 +346,7 @@ public final class SovereigntyGame {
         if (total >= config.limits().maxTotalVillagers()) return false;
         BlockPos bed = availableBed(king, state);
         if (bed == null || !consumeBread(king, config.rules().recruitmentBread())) return false;
-        Villager worker = EntityType.VILLAGER.spawn(king.level(), bed.above(), EntitySpawnReason.COMMAND);
+        Villager worker = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(king.level(), bed.above(), EntitySpawnReason.COMMAND);
         if (worker == null) {
             // Refunding in the physical inventory avoids creating resources from nowhere.
             king.getInventory().addItem(new ItemStack(Items.BREAD, config.rules().recruitmentBread()));
@@ -488,7 +488,7 @@ public final class SovereigntyGame {
                 config.rules().dailyUpkeepBread());
         String observation = "King ID: " + id + "; model: " + settings.model()
             + "; location: " + king.blockPosition()
-            + "; day: " + king.level().getDayTime() / 24000L
+            + "; day: " + king.level().getGameTime() / 24000L
             + "; stored bread in your inventory: " + countBread(king)
             + "; citizens: " + state.workers.size()
             + "; behavior templates: " + state.templates.keySet()

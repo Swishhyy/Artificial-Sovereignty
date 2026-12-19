@@ -34,6 +34,15 @@ These are project requirements, not completed gameplay features.
 - Server permissions can protect players, bases, chunks and structures regardless of King intent.
 - Inter-King communication can be instant or messenger-based according to server settings.
 
+## Identity, governance and local law
+
+- Kings receive a **premade, identifiable King appearance/skin** on their first spawn; their identity remains visible in multiplayer.
+- Ordinary villagers receive **generated skins** so their appearance is distinguishable. Procedural textures should be deterministic per villager UUID/seed, cached and synchronized with clients; model-generated imagery must remain an optional extension, not a per-spawn API expense.
+- The King can invent and revise territorial rules, local laws, taxes and policies, and may communicate these rules to players.
+- The King determines enforcement mechanisms through allowed villager behaviors. Rules are **in-world AI policies**, never unrestricted Minecraft permission/op powers.
+- Territorial claims, player warnings, diplomacy, property protections and non-griefing server overrides must use validated actions; server administrators can disable hostility or destructive enforcement.
+- The King can establish a self-governing political structure, delegate offices and maintain distinct local rules. Succession should allow genuinely new ideals.
+
 ## Runtime and operations
 
 - Strategic LLM calls happen on significant events and scheduled reviews. Do not query a model for movement, farming or other routine work.
