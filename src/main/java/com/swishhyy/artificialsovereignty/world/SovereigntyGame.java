@@ -393,7 +393,7 @@ public final class SovereigntyGame {
         if (!level.hasChunkAt(new BlockPos(x, 0, z))) return false;
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockPos pos = new BlockPos(x, y, z);
-        if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()
+        if (!roomForBody(level, pos) || !roomForBody(level, pos.above())
             || !level.getBlockState(pos.below()).isSolid()) return false;
         for (var other : kingdoms.values()) {
             if (other != state && other.claimEstablished && !other.collapsed && other.kingDimension.equals(dimension(level))
@@ -437,6 +437,12 @@ public final class SovereigntyGame {
         return true;
     }
 
+    // Natural ground cover (short grass, flowers, snow layers) sits above the motion-blocking heightmap.
+    private static boolean roomForBody(ServerLevel level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        return state.isAir() || state.canBeReplaced() && state.getFluidState().isEmpty();
+    }
+
     // Optional administrator-granted starter infrastructure, never a model-created free resource.
     private void starterBeds(ServerLevel level, KingdomState state, BlockPos origin, int count) {
         for (int i = 0; i < count; i++) {
@@ -445,8 +451,8 @@ public final class SovereigntyGame {
             BlockPos light = foot.south();
             if (!mayEdit(state, level, foot) || !mayEdit(state, level, head) || !mayEdit(state, level, light)
                 || !level.hasChunkAt(foot) || !level.hasChunkAt(head) || !level.hasChunkAt(light)
-                || !level.getBlockState(foot).isAir() || !level.getBlockState(head).isAir()
-                || !level.getBlockState(light).isAir() || !level.getBlockState(foot.below()).isSolid()
+                || !roomForBody(level, foot) || !roomForBody(level, head)
+                || !roomForBody(level, light) || !level.getBlockState(foot.below()).isSolid()
                 || !level.getBlockState(head.below()).isSolid() || !level.getBlockState(light.below()).isSolid()) continue;
             var bed = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
                 .setValue(BedBlock.FACING, net.minecraft.core.Direction.NORTH);
@@ -1098,6 +1104,8 @@ public final class SovereigntyGame {
         return state.providerUsage;
     }
 
+    private static final long REJECTED_DECISION_RETRY_TICKS = 1200;
+
     /** Sends one strategic request; the caller has already acquired a request slot. */
     private void send(MinecraftServer server, ModConfiguration.King settings, KingdomState state, String prompt,
                       String observation, ServerPlayer replyTo, List<String> sentInbox, boolean correction) {
@@ -1143,7 +1151,10 @@ public final class SovereigntyGame {
                 if (followUp != null && dailyBudgetAllows(id, state) && acquireRequestSlot()) {
                     appendEvent(server, id, "decision_correction", "Asked the King once to correct its rejected decision.");
                     send(server, settings, state, prompt, followUp, replyTo, sentInbox, true);
+                    return;
                 }
+                // The rejected decision changed nothing; review again soon rather than a whole interval later.
+                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + REJECTED_DECISION_RETRY_TICKS);
             }));
     }
 

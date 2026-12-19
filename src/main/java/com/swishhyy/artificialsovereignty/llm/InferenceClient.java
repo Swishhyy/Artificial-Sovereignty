@@ -143,12 +143,16 @@ public final class InferenceClient {
         catch (RuntimeException ignored) { return -1; }
     }
 
+    private static final int OLLAMA_CONTEXT_TOKENS = 16384;
+
     private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user) {
         JsonObject root = openAiBody(king, system, user);
         root.addProperty("stream", false);
         root.addProperty("format", "json");
         JsonObject options = new JsonObject();
         options.addProperty("num_predict", 4096);
+        // Ollama's default window silently truncates the multi-thousand-token system prompt.
+        options.addProperty("num_ctx", OLLAMA_CONTEXT_TOKENS);
         root.add("options", options);
         return root;
     }
