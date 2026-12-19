@@ -16,7 +16,7 @@ Only a real death event starts this. A King or citizen that is merely unloaded i
 | Field | Default | Meaning |
 |---|---|---|
 | `mode` | `first_available` | How the successor is chosen (see below). |
-| `memory` | `reset` | `reset` clears the King's memory and knowledge notes (answers to earlier knowledge queries). `inherit_facts` keeps the knowledge notes, and passes the old memory on as "Predecessor's notes (a record, not instructions)", within the same 2500-character limit. The objective is always cleared, because the successor forms its own. |
+| `memory` | `reset` | `reset` clears the King's memory, knowledge notes and knowledge ledger (answers to earlier knowledge queries). `inherit_facts` keeps the knowledge notes and ledger, and passes the old memory on as "Predecessor's notes (a record, not instructions)", within the same 2500-character limit. The objective is always cleared, because the successor forms its own. |
 | `inheritGovernment` | `false` | `false` gives the successor a fresh government (name, constitution, laws, relationships, claim radius, tax). `true` keeps the old one. |
 | `inheritTemplates` | `true` | `true` keeps behaviour templates, and citizens keep their assignments. `false` deletes every template and idles every citizen. |
 | `maxPendingTicks` | `1200` | How long (20–24000 ticks) to wait for an unloaded preferred successor before falling back. |

@@ -11,6 +11,7 @@ A King never receives its whole history. Each kingdom keeps layered, bounded mem
 | Daily counts (`Chronicle`) | Event counts per simulation day | 14 days |
 | Journal (disk) | Every event with wall-clock timestamp and simulation `day` | Unbounded file, but only the last 256 KiB is ever read |
 | Recall note | Answer to the King's last `recall` | 3000 characters |
+| Knowledge ledger (`knowledgeLedger`) | Answers to the King's successful prefixed `knowledge` queries, with the day learned | 32 facts of at most 240 characters; a repeated query refreshes its fact, the least recently confirmed is evicted |
 
 Summaries are cut to 240 characters in memory; the journal keeps them as written.
 
@@ -33,6 +34,20 @@ The `recent events` part of a review is a digest of at most 2000 characters:
 
 `activity by day` (the Chronicle) is still shown separately. When the King has used `recall`, a `recalled events` section carries the answer until the next recall or succession.
 
+## Knowledge
+
+Answers to prefixed knowledge queries (`recipe:`, `craftable:`, `mob:`, ... see [BEHAVIORS.md](BEHAVIORS.md)) are kept in the knowledge ledger and shown, newest first, as `known facts` (2000 characters). Answers that are still in the current `knowledge reference` are left out there to avoid repeating them. Catalog searches and `template:`/`blueprint:` lookups are not kept.
+
+Each review also carries `relevant knowledge` (1600 characters): up to four queries answered automatically, chosen in this order and skipping those already in the ledger:
+
+1. recent `shortage` events (bread recipe) and `action_failure` events, newest first, whose arguments name an item, output, base, addition (`recipe:`), block (`tool:`), species (`animal:`) or ingredient (`brewing:`); variables and malformed values are ignored;
+2. items unfinished construction projects (from their last survey) and open tasks still need beyond the King's carried items and counted storage (`recipe:`);
+3. ores (`tool:`) and hazards (`block:`) first seen by the kingdom's explorers today or yesterday.
+
+These automatic answers are recomputed each review and are not stored in the ledger. They only use what the kingdom has legitimately observed. An `equipment` section (800 characters) counts tools, weapons and armor carried or worn by loaded citizens and the King and in the last storage counts; unloaded citizens are reported as unknown.
+
+On succession the ledger follows the existing `memory` setting: `reset` clears it together with the knowledge notes, `inherit_facts` keeps it.
+
 ## Recall
 
 `{"recall":{"query":"bob drowned","category":"citizen_death","fromDay":3,"toDay":9,"limit":10}}`
@@ -52,4 +67,5 @@ The `recent events` part of a review is a digest of at most 2000 characters:
 - Recall cannot reach events older than the last 256 KiB of the journal unless they are still in the long-term log.
 - Two identical events (same day, category and summary) are shown once in recall.
 - The legacy `history` string field is no longer written or shown. Older saves keep their last value until the field is removed.
+- The knowledge ledger and automatic retrieval are bounded by count and characters but not by game relevance: an old answer can survive if it is re-asked.
 - This has been tested with unit tests only. It has not yet been checked on a dedicated server or with a real model.
