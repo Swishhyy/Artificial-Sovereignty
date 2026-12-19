@@ -517,8 +517,6 @@ public final class SovereigntyGame {
     /** A page request from an open panel; permission is re-checked on every request. */
     private void onAdminRequest(MinecraftServer server, ServerPlayer player, AdminRequest request) {
         if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
-            || !adminRequests.allow(player.getUUID(), server.getTickCount())) return;
-        if (!player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
             || !adminRequests.allow(player.getUUID())) return;
         AdminQuery query;
         try {
