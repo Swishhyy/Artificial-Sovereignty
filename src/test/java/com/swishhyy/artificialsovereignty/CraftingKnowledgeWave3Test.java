@@ -65,6 +65,28 @@ class CraftingKnowledgeWave3Test {
     }
 
     @Test
+    void plannerFindsTheVariantAndRecipeThatStockCanSatisfy() {
+        String birchLog = "minecraft:birch_log";
+        String birchPlanks = "minecraft:birch_planks";
+        String bamboo = "minecraft:bamboo";
+        List<String> anyPlanks = List.of(PLANKS, birchPlanks);
+        Map<String, List<RecipePlanner.Option>> book = Map.of(
+            PLANKS, List.of(new RecipePlanner.Option("crafting", 4, List.of(List.of(LOG)))),
+            birchPlanks, List.of(new RecipePlanner.Option("crafting", 4, List.of(List.of(birchLog)))),
+            STICK, List.of(
+                new RecipePlanner.Option("crafting", 1, List.of(List.of(bamboo), List.of(bamboo))),
+                new RecipePlanner.Option("crafting", 4, List.of(anyPlanks, anyPlanks))));
+        RecipePlanner.Book lookup = output -> book.getOrDefault(output, List.of());
+
+        RecipePlanner.Plan fromBirch = RecipePlanner.plan(STICK, 4, lookup, Map.of(birchLog, 1));
+        assertTrue(fromBirch.readyNow(), fromBirch.toString());
+        assertEquals(Map.of(birchLog, 1), fromBirch.used());
+
+        RecipePlanner.Plan withoutStock = RecipePlanner.plan(STICK, 1, lookup, Map.of());
+        assertEquals(Map.of(bamboo, 2), withoutStock.raw(), "without stock the first listed recipe is shown");
+    }
+
+    @Test
     void newQueryKindsParse() {
         assertEquals(KnowledgeQuery.Kind.CRAFTABLE, KnowledgeQuery.parse("craftable:stone_pickaxe").orElseThrow().kind());
         assertEquals(KnowledgeQuery.Kind.ENCHANTMENT, KnowledgeQuery.parse("enchantment:minecraft:sharpness").orElseThrow().kind());
@@ -112,6 +134,8 @@ class CraftingKnowledgeWave3Test {
         var many = Map.of("a", 1, "b", 1, "c", 1, "d", 1, "e", 1);
         assertEquals(KnowledgeRetrieval.MAX_TERMS, KnowledgeRetrieval.terms(List.of(), many, discoveries, 9, term -> false).size());
         assertEquals(List.of("block:lava"), KnowledgeRetrieval.terms(List.of(), Map.of(), discoveries, 9, term -> false));
+        var brew = List.of(new MemoryEvent(9, "action_failure", "a failed brew {operation=ingredient, item=nether_wart}"));
+        assertEquals(List.of("brewing:nether_wart"), KnowledgeRetrieval.terms(brew, Map.of(), List.of(), 9, term -> false));
     }
 
     @Test

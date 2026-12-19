@@ -25,7 +25,9 @@ public final class KnowledgeRetrieval {
     /** Failed-action argument names that name a registry object, and the query that explains it. */
     private static final Map<String, String> ARGUMENT_QUERIES = Map.of(
         "item", "recipe", "output", "recipe", "base", "recipe", "addition", "recipe",
-        "block", "tool", "species", "animal", "ingredient", "brewing");
+        "block", "tool", "species", "animal");
+    /** The brew primitive names its ingredient, bottle or fuel as item=. */
+    private static final String BREW_ACTION = "brew";
     /** Upkeep shortages are always bread in this mod. */
     private static final String UPKEEP_TERM = "recipe:bread";
 
@@ -59,7 +61,8 @@ public final class KnowledgeRetrieval {
         if (!failure.find()) return;
         Matcher argument = ARGUMENT.matcher(failure.group(2));
         while (argument.find()) {
-            String query = ARGUMENT_QUERIES.get(argument.group(1));
+            String key = argument.group(1);
+            String query = BREW_ACTION.equals(failure.group(1)) && "item".equals(key) ? "brewing" : ARGUMENT_QUERIES.get(key);
             if (query != null) terms.add(query + ":" + argument.group(2).trim());
         }
     }

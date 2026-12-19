@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "ControlledVillagerMixin",
-    "ExperienceOrbAccessor"
+    "ExperienceOrbAccessor",
+    "FurnaceRecipesUsedAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

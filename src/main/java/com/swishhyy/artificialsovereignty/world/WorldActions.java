@@ -367,8 +367,11 @@ final class WorldActions {
         Outcome outcome = FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
         // As when a player takes furnace output, the stored smelting experience pops as real orbs for collect_experience.
         if (outcome == Outcome.SUCCESS && "collect".equals(args.get("operation"))
-            && furnace instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity cooking)
+            && furnace instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity cooking) {
             cooking.getRecipesToAwardAndPopExperience(level, actor.position());
+            // Popping does not clear the bank (only the player award does), so clear it or every collect pops it again.
+            ((com.swishhyy.artificialsovereignty.mixin.FurnaceRecipesUsedAccessor) cooking).sovereignty$recipesUsed().clear();
+        }
         return outcome;
     }
 

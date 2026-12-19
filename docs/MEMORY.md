@@ -40,7 +40,7 @@ Answers to prefixed knowledge queries (`recipe:`, `craftable:`, `mob:`, ... see 
 
 Each review also carries `relevant knowledge` (1600 characters): up to four queries answered automatically, chosen in this order and skipping those already in the ledger:
 
-1. recent `shortage` events (bread recipe) and `action_failure` events, newest first, whose arguments name an item, output, base, addition (`recipe:`), block (`tool:`), species (`animal:`) or ingredient (`brewing:`); variables and malformed values are ignored;
+1. recent `shortage` events (bread recipe) and `action_failure` events, newest first, whose arguments name an item, output, base, addition (`recipe:`), block (`tool:`) or species (`animal:`), and the item of a failed `brew` (`brewing:`); variables and malformed values are ignored;
 2. items unfinished construction projects (from their last survey) and open tasks still need beyond the King's carried items and counted storage (`recipe:`);
 3. ores (`tool:`) and hazards (`block:`) first seen by the kingdom's explorers today or yesterday.
 

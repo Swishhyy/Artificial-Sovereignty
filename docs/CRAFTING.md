@@ -24,7 +24,7 @@ Citizens use Minecraft's own stations with real carried items. Every station pri
 
 ## Citizen experience
 
-Citizens are not players, so each citizen has a bounded experience store (`experiencePoints` in its saved state, capped at level 40) that uses vanilla level arithmetic. Only real experience orbs fill it: `collect_experience` (radius 1–8) absorbs orbs lying near the citizen, such as those from mining ores, furnace collection (taking output now pops the furnace's stored experience as orbs, as for a player), grindstones and fights. Orbs that would exceed the cap are left in the world. Only `enchant` and `anvil` spend it. Experience is not shared between citizens and is lost when the citizen dies.
+Citizens are not players, so each citizen has a bounded experience store (`experiencePoints` in its saved state, capped at level 40) that uses vanilla level arithmetic. Only real experience orbs fill it: `collect_experience` (radius 1–8) absorbs orbs lying near the citizen, such as those from mining ores, furnace collection (each `furnace` collect pops the experience the furnace has banked as orbs at the citizen, then clears the bank, as when a player takes output), grindstones and fights. Orbs that would exceed the cap are left in the world. Only `enchant` and `anvil` spend it. Experience is not shared between citizens and is lost when the citizen dies.
 
 ## Recipe discovery
 
