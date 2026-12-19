@@ -101,8 +101,17 @@ public final class PrimitiveCatalog {
             + "  so builders never collide; fetches missing items (up to 16) from the project's storage. Succeeds when complete.\n"
             + "  Doors and beds are not placed by projects (use place_block).");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
-        add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64. Walks to the source, takes the items\n"
-            + "  (reserved against other workers), carries them to the target and deposits. Fails if the target is full.");
+        add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64, optional route=<name>. Walks to the source, takes\n"
+            + "  the items (reserved against other workers), carries them to the target (following the route first when the target is\n"
+            + "  over 64 blocks away) and deposits. Fails if the target is full. Treasury storage obeys department budgets.");
+        add("deliver_request", "optional id=<request> (default: highest priority), optional route=<name>. Hauls one load (up to 64)\n"
+            + "  of an open material request from its source (or the counted storage holding most) and records the delivery.");
+        add("follow_route", "route=<name>, optional reverse=true. Walks your named transport route from the stop nearest the\n"
+            + "  actor to its end through loaded chunks, like travel.");
+        add("collect_wages", "optional storage=<treasury storage>. Walks to treasury storage and takes the whole days of wages\n"
+            + "  owed to the actor's department (see economy.wages); a short treasury pays what it can and is reported.");
+        add("deliver_to_king", "deal=<proposer:id> (or your own deal id). Walks to the other party's King (loaded, within 48 blocks)\n"
+            + "  and makes one delivery of an accepted deal: the carrier hands over your side and receives theirs, all or nothing.");
         add("inventory_storage", "name=<storage>. Walks to the registered storage and records its contents for the storage section.");
         add("light_portal", "remembered position or x,y,z inside (or a frame block of) a complete empty obsidian frame, overworld or nether.\n"
             + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");

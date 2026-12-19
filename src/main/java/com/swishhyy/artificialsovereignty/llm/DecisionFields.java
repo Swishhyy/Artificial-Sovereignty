@@ -26,6 +26,10 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.identity.IdentityField());
         register(new com.swishhyy.artificialsovereignty.players.ContractsField());
         register(new com.swishhyy.artificialsovereignty.world.mining.SitesField());
+        register(new com.swishhyy.artificialsovereignty.logistics.RequestsField());
+        register(new com.swishhyy.artificialsovereignty.logistics.RoutesField());
+        register(new com.swishhyy.artificialsovereignty.economy.EconomyField());
+        register(new com.swishhyy.artificialsovereignty.economy.DealsField());
     }
 
     private DecisionFields() {}
