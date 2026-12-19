@@ -155,6 +155,7 @@ public final class SovereigntyGame {
     }
 
     ModConfiguration configuration() { return config; }
+    Path configDirectory() { return configDirectory; }
     KingdomState kingdom(String id) { return kingdoms.get(id); }
     Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
 

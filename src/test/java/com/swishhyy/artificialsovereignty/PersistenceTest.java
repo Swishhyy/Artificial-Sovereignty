@@ -84,4 +84,16 @@ class PersistenceTest {
         for (String primitive : PrimitiveCatalog.names()) assertTrue(prompt.contains("- " + primitive + ":"), primitive);
         assertFalse(prompt.contains("%s"));
     }
+
+    record SampleSettings(int limit) implements com.swishhyy.artificialsovereignty.config.SettingsFile.Validated {
+        public void validate() { if (limit < 1) throw new IllegalArgumentException("limit"); }
+    }
+
+    @Test void settingsFilesAreCreatedAndInvalidOnesAreNotReset(@TempDir Path directory) throws Exception {
+        var settings = com.swishhyy.artificialsovereignty.config.SettingsFile.load(directory, "sample.json", SampleSettings.class, () -> new SampleSettings(4));
+        assertEquals(4, settings.limit());
+        Files.writeString(directory.resolve("sample.json"), "{\"limit\":0}");
+        assertThrows(IllegalStateException.class, () -> com.swishhyy.artificialsovereignty.config.SettingsFile.load(directory, "sample.json", SampleSettings.class, () -> new SampleSettings(4)));
+        assertEquals("{\"limit\":0}", Files.readString(directory.resolve("sample.json")));
+    }
 }
