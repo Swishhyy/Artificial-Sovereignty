@@ -25,7 +25,7 @@ final class UpdateCommand {
     static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) ->
             dispatcher.register(Commands.literal("sovereignty").then(Commands.literal("update")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
+                .requires(net.minecraft.commands.Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
                 .then(Commands.literal("status").executes(ctx -> {
                     reply(ctx.getSource(), UpdateService.get().map(UpdateService::status).orElse(UNAVAILABLE));
                     return 1;
