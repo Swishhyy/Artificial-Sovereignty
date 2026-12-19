@@ -1,0 +1,103 @@
+package com.swishhyy.artificialsovereignty.client.gui;
+
+import com.swishhyy.artificialsovereignty.network.AdminView;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+
+/**
+ * A scrollable block of panel rows inside a fixed rectangle. Each line is cut to the rectangle's
+ * width; a cut line shows its full text as a tooltip, and clicking a line selects its row.
+ */
+public final class RowList {
+    public static final int LINE_HEIGHT = 11;
+    private static final int TITLE_COLOR = 0xFFFFE080;
+    private static final int FIELD_COLOR = 0xFFE0E0E0;
+    private static final int SCROLLBAR_WIDTH = 3;
+    private static final int SCROLLBAR_COLOR = 0x80FFFFFF;
+    private static final int TOOLTIP_WIDTH = 240;
+    private static final String INDENT = "  ";
+
+    private record Line(String text, int row, int color) {}
+
+    private final List<Line> lines = new ArrayList<>();
+    private final List<String> details = new ArrayList<>();
+    private int x, y, width, height, scroll;
+
+    public void layout(int x, int y, int width, int height) {
+        this.x = x;
+        this.y = y;
+        this.width = width;
+        this.height = Math.max(LINE_HEIGHT, height);
+        scrollBy(0);
+    }
+
+    public void show(List<AdminView.Row> rows) {
+        lines.clear();
+        details.clear();
+        for (AdminView.Row row : rows) {
+            StringBuilder detail = new StringBuilder(row.title());
+            int index = details.size();
+            lines.add(new Line(row.title(), index, TITLE_COLOR));
+            for (Map<String, String> group : List.of(row.fields(), row.editable())) {
+                for (var field : group.entrySet()) {
+                    String text = field.getKey() + ": " + field.getValue();
+                    lines.add(new Line(INDENT + text, index, FIELD_COLOR));
+                    detail.append('\n').append(text);
+                }
+            }
+            details.add(detail.toString());
+        }
+        scrollBy(0);
+    }
+
+    public void message(String text) {
+        lines.clear();
+        details.clear();
+        lines.add(new Line(text, -1, FIELD_COLOR));
+        scroll = 0;
+    }
+
+    public void scrollToTop() { scroll = 0; }
+
+    public void scrollBy(int lineDelta) {
+        scroll = Math.max(0, Math.min(Math.max(0, lines.size() - visibleLines()), scroll + lineDelta));
+    }
+
+    public boolean contains(double mouseX, double mouseY) {
+        return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    }
+
+    /** Full text of the row under the mouse, or null. */
+    public String detailAt(double mouseX, double mouseY) {
+        Line line = lineAt(mouseX, mouseY);
+        return line == null || line.row() < 0 ? null : details.get(line.row());
+    }
+
+    public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
+        int textWidth = width - SCROLLBAR_WIDTH - 2;
+        for (int i = 0; i < visibleLines() && scroll + i < lines.size(); i++) {
+            Line line = lines.get(scroll + i);
+            graphics.text(font, font.plainSubstrByWidth(line.text(), textWidth), x, y + i * LINE_HEIGHT, line.color());
+        }
+        Line hovered = lineAt(mouseX, mouseY);
+        if (hovered != null && font.width(hovered.text()) > textWidth)
+            graphics.setTooltipForNextFrame(font, font.split(Component.literal(hovered.text().strip()), TOOLTIP_WIDTH), mouseX, mouseY);
+        if (lines.size() > visibleLines()) {
+            int thumb = Math.max(LINE_HEIGHT, height * visibleLines() / lines.size());
+            int top = y + (height - thumb) * scroll / Math.max(1, lines.size() - visibleLines());
+            graphics.fill(x + width - SCROLLBAR_WIDTH, top, x + width, top + thumb, SCROLLBAR_COLOR);
+        }
+    }
+
+    private int visibleLines() { return Math.max(1, height / LINE_HEIGHT); }
+
+    private Line lineAt(double mouseX, double mouseY) {
+        if (!contains(mouseX, mouseY)) return null;
+        int index = scroll + (int) ((mouseY - y) / LINE_HEIGHT);
+        return index < lines.size() && index - scroll < visibleLines() ? lines.get(index) : null;
+    }
+}
