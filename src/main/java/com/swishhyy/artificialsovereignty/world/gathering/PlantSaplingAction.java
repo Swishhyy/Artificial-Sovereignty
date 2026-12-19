@@ -20,6 +20,7 @@ public final class PlantSaplingAction implements WorldAction {
     public Outcome perform(ActionContext context, Map<String, String> args) {
         Item sapling = GatheringSupport.item(args.get("item"));
         BlockPos pos = GatheringSupport.position(context, args);
+        if (!GatheringSupport.loaded(context.level(), pos)) return Outcome.FAILURE;
         // A remembered soil block means "plant on top of it".
         if (!context.level().getBlockState(pos).isAir()) pos = pos.above();
         return plant(context, pos, sapling);

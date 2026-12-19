@@ -4,7 +4,7 @@ import com.swishhyy.artificialsovereignty.economy.PopulationEconomy;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/** Describes the kingdom's known food against bread upkeep. Minecraft-free. */
+/** Describes the kingdom's known food against bread upkeep, comma-separated within one section. Minecraft-free. */
 public final class FoodRunway {
     static final int MAX_LISTED_FOODS = 8;
 
@@ -24,11 +24,11 @@ public final class FoodRunway {
             .map(entry -> entry.getKey() + " x" + entry.getValue()).collect(Collectors.joining(", "));
         StringBuilder text = new StringBuilder()
             .append("bread ").append(bread)
-            .append("; other food: ").append(others.isEmpty() ? "none" : others)
-            .append("; upkeep ").append(need).append(" bread/day for ").append(population).append(" people")
-            .append("; runway ").append(days < 0 ? "unlimited (no bread upkeep)" : days + " days if all bread were shared");
+            .append(", other food [").append(others).append(']')
+            .append(", upkeep ").append(need).append(" bread/day for ").append(population).append(" people")
+            .append(", runway ").append(days < 0 ? "unlimited (no bread upkeep)" : days + " days if all bread were shared");
         if (unknownCitizens > 0) {
-            text.append("; ").append(unknownCitizens)
+            text.append(", ").append(unknownCitizens)
                 .append(" citizens unloaded, their inventories unknown and not counted");
         }
         return text.toString();

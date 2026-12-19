@@ -11,6 +11,8 @@ public final class FellingPlan {
     final Block log;
     final Deque<BlockPos> remaining;
     int attemptsOnCurrent;
+    /** actionTicks the next step of this same action will see; any other value means the plan is stale. */
+    int expectedActionTicks = 1;
 
     FellingPlan(BlockPos base, Block log, Deque<BlockPos> remaining) {
         this.base = base;

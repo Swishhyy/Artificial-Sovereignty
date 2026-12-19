@@ -28,6 +28,8 @@ public final class FellTreeAction implements WorldAction {
     static final int MAX_SPREAD = 8;
     static final int MAX_HEIGHT = 32;
     static final int MAX_ATTEMPTS_PER_LOG = 60;
+    /** Logs inspected for attached leaves; wider than MAX_LOGS so tall bare trunks are still recognised. */
+    static final int FOLIAGE_SCAN_LOGS = 256;
     private static final int DEFAULT_SEARCH_RADIUS = 8;
     private static final int MAX_SEARCH_RADIUS = 16;
     private static final int SEARCH_HEIGHT = 4;
@@ -35,6 +37,8 @@ public final class FellTreeAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
         CitizenState citizen = context.citizen();
+        // The game can end an action (attempt limit) without calling us; never resume such a plan.
+        if (citizen.felling != null && citizen.felling.expectedActionTicks != context.actionTicks()) citizen.felling = null;
         if (citizen.felling == null) {
             FellingPlan plan = plan(context, args);
             if (plan == null) return Outcome.FAILURE;
@@ -42,6 +46,7 @@ public final class FellTreeAction implements WorldAction {
         }
         Outcome result = step(context, citizen.felling, "true".equals(args.get("replant")));
         if (result != Outcome.RUNNING) citizen.felling = null;
+        else citizen.felling.expectedActionTicks = context.actionTicks() + 1;
         return result;
     }
 
@@ -56,13 +61,14 @@ public final class FellTreeAction implements WorldAction {
         BlockPos base = start;
         for (int i = 0; i < MAX_HEIGHT && isLog(level, base.below(), log); i++) base = base.below();
         BlockPos origin = base;
-        List<Cell> order = TreeScan.fellingOrder(cell(origin),
-            c -> isLog(level, pos(c), log) && context.mayEdit().test(pos(c)), MAX_LOGS, MAX_SPREAD, MAX_HEIGHT);
+        java.util.function.Predicate<Cell> permittedLog = c -> isLog(level, pos(c), log) && context.mayEdit().test(pos(c));
+        List<Cell> order = TreeScan.fellingOrder(cell(origin), permittedLog, MAX_LOGS, MAX_SPREAD, MAX_HEIGHT);
         if (order.isEmpty() || !order.getLast().equals(cell(origin))) {
             context.report().accept("fell_tree may not fell the tree at " + origin.toShortString() + ".");
             return null;
         }
-        if (!TreeScan.touchesFoliage(order, c -> naturalFoliage(level, pos(c)))) {
+        List<Cell> structure = TreeScan.fellingOrder(cell(origin), permittedLog, FOLIAGE_SCAN_LOGS, MAX_SPREAD, MAX_HEIGHT);
+        if (!TreeScan.touchesFoliage(structure, c -> naturalFoliage(level, pos(c)))) {
             context.report().accept("Logs at " + origin.toShortString() + " have no natural leaves; not felled as a tree.");
             return null;
         }

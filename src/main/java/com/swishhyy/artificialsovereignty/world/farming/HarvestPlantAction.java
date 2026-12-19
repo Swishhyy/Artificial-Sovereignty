@@ -57,9 +57,9 @@ public final class HarvestPlantAction implements WorldAction {
         Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);
         if (approach != Outcome.SUCCESS) return approach;
         ServerLevel level = context.level();
-        Block.dropFromBlockInteractLootTable(level, BuiltInLootTables.HARVEST_SWEET_BERRY_BUSH, pos, state, null,
+        boolean dropped = Block.dropFromBlockInteractLootTable(level, BuiltInLootTables.HARVEST_SWEET_BERRY_BUSH, pos, state, null,
             context.actor().getMainHandItem(), context.actor(), (ignored, stack) -> GatheringSupport.giveOrDrop(context, List.of(stack)));
-        return level.setBlock(pos, state.setValue(SweetBerryBushBlock.AGE, BERRY_AGE_AFTER_PICKING), Block.UPDATE_CLIENTS)
+        return dropped && level.setBlock(pos, state.setValue(SweetBerryBushBlock.AGE, BERRY_AGE_AFTER_PICKING), Block.UPDATE_CLIENTS)
             ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 

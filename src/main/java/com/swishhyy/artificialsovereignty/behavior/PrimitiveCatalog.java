@@ -56,7 +56,7 @@ public final class PrimitiveCatalog {
         add("harvest_plant", "remembered position or x,y,z. Picks ripe sweet berries, replants mature cocoa or nether wart from drops,\n"
             + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem. Real drops.");
         add("breed", "species entity ID (e.g. cow), optional radius 1-16. Feeds two adults their real breeding food from inventory;\n"
-            + "  succeeds when two are in love. Eggs: use collect_items item=egg.");
+            + "  succeeds when two are in love. Eggs: collect_items item=egg, blue_egg or brown_egg.");
         add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
         add("milk", "optional radius 1-16. Fills one empty inventory bucket from the nearest adult cow or mooshroom.");
     }
