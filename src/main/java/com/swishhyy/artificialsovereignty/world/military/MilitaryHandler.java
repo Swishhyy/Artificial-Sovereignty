@@ -89,7 +89,7 @@ public final class MilitaryHandler implements DecisionHandler {
     }
 
     /** Ends our declaration on {@code target} and a hostile stance toward it; true when there was either. */
-    static boolean endHostility(KingdomState kingdom, String target) {
+    public static boolean endHostility(KingdomState kingdom, String target) {
         Military military = kingdom.military();
         boolean declared = military.wars.remove(target) != null;
         military.warAims.remove(target);
