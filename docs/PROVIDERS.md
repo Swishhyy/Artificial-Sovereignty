@@ -17,7 +17,7 @@ For Anthropic, set provider to `anthropic`, model to an available model ID, and 
 
 CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in.
 
-Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Exact pricing depends on the selected model and provider; monetary cost is not automatically estimated.
+Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Monetary cost is estimated only from prices the administrator enters in `providers.json` (see below); prices are never fetched.
 
 Native live services and arbitrary third-party CLI tools need real-provider testing. The dedicated-server smoke test uses a local mock Ollama-compatible HTTP service and does not spend tokens.
 
@@ -51,4 +51,30 @@ Secret environment bindings and authenticated endpoint/provider changes are file
 - **Daily budgets** (0 = unlimited) count requests and tokens per UTC day and persist with the world. Token usage is the provider-reported input+output count, or an estimate of 4 characters per token when the provider does not report usage. Tokens are counted after a response arrives, so the last request of a day can overshoot the token budget. When a budget is spent, strategic reviews pause (citizens keep running their current state machines) and a `provider_budget_exhausted` event is recorded once per day.
 - **Correction**: if a decision is rejected while parsing or validating (before any state changed), the King gets exactly one follow-up request with the rejection reason and its own output (truncated to 4000 characters). A rejected correction is not corrected again. The last rejection reason also appears in the King's next observation until a decision is accepted. Corrections count against both the per-minute and the daily budget and are skipped when either is spent.
 - **Parsing**: the decision is the first balanced `{...}` object in the response, so markdown fences and surrounding prose are ignored. Responses over 64,000 characters are rejected.
+- `/sovereignty provider <king> models` (moderator only) asks the King's primary endpoint for its model list (Ollama `/api/tags`, OpenAI and compatible `/models`, Anthropic `/v1/models`, Gemini `/v1beta/models`, generation models only). At most 200 IDs are kept, entries that do not look like model IDs are dropped, and each line can be clicked to fill in (never run) the `configure <king> model <id>` command. CLI providers have no listing.
 - `/sovereignty provider <king> test` (moderator only) sends one tiny request to the primary provider without retries and reports latency or the error class. It updates health but does not count against daily budgets.
+
+## Concurrency, context, structured output and cost (`providers.json`)
+
+```json
+{
+  "maxConcurrentRequests": 2,
+  "providerConcurrency": {"ollama": 1},
+  "maxResponseTokens": 4096,
+  "maxContextCharacters": 200000,
+  "currency": "USD",
+  "pricing": {"gpt-4o-mini": {"inputPerMillion": 0.15, "outputPerMillion": 0.6}},
+  "kings": {
+    "king_1": {"dailyCostBudget": 1.5, "maxResponseTokens": 2048, "maxContextCharacters": 60000, "structuredOutput": true}
+  }
+}
+```
+
+- **Concurrency**: at most `maxConcurrentRequests` (1-16, default 2) strategic requests are in flight server-wide. `providerConcurrency` caps one provider type further, counted per endpoint (provider plus endpoint URL, or the CLI executable), so two Ollama hosts each get their own slots. A King whose endpoint is full waits for its next review.
+- **Response tokens**: `maxResponseTokens` (256-65536, default 4096; per King override) is sent as `max_completion_tokens` (OpenAI), `max_tokens` (OpenAI-compatible servers and Anthropic), `maxOutputTokens` (Gemini) or `num_predict` (Ollama). Ollama's `num_ctx` is sized to the prompt plus the response, rounded up to 8192 tokens, at most 131072.
+- **Context budget**: `maxContextCharacters` (20000-2000000, default 200000; per King override) bounds system prompt plus observation. The system prompt (the capability reference) is never cut. An oversized observation loses its middle, keeping the start (identity, inventory) and the end (the trigger), with a marker that says how many characters were omitted. The diagnostics record the trimmed amount. A budget too small for the system prompt plus 2000 characters fails the request with an actionable error.
+- **Structured output** (`structuredOutput`, per King; default on, except `openai_compatible`): OpenAI gets `response_format: json_object`, Ollama `format: json`, Gemini `responseMimeType: application/json`, and Anthropic a forced `submit_decision` tool whose input is the decision object. No full JSON schema is sent: the decision schema has many optional, open fields, so the mod's own validator stays authoritative. Turn it on for an OpenAI-compatible server that supports `response_format`. CLI output is parsed as before.
+- **Cost**: `pricing` maps model IDs to administrator-entered prices per million input and output tokens in `currency`. Each answered request is charged from provider-reported tokens, or from a 4-characters-per-token estimate split between prompt and response when usage is not reported. A King's `dailyCostBudget` (0 or absent = unlimited) pauses its reviews for the rest of the UTC day once reached, like the request and token budgets. Unpriced models cost 0. The estimate is not the provider's bill: cached tokens, tool overhead and price changes are not modelled.
+- **History and diagnostics**: each King keeps per-UTC-day totals (requests, tokens, failures, cost) for 30 days and the last 20 requests (time, primary or fallback route, provider/model, latency, tokens, cost, accepted/rejected/failed with the rejection reason or error class, correction flag, trimmed characters). They persist with the world and never contain prompts, responses, endpoints or keys. `/sovereignty inspect <king>` and the admin panel show them; the health report adds p50/p95 latency over the last 64 successful requests and the in-flight count per endpoint.
+
+Limits: a single fallback per King, not a chain. `Retry-After` is not read. There is no per-King requests-per-minute override; `maxRequestsPerMinute` in `config.json` is global.

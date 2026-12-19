@@ -39,7 +39,7 @@ For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md
 | `/sovereignty limit <field> <value>` | Change a population/review/request limit |
 | `/sovereignty setting <rules/limits/world> <field> <value>` | Change validated server settings |
 | `/sovereignty reload` | Reload server JSON config |
-| `/sovereignty perf` | Measured MSPT/TPS, mod tick time, citizens per simulation tier, heap and a recommendation |
+| `/sovereignty perf` | Measured MSPT/TPS, mod tick time, citizens per simulation tier, work budgets, saved-state sizes, CPU/heap and a recommendation ([PERFORMANCE.md](docs/PERFORMANCE.md)) |
 | `/sovereignty spawn` | Try spawning enabled unspawned Kings near the operator |
 | `/sovereignty review` | Request strategic review within the budget |
 | `/sovereignty recruit` | Test normal cost-and-housing recruitment |
