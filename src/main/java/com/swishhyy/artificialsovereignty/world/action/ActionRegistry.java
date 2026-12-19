@@ -12,6 +12,7 @@ public final class ActionRegistry {
     private static final Map<String, WorldAction> ACTIONS = new HashMap<>();
 
     static {
+        register("set_var", new SetVarAction());
     }
 
     private ActionRegistry() {}

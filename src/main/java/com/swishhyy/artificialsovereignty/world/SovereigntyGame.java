@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
-import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.llm.InferenceClient;
@@ -431,35 +430,54 @@ public final class SovereigntyGame {
                              CitizenState citizen, Villager villager) {
         if (citizen.template == null || citizen.completed) return;
         BehaviorMachine machine = state.templates.get(citizen.template);
-        if (machine == null) return;
-        if (citizen.interpreter == null) citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState);
+        if (machine == null) {
+            appendEvent(server, settings.id(), "behavior_unassigned", citizen.uuid + " idles: template " + citizen.template + " no longer exists");
+            citizen.assign(null);
+            return;
+        }
+        if (citizen.interpreter == null)
+            citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState, citizen.blackboard(), citizen.arguments);
         if (citizen.hungerDays > 0 && server.getTickCount() % 60 != 0) return;
         try {
-            citizen.interpreter.tick((action, args) -> {
-                String key = citizen.interpreter.currentState();
-                if (!key.equals(citizen.currentAction)) {
-                    citizen.currentAction = key;
-                    citizen.actionTicks = 0;
-                    citizen.waiting = 0;
-                }
-                citizen.actionTicks++;
-                var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
-                    : perform(server, settings, state, citizen, villager, action, args);
-                if (result != BehaviorInterpreter.Outcome.RUNNING) {
-                    state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).record(key, result);
-                    citizen.currentAction = null;
-                    if (result == BehaviorInterpreter.Outcome.FAILURE && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
-                        citizen.lastOutcomeTick = server.getTickCount();
-                        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args);
-                        state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+            citizen.interpreter.tick(new BehaviorInterpreter.ActionAdapter() {
+                @Override public BehaviorInterpreter.Outcome perform(String action, Map<String, String> args) {
+                    String key = citizen.interpreter.currentState() + "#" + citizen.interpreter.entries();
+                    if (!key.equals(citizen.currentAction)) {
+                        citizen.currentAction = key;
+                        citizen.actionTicks = 0;
+                        citizen.waiting = 0;
                     }
+                    citizen.actionTicks++;
+                    var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
+                        : SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
+                    if (result != BehaviorInterpreter.Outcome.RUNNING) {
+                        citizen.currentAction = null;
+                        if (result == BehaviorInterpreter.Outcome.FAILURE && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
+                            citizen.lastOutcomeTick = server.getTickCount();
+                            appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args);
+                            state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+                        }
+                    }
+                    return result;
                 }
-                return result;
-            }, Math.min(8, config.limits().maxBehaviorStepsPerTick()));
+
+                @Override public boolean check(Map<String, String> condition) {
+                    return SovereigntyGame.this.perform(server, settings, state, citizen, villager, "check_condition", condition)
+                        == BehaviorInterpreter.Outcome.SUCCESS;
+                }
+            }, Math.min(8, config.limits().maxBehaviorStepsPerTick()), server.getTickCount(), TemplateLifecycle.report(state, machine.id()));
+            var notices = citizen.interpreter.drainNotices();
+            // Same throttle as action failures so a misbehaving template cannot flood the King's event log.
+            if (!notices.isEmpty() && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
+                citizen.lastOutcomeTick = server.getTickCount();
+                appendEvent(server, settings.id(), "behavior_notice", citizen.uuid + " " + safe(String.join("; ", notices), 300));
+            }
             citizen.savedState = citizen.interpreter.currentState();
             if (citizen.interpreter.finished()) {
                 citizen.completed = true;
-                appendEvent(server, settings.id(), "behavior_finished", citizen.uuid + " finished " + citizen.template);
+                String reason = citizen.interpreter.stopReason();
+                appendEvent(server, settings.id(), reason == null ? "behavior_finished" : "behavior_stopped",
+                    citizen.uuid + (reason == null ? " finished " + citizen.template : " " + citizen.template + ": " + safe(reason, 200)));
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
             }
         } catch (RuntimeException exception) {

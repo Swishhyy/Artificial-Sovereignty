@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.TemplateHistory;
 import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.governance.Government;
@@ -34,6 +35,7 @@ public final class KingdomState {
     public Map<String, Long> taxPaidDay = new HashMap<>();
     public Map<String, BehaviorMachine> templates = new HashMap<>();
     public Map<String, WorkReport> reports = new HashMap<>();
+    public TemplateHistory templateHistory = new TemplateHistory();
     public List<CitizenState> workers = new ArrayList<>();
     public CitizenState kingBehavior = new CitizenState();
     public transient long lastIncidentTick = -10000;
@@ -46,4 +48,10 @@ public final class KingdomState {
     public long inputTokens, outputTokens;
     public int tokenReportedRequests;
     public final List<String> inbox = new ArrayList<>();
+
+    /** Saves from before template history load it as null. */
+    public TemplateHistory templateHistory() {
+        if (templateHistory == null) templateHistory = new TemplateHistory();
+        return templateHistory;
+    }
 }
