@@ -441,7 +441,7 @@ public final class SovereigntyGame {
         }
     }
 
-    /** Steps the workers that are due this tick, within the per-tick budget. Returns how many were stepped. */
+    /** Steps the workers that are due this tick, within the per-tick budget. Returns how many loaded workers were stepped. */
     private int tickWorkers(MinecraftServer server) {
         Map<String, ScheduledWorker> candidates = new LinkedHashMap<>();
         for (var settings : config.kings()) {
@@ -453,14 +453,16 @@ public final class SovereigntyGame {
         long now = server.getTickCount();
         var settings = performance.settings();
         List<String> due = performance.scheduler().due(candidates.keySet(), now, settings.citizenUpdatesPerTick(), settings.nearIntervalTicks());
+        int stepped = 0;
         for (String uuid : due) {
             ScheduledWorker scheduled = candidates.get(uuid);
             // An earlier step this tick may have killed a citizen or ended the reign.
             if (!stepsWorkers(scheduled.state()) || !scheduled.state().workers.contains(scheduled.worker())) continue;
             SimulationTier tier = stepWorker(server, scheduled);
+            if (tier != SimulationTier.UNLOADED) stepped++;
             performance.scheduler().ran(uuid, now, performance.interval(tier, scheduled.worker().hungerDays > 0), tier);
         }
-        return due.size();
+        return stepped;
     }
 
     private static boolean stepsWorkers(KingdomState state) {
