@@ -61,9 +61,15 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | haul | from, to (storage or project:ID), item, count 1–64; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
 | inventory_storage | name; counts a registered storage's real contents |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
-| travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
+| travel | x,z, place, route=x,z;... or places=a,b,...; up to 16 stops and 2048 blocks in short hops; optional arrive=exact |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
 | retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
+| follow / escort | target=king, citizen:<uuid> or player:<name>, distance 2–16, steps 10–120; escort adds radius 4–24 and engages hostiles near the target |
+| pursue | name, range 16–64; chases one permitted hostile first seen in sight |
+| assess_threat | radius 4–32, at_least 1–200; succeeds when visible hostiles score at least that |
+| climb | ladder/vine x,y,z or remembered position, direction up/down |
+| bridge / scaffold / dismantle | direction, length, item / height, item / none; temporary blocks from inventory, when the server allows |
+| mount / dismount / ride | vehicle=boat/minecart/horse or item=<boat/minecart> with a position / optional pickup=true / x,z |
 | fell_tree | explicit x,y,z log, else remembered log, else nearest log (radius 1–16); optional replant=true |
 | plant_sapling | item (sapling ID), remembered position or x,y,z; plants on top of soil |
 | select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool |
@@ -183,15 +189,43 @@ A proposed government is validated against a copy of the existing laws before ch
 
 ## Travel, exploration and geography
 
-`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop ends on the surface of its column (the highest motion-blocking block, ignoring leaves). That column must be loaded with entities ticking, and the feet, head and floor there must not be lava, fire, cactus, magma or a similar hazard. The destination gets the same check once its chunk is loaded. Falls along the way are limited by vanilla pathfinding, which keeps calm villagers to drops of at most 3 blocks. Progress resets the runtime's 130-attempt cap, so a long journey is bounded by travel's own timeout.
+`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. It takes one destination (`x,z` or `place=`) or a route of up to 16 stops (`route=x,z;x,z;...` or `places=a,b,...`). The whole trip may be up to 2048 blocks; stretches longer than 512 blocks are split into chained legs. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts per leg. Real progress resets the runtime's 130-attempt cap, so a long journey is bounded by travel's own timeout.
+
+Each hop ends on a standing spot of its column: in the Overworld and End the highest motion-blocking block (ignoring leaves), and under a ceiling (the Nether) the free spot nearest the traveller's own height, within 16 blocks up or down. The column must be loaded with entities ticking, and the feet, head and floor there must not be lava, fire, cactus, magma or a similar hazard. The destination gets the same check once its chunk is loaded. With `arrive=exact` and `x,y,z` (or a place, whose `y` is used) the citizen finishes with a local path into that block, for example indoors or in a cave. When a trip completes, the kingdom remembers a `route` feature from roughly where it started (16-block grid) to where it arrived.
+
+Safety along the way:
+
+- Before a hop is taken, the straight line to it is sampled block by block. If it crosses a drop deeper than 3 blocks (vanilla's no-damage fall), the hop is skipped and the cliff edge is remembered as a `danger cliff` feature. Vanilla pathfinding also keeps calm villagers to drops of at most 3 blocks.
+- Managed citizens float in water and lava as vanilla swimmers do (their vanilla brain is replaced, so the mod does this step itself). Water columns are valid hops, so travel can swim across lakes.
+- Wooden doors on the citizen's current path are opened and closed again behind it, but only where the kingdom may edit. A stalled traveller opens a closed fence gate beside it that lies toward its goal, again only where it may edit. Iron doors are never opened.
+- A citizen sitting on a tamed, saddled horse steers the horse with `travel` and `move_to`, because in vanilla a mob rider's navigation is its mount's.
 
 Limits:
 
-- Travel ignores a place's `y` and ends on the surface of the target column. Use `move_to x,y,z` for the last few blocks into a building or cave.
-- Because it aims at the surface, travel is wrong under roofs, and in the Nether it aims for the roof.
-- Villagers do not load chunks, and the mod never force-loads them, so a citizen can only travel through areas that players keep loaded. At the edge of that area travel fails with a report that says so.
+- Villagers do not load chunks, and the mod never force-loads them, so a citizen can only travel through areas that players keep loaded. At the edge of that area travel fails with a report that says so. The 2048-block cap does not change this.
+- Cliff sampling looks at a straight line, so a hop over a ravine is skipped even when a walkable way around exists; the alternative headings usually find it.
+- There is no planner across dimensions. Use `use_portal` between legs.
+- Hops are surface or ceiling-relative; travel does not navigate cave systems. Use `move_to`, `climb` and `arrive=exact` for the last stretch underground.
 
-`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records another kingdom's claim, but only when the explorer stands inside it. Remembered features in that box that are gone, such as mined ore, are forgotten.
+`climb` handles ladders and vines (anything in vanilla's climbable tag), which vanilla pathfinding never routes up. Given any block of the column, the citizen walks to its foot, presses into it and jumps each tick: vanilla's own rule then lifts it 0.2 blocks per tick. At the top it steps onto the first free standing spot above or beside the top rung. `direction=down` walks to the top, steps in and slides down slowly, which vanilla makes free of fall damage. A column is at most 48 blocks; a climb fails if it takes longer than about a second per rung plus three seconds.
+
+`bridge` and `scaffold` place temporary blocks, only when `navigation.json` allows building and only where the kingdom may edit (`allowWorldEdits`, own claim, outside protected areas). The item must be a carried, full, non-falling block without a block entity, such as dirt, cobblestone or planks; sand, gravel, slabs and chests are refused. `bridge direction=east length=6 item=cobblestone` walks a level line one block per step. Where the floor ahead is air, water or a replaceable plant it places a block there first; it refuses lava, a blocked step and anything not editable. `scaffold height=5 item=dirt` pillars straight up the way a player does: jump, then place a block underfoot at the top of the jump. It needs that many blocks and headroom. Every placed block is remembered per citizen (up to 128, same dimension). Replaced water or plants are not restored.
+
+`dismantle` takes those blocks down again from where the citizen stands, with survival breaking time for the held tool and real drops into its inventory. Blocks that need a tool for drops, such as cobblestone, are refused rather than lost if the citizen holds no suitable tool. Standing on its own scaffold, it breaks the block underfoot when the block below can catch the one-block drop, so it comes down one block at a time. Otherwise it breaks the farthest remembered block within 4.5 blocks that nobody stands on. Blocks out of reach (for example the middle of a long bridge seen from a shore) stay remembered and are reported; walk to them and run `dismantle` again. Blocks someone else broke or replaced are forgotten.
+
+`follow` and `escort` keep within `distance` of the citizen's own King, a citizen of its own kingdom (`citizen:<uuid>`) or a player (`player:<name>`, never a spectator). The target must be loaded in the same dimension within 48 blocks. The watch lasts `steps` attempts and then succeeds, so loop the state to keep going. A scout party is a leader running `explore` and others running `follow target=citizen:<leader uuid>`. `escort` also engages permitted hostiles it can see within `radius` of the escorted target, through the `attack` primitive. `pursue name=Zombie` chases one permitted hostile first seen in line of sight within `range` (up to 64), past `attack`'s 24-block reach, and strikes once close and visible. It rechecks attack permission every step and fails if the quarry escapes the range or unloads. It is still bounded by the runtime's 130-attempt cap.
+
+`assess_threat radius=16 at_least=6` scores the hostiles the citizen can see: 2 per monster and 3 per player, plus 1 each if it holds something, has at least a player's full health (20) or is within half the radius. Templates can use it to choose between fighting, retreating and carrying on. The King's observation has a `threats` line counting monsters in its own line of sight within 24 blocks.
+
+Vehicles, when `navigation.json` allows them:
+
+- `mount vehicle=boat|minecart|horse` gets into the nearest free plain boat or raft, rideable minecart, or tamed, saddled adult horse within `radius`. The vehicle must stand where the kingdom may edit, or be the one this citizen placed. Chest boats are not used.
+- `mount item=oak_boat x,y,z` (or the remembered position) places a carried boat or raft item on a water surface block with air above, or a `minecart` item on a rail, consuming the real item, then gets in.
+- `ride x=..,z=..` in a boat paddles straight there (up to 256 blocks). Vanilla only reads paddle input from a player's client, so the citizen applies the same forward push a player's forward key gives (0.04 per tick), turning at most 5 degrees per tick; the server's normal boat physics do the rest. It fails when it makes no progress for 5 seconds (a shore or obstacle). In a minecart, `ride` waits while vanilla rail physics move the cart (slopes, powered rails) and succeeds when the cart stops or comes within 3 blocks of the optional `x,z`. A cart that never moves fails, since a mob rider cannot push it.
+- `dismount` gets out; `pickup=true` then turns the boat or minecart this citizen placed back into its item in the inventory. Other vehicles are never picked up.
+- Horses are not tamed or saddled by citizens: taming is a player-only interaction in vanilla. Citizens only ride horses players tamed and saddled and left inside the kingdom's editable area.
+
+`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, hazards, and structure blocks only generated structures contain (spawners, trial spawners, vaults, end portal frames, suspicious sand and gravel). It records a `cave` when at least 24 air blocks in that box are out of the sky and more than 4 blocks under the surface (not in the Nether, which is all cave). It records another kingdom's claim, but only when the explorer stands inside it, and a `civilization` feature where it sees another kingdom's citizen or King in line of sight within 24 blocks. Remembered block features in that box that are gone, such as mined ore, are forgotten. A vanished ore or log leaves an `extraction depleted <block>` feature. Caves, routes, cliffs, depleted sites, claims and sightings of people are not rechecked by looking; they only age.
 
 Each kingdom's geography memory holds up to 96 features, merged when the same kind is seen nearby again. When it is full, the oldest and least-seen feature is evicted. Entries not seen for over 7 days are marked stale. The King names places separately, up to 32, and discoveries never evict them:
 
@@ -200,6 +234,14 @@ Each kingdom's geography memory holds up to 96 features, merged when the same ki
 ```
 
 `""` forgets a place, and forgetting an unknown name rejects the whole decision. The King sees named places and features, with their age, in the `geography` section of its observation. That section is capped at 1500 characters, with places first and then the freshest features.
+
+Kings can tell each other what their own citizens saw:
+
+```json
+{"share_geography":{"king":"king_2","kinds":["ore","water","cave"],"limit":16}}
+```
+
+Up to 32 of the sender's own sightings of those kinds, freshest first, are copied into the other kingdom's memory as `reported by king_1`, keeping the reporter's age of each sighting. A report never overrides something the receiver saw more recently, and reported features are never passed on again. In messenger mode the two Kings must stand together, as for treaties. The receiver gets an inbox note; both chronicles record it. The sender chooses only kinds and a count, never positions, so a King cannot invent geography; it can, however, decline to share or share selectively.
 
 `retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
 ## Gathering, farming and livestock
