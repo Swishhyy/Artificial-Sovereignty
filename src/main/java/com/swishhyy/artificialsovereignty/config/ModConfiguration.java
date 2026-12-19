@@ -107,15 +107,18 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         for (King k : kings) {
             if (!k.id.equals(id)) { updated.add(k); continue; }
             found = true;
-            if (!Set.of("enabled", "provider", "model", "endpoint", "deathPolicy").contains(field))
+            if (!Set.of("enabled", "provider", "model", "endpoint", "deathPolicy", "apiKeyEnvironmentVariable", "startingVillagers", "startingBread", "starterBeds").contains(field))
                 throw new IllegalArgumentException("Unsupported editable field");
             if (field.equals("enabled") && !Set.of("true", "false").contains(value))
                 throw new IllegalArgumentException("Expected true or false");
             updated.add(new King(k.id, field.equals("enabled") ? Boolean.parseBoolean(value) : k.enabled,
                 field.equals("provider") ? value : k.provider, field.equals("model") ? value : k.model,
-                field.equals("endpoint") ? value : k.endpoint, k.apiKeyEnvironmentVariable,
-                k.cliCommand, k.startingVillagers, k.startingBread,
-                field.equals("deathPolicy") ? value : k.deathPolicy, k.startingItems, k.starterBeds));
+                field.equals("endpoint") ? value : k.endpoint,
+                field.equals("apiKeyEnvironmentVariable") ? value : k.apiKeyEnvironmentVariable,
+                k.cliCommand, field.equals("startingVillagers") ? Integer.parseInt(value) : k.startingVillagers,
+                field.equals("startingBread") ? Integer.parseInt(value) : k.startingBread,
+                field.equals("deathPolicy") ? value : k.deathPolicy, k.startingItems,
+                field.equals("starterBeds") ? Integer.parseInt(value) : k.starterBeds));
         }
         if (!found) throw new IllegalArgumentException("Unknown King");
         var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
@@ -147,6 +150,47 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         return next;
     }
 
+    public ModConfiguration editGlobal(String scope, String field, String value) {
+        if ("limits".equals(scope)) return editLimits(field, value);
+        boolean flag = "true".equals(value);
+        if ("rules".equals(scope)) {
+            Rules next = switch (field) {
+                case "recruitmentBread" -> new Rules(Integer.parseInt(value), rules.dailyUpkeepBread, rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                case "dailyUpkeepBread" -> new Rules(rules.recruitmentBread, Integer.parseInt(value), rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                case "minimumBedLight" -> new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, Integer.parseInt(value), rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                default -> {
+                    if (!Set.of("requireDedicatedBed","requireSafeBed","allowPlayerHostility","allowKingWarfare","allowPlayerJoining").contains(field)
+                        || !Set.of("true","false").contains(value)) throw new IllegalArgumentException("Invalid rule or boolean");
+                    yield new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, rules.minimumBedLight,
+                        field.equals("requireDedicatedBed") ? flag : rules.requireDedicatedBed,
+                        field.equals("requireSafeBed") ? flag : rules.requireSafeBed,
+                        field.equals("allowPlayerHostility") ? flag : rules.allowPlayerHostility,
+                        field.equals("allowKingWarfare") ? flag : rules.allowKingWarfare,
+                        field.equals("allowPlayerJoining") ? flag : rules.allowPlayerJoining);
+                }
+            };
+            var updated = new ModConfiguration(next, limits, kings, world);
+            validate(updated);
+            return updated;
+        }
+        if ("world".equals(scope)) {
+            if (!Set.of("allowWorldEdits","maxClaimRadius","inheritHistory","automaticSpawn","communication","membershipMode").contains(field))
+                throw new IllegalArgumentException("Unknown world setting");
+            if (Set.of("allowWorldEdits","inheritHistory","automaticSpawn").contains(field) && !Set.of("true","false").contains(value))
+                throw new IllegalArgumentException("Expected true or false");
+            var next = new WorldRules(field.equals("allowWorldEdits") ? flag : world.allowWorldEdits,
+                field.equals("maxClaimRadius") ? Integer.parseInt(value) : world.maxClaimRadius,
+                field.equals("inheritHistory") ? flag : world.inheritHistory,
+                field.equals("automaticSpawn") ? flag : world.automaticSpawn,
+                field.equals("communication") ? value : world.communication, world.protectedAreas,
+                field.equals("membershipMode") ? value : world.membershipMode);
+            var updated = new ModConfiguration(rules, limits, kings, next);
+            validate(updated);
+            return updated;
+        }
+        throw new IllegalArgumentException("Unknown settings category");
+    }
+
     public static void validate(ModConfiguration config) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(config.rules, "rules");
@@ -154,12 +198,12 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         Objects.requireNonNull(config.kings, "kings");
         Rules rules = config.rules;
         Limits limits = config.limits;
-        if (rules.recruitmentBread < 0 || rules.dailyUpkeepBread < 0
+        if (rules.recruitmentBread < 0 || rules.recruitmentBread > 512 || rules.dailyUpkeepBread < 0 || rules.dailyUpkeepBread > 512
                 || rules.minimumBedLight < 0 || rules.minimumBedLight > 15) {
             throw new IllegalArgumentException("Invalid economy/housing rules");
         }
         if (limits.maxTotalVillagers < 1 || limits.maxTotalVillagers > 4096 || limits.maxVillagersPerKing < 1 || limits.maxVillagersPerKing > limits.maxTotalVillagers
-                || limits.maxRequestsPerMinute < 1 || limits.maxRequestsPerMinute > 60 || limits.reviewIntervalDays < 1
+                || limits.maxRequestsPerMinute < 1 || limits.maxRequestsPerMinute > 60 || limits.reviewIntervalDays < 1 || limits.reviewIntervalDays > 365
                 || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128) {
             throw new IllegalArgumentException("Invalid simulation limits");
         }
@@ -171,6 +215,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         for (var area : config.world.protectedAreas)
             if (area == null || area.dimension == null || area.radius < 0 || area.radius > 10000)
                 throw new IllegalArgumentException("Invalid protected area");
+        if (config.kings.size() > 64) throw new IllegalArgumentException("Too many Kings");
         var ids = new java.util.HashSet<String>();
         for (King king : config.kings) {
             Objects.requireNonNull(king, "king");
@@ -179,7 +224,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
                 throw new IllegalArgumentException("King IDs must be unique, 1–40 characters, using letters/numbers/_/-");
             }
             if (!PROVIDERS.contains(king.provider)
-                    || king.model == null || king.model.isBlank()
+                    || king.model == null || king.model.isBlank() || king.model.length() > 128
                     || king.startingVillagers < 1 || king.startingVillagers > limits.maxVillagersPerKing || king.startingBread < 0 || king.startingBread > 512
                     || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);

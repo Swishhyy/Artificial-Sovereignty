@@ -1,6 +1,6 @@
 # Configuration
 
-The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings. Do not put API keys in the endpoint URL or configuration: use environment variables.
+The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings, starting counts, economy rules, population/request limits and world policies. CLI argument vectors, item maps and protected-region lists remain file-only. Do not put API keys in the endpoint URL or configuration: use environment variables.
 
 - `rules`: default 5 bread to recruit; 1 bread per day; light level 5 at the bed; dedicated and safe housing requirements; whether AI may attack players, wage war or admit players.
 - `limits`: total and per-King population, shared requests/minute, strategic review interval in game days, behavior budget. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.

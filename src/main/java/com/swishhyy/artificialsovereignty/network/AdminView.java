@@ -1,9 +1,9 @@
 package com.swishhyy.artificialsovereignty.network;
 
 import java.util.List;
+import java.util.Map;
 
-/** A deliberately redacted wire model, independent of server configuration. */
-public record AdminView(List<KingRow> kings, String status, String limits) {
-    public record KingRow(String id, boolean enabled, String provider, String model,
-                          String endpoint, String deathPolicy, String summary) {}
+/** Redacted configuration and diagnostics. No secret values or CLI executable arguments. */
+public record AdminView(List<KingRow> kings, String status, Map<String, Map<String, String>> settings) {
+    public record KingRow(String id, boolean enabled, Map<String, String> fields, String summary) {}
 }

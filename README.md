@@ -35,6 +35,7 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 | `/sovereignty addking <id>` | Create a disabled King configuration |
 | `/sovereignty configure <king> <field> <value>` | Edit enabled/provider/model/endpoint/deathPolicy |
 | `/sovereignty limit <field> <value>` | Change a population/review/request limit |
+| `/sovereignty setting <rules/limits/world> <field> <value>` | Change validated server settings |
 | `/sovereignty reload` | Reload server JSON config |
 | `/sovereignty spawn` | Try spawning enabled unspawned Kings near the operator |
 | `/sovereignty review` | Request strategic review within the budget |

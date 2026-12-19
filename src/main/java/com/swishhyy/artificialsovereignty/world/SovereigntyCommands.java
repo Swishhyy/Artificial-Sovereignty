@@ -51,6 +51,23 @@ final class SovereigntyCommands {
                             return 1;
                         } catch (Exception e) { ctx.getSource().sendFailure(Component.literal("Invalid limit: " + safe(e.getMessage(), 150))); return 0; }
                     }))))
+                .then(Commands.literal("setting")
+                    .then(Commands.argument("scope", StringArgument.word())
+                    .then(Commands.argument("field", StringArgument.word())
+                    .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
+                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                        try {
+                            var next = game.configuration().editGlobal(StringArgumentType.getString(ctx, "scope"),
+                                StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
+                            game.updateConfiguration(next);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Settings saved."), false);
+                            if (ctx.getSource().getPlayer() != null) game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
+                            return 1;
+                        } catch (Exception e) {
+                            ctx.getSource().sendFailure(Component.literal("Invalid setting: " + safe(e.getMessage(), 160)));
+                            return 0;
+                        }
+                    })))))
                 .then(Commands.literal("configure")
                     .then(Commands.argument("king", StringArgument.word())
                     .then(Commands.argument("field", StringArgument.word())

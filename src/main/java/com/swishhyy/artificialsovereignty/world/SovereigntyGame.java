@@ -195,11 +195,32 @@ public final class SovereigntyGame {
         var rows = new ArrayList<AdminView.KingRow>();
         for (var settings : config.kings()) {
             var state = kingdoms.get(settings.id());
-            rows.add(new AdminView.KingRow(settings.id(), settings.enabled(), settings.provider(), settings.model(),
-                settings.endpoint(), settings.deathPolicy(), state == null ? "Not spawned" : safe(inspect(server, settings.id(), state), 1100)));
+            Map<String, String> fields = new java.util.LinkedHashMap<>();
+            fields.put("provider", settings.provider());
+            fields.put("model", settings.model());
+            fields.put("endpoint", settings.endpoint() == null ? "" : settings.endpoint());
+            fields.put("deathPolicy", settings.deathPolicy());
+            fields.put("apiKeyEnvironmentVariable", settings.apiKeyEnvironmentVariable() == null ? "" : settings.apiKeyEnvironmentVariable());
+            fields.put("startingVillagers", Integer.toString(settings.startingVillagers()));
+            fields.put("startingBread", Integer.toString(settings.startingBread()));
+            fields.put("starterBeds", Integer.toString(settings.starterBeds()));
+            rows.add(new AdminView.KingRow(settings.id(), settings.enabled(), fields,
+                state == null ? "Not spawned" : safe(inspect(server, settings.id(), state), 1100)));
             if (rows.size() >= 12) break;
         }
-        var view = new AdminView(rows, safe(status(), 1200), config.limits().toString());
+        Map<String, Map<String, String>> globals = new java.util.LinkedHashMap<>();
+        for (String scope : List.of("rules", "limits", "world")) {
+            Object source = switch (scope) {
+                case "rules" -> config.rules();
+                case "limits" -> config.limits();
+                default -> config.world();
+            };
+            var fields = new java.util.LinkedHashMap<String, String>();
+            for (var entry : GSON.toJsonTree(source).getAsJsonObject().entrySet())
+                if (entry.getValue().isJsonPrimitive()) fields.put(entry.getKey(), entry.getValue().getAsString());
+            globals.put(scope, fields);
+        }
+        var view = new AdminView(rows, safe(status(), 1200), globals);
         ServerPlayNetworking.send(player, new AdminSnapshot(GSON.toJson(view)));
         return 1;
     }

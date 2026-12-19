@@ -17,7 +17,7 @@ config = {
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
-               "cliCommand": [], "startingVillagers": 1, "startingBread": 10, "deathPolicy": "succession"}]
+               "cliCommand": [], "startingVillagers": 1, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1}}]
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
 calls = []
@@ -27,9 +27,9 @@ class MockModel(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         calls.append(request)
         decision = {"objective":"smoke-test-passed","message":"Mock sovereign initialized",
-                    "behavior":{"id":"smoke_wait","initialState":"wait","states":{
-                        "wait":{"action":"wait","arguments":{"ticks":"20"},"onSuccess":"STOP","onFailure":"STOP"}}},
-                    "kingBehavior":"smoke_wait"}
+                    "behavior":{"id":"smoke_craft","initialState":"craft","states":{
+                        "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"STOP","onFailure":"STOP"}}},
+                    "kingBehavior":"smoke_craft"}
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -83,7 +83,10 @@ try:
     while time.monotonic()<deadline:
         status=command("sovereignty status")
         print(status)
-        if calls and "smoke-test-passed" in status: break
+        if calls and "smoke-test-passed" in status:
+            inspection=command("sovereignty inspect smoke")
+            print(inspection)
+            if "oak_planks=4" in inspection: break
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
@@ -92,7 +95,7 @@ try:
     assert p.returncode==0
     snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
     assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
-    assert "smoke_wait" in snapshot["smoke"]["templates"]
+    assert "smoke_craft" in snapshot["smoke"]["templates"]
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()
