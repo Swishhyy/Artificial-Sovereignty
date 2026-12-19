@@ -131,7 +131,7 @@ Accords are binding agreements. The proposer keeps them. Their effects apply the
 - `cede`: the giving party (`proposer` or `partner`) hands over a square of half-width 4–32 at x,z. It must lie wholly inside that party's claim in its home dimension, must not include its claim center, and each kingdom may hold at most 8 transferred areas. The area leaves the giver's claim and joins the receiver's. Edit rights, claim lookups and observations follow it. Needs `allowTerritoryTransfer`, which is on by default.
 - `merge`: that party's kingdom folds into the other (see [GOVERNMENT.md](GOVERNMENT.md#mergers)). Needs `succession.json` `allowMergers`.
 - `terms` are free text both Kings read. Nothing enforces them.
-- Proposing needs the same envoy rule as declarations. A kingdom has at most 4 open proposals and keeps 8 accords. Effects are re-checked at acceptance; if they no longer hold, the acceptance is rejected with the reason.
+- Proposing needs the same envoy rule as declarations. A kingdom has at most 4 open proposals and keeps 8 accords. Effects are re-checked at acceptance; if they no longer hold, the acceptance is rejected with the reason. If an earlier order in the same decision changed a kingdom, the accord is marked `failed` with the reason instead.
 
 ### Sieges and occupation
 

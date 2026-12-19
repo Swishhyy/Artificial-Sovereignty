@@ -100,7 +100,8 @@ A civil war ends like any war: peace, surrender, one side collapsing, or a merge
 ### Mergers
 
 A `merge` accord (see [WARFARE.md](WARFARE.md#accords)) folds one kingdom into the other when the partner accepts and `allowMergers` is on:
-- Both kingdoms need a reigning King, and the merged citizen count must fit the server's per-King limit.
+- Both kingdoms need a reigning King, the King giving up its crown must be loaded (when proposing and accepting), and the merged citizen count must fit the server's per-King limit.
+- Prisoners held by the absorbed kingdom's citizens are freed.
 - The absorbed King becomes an ordinary citizen of the other kingdom. Its citizens follow. Templates move too; a template whose name is taken is renamed `<absorbed id>_<name>`.
 - The absorbed claim, plus any area it had annexed, becomes annexed territory of the absorber (at most 8 areas are kept).
 - The absorbed kingdom collapses, so its slot never spawns a new King. It can only be re-founded if it still has citizens, which after a merger it never does.
