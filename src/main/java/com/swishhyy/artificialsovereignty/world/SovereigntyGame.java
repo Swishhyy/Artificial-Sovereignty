@@ -83,6 +83,7 @@ public final class SovereigntyGame {
     private Map<String, KingdomState> kingdoms = new HashMap<>();
     private Path stateFile;
     private long lastSavedTick;
+    private boolean upkeepChanged;
     private long session;
     private final RequestBudget budget = new RequestBudget();
     private final Map<String, Long> lastTerritoryNotice = new HashMap<>();
@@ -360,7 +361,8 @@ public final class SovereigntyGame {
             if (state.kingUuid == null) continue;
             Villager king = kingEntity(server, state);
             if (king == null) {
-                // An unloaded King is NOT dead. Never resurrect or duplicate unloaded entities.
+                tickWorkers(server, settings, state, null);
+                notifyTerritory(server, settings.id(), state);
                 continue;
             }
             if (king.getCustomName() == null || !king.getCustomName().getString().startsWith("AS King "))
@@ -372,35 +374,36 @@ public final class SovereigntyGame {
                 state.claimEstablished = true;
             }
             reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
-            if (king.isAlive()) {
-                for (CitizenState citizen : List.copyOf(state.workers)) {
-                    Villager entity = villagerEntity(server, citizen.uuid);
-                    if (entity != null && entity.isAlive()) reconcileUpkeep(server, settings, state, citizen, entity, king);
-                }
-            }
             if (!king.isAlive() || state.kingUuid == null) continue;
             if (state.startingRecruitRemaining > 0 && state.startingRecruitAttempts > 0) {
                 state.startingRecruitAttempts--;
                 if (recruit(server, settings.id())) state.startingRecruitRemaining--;
             }
             tickCitizen(server, settings, state, state.kingBehavior, king);
-            for (CitizenState worker : List.copyOf(state.workers)) {
-                Villager villager = villagerEntity(server, worker.uuid);
-                if (villager != null && villager.isAlive()) {
-                    if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
-                        villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
-                    villager.setCustomNameVisible(true);
-                    tickCitizen(server, settings, state, worker, villager);
-                }
-            }
+            tickWorkers(server, settings, state, king);
             notifyTerritory(server, settings.id(), state);
             if (server.getTickCount() >= state.nextReviewTick && !state.requestPending) {
                 request(server, settings.id(), state.inbox.isEmpty() ? "Scheduled strategic review." : "New diplomatic correspondence.", null);
             }
         }
-        if (server.getTickCount() - lastSavedTick > 1200) {
+        if (upkeepChanged || server.getTickCount() - lastSavedTick > 1200) {
+            upkeepChanged = false;
             save();
             lastSavedTick = server.getTickCount();
+        }
+    }
+
+    private void tickWorkers(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Villager king) {
+        for (CitizenState worker : List.copyOf(state.workers)) {
+            Villager villager = villagerEntity(server, worker.uuid);
+            if (villager != null && villager.isAlive()) {
+                reconcileUpkeep(server, settings, state, worker, villager, king);
+                if (!villager.isAlive()) continue;
+                if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
+                    villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
+                villager.setCustomNameVisible(true);
+                tickCitizen(server, settings, state, worker, villager);
+            }
         }
     }
 
@@ -631,10 +634,10 @@ public final class SovereigntyGame {
         if (citizen.lastUpkeepDay < 0) citizen.lastUpkeepDay = state.lastUpkeepDay < 0 ? day : state.lastUpkeepDay;
         long elapsed = Math.min(7, Math.max(0, day - citizen.lastUpkeepDay));
         if (elapsed == 0) return;
-        citizen.lastUpkeepDay = day;
+        citizen.lastUpkeepDay += elapsed;
         for (int i = 0; i < elapsed && entity.isAlive(); i++) {
             boolean paid = consumeBread(entity, config.rules().dailyUpkeepBread())
-                || (entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
+                || (king != null && entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
                     && consumeBread(king, config.rules().dailyUpkeepBread()));
             if (paid) citizen.hungerDays = 0;
             else if (++citizen.hungerDays >= 3) {
@@ -645,7 +648,7 @@ public final class SovereigntyGame {
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
             }
         }
-        save();
+        upkeepChanged = true;
     }
 
     private boolean consumeBread(Villager king, int amount) {
@@ -691,6 +694,9 @@ public final class SovereigntyGame {
     private BlockPos availableBed(Villager king, KingdomState state) {
         var used = new java.util.HashSet<String>();
         for (var kingdom : kingdoms.values()) {
+            var sovereign = kingdom.kingBehavior;
+            if (sovereign.bed != null && dimension((ServerLevel) king.level()).equals(sovereign.bedDimension))
+                used.add(sovereign.bed);
             for (CitizenState worker : kingdom.workers)
                 if (worker.bed != null && (worker.bedDimension == null || worker.bedDimension.equals(dimension((ServerLevel) king.level())))) used.add(worker.bed);
         }

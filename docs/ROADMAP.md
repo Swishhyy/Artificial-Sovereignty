@@ -8,7 +8,7 @@ Implemented code is not the same as live gameplay verification.
 - [x] World generation and near-player spawning, persistent physical King/citizens, recruitment costs, bed/light checks and upkeep.
 - [x] Strategic asynchronous reviews, event triggers, bounded decisions, rate/concurrency limits.
 - [x] LLM-generated state machine templates, assignments, offices, delegation, reusable relative building blueprints.
-- [x] Physical gathering/mining, block placement, crafting, wheat planting, storage transfer, movement and combat primitives.
+- [x] Physical gathering/mining, block placement, crafting, wheat planting, crop harvesting, barter, furnace transfers, storage transfer, movement and combat primitives.
 - [x] Government, claim notifications, laws, diplomatic relationships, membership records and messages.
 - [x] King death policy, fresh succession, ordinary citizen death cleanup.
 - [x] Premade royal skin, deterministic procedural citizen textures.
@@ -24,6 +24,6 @@ Implemented code is not the same as live gameplay verification.
 - [ ] Protection integration with other claim mods and more sophisticated citizenship rules (chat join/leave implemented).
 - [ ] More extensive admin GUI (automatic live refresh, complete journal and protected-region editing), exact monetary cost estimates and per-request usage reporting (provider-reported token totals available).
 - [ ] Profiling with measured server TPS and large population benchmarks.
-- [ ] CI integration tests requiring a running game, including model-driven progression and offline recovery.
+- [ ] Extend the dedicated server smoke test to cover offline recovery.
 
 Keep the code modular and do not mark a feature verified solely because it compiles.

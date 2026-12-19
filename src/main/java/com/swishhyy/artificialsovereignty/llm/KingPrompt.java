@@ -34,6 +34,8 @@ public final class KingPrompt {
             - observe: scan nearby blocks and inventory, report facts.
             - find_block: block ID, radius 1–16, optional mature=true for crops; remembers position.
             - move_to: target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.
+            - furnace: remembered furnace or x,y,z, item ID and operation input, fuel or collect.
+              Each step moves one item. Collect waits for the named output. Vanilla furnace time applies.
             - harvest: remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,
               reserve one seed to replant and carry the drops. Overflow falls at the crop.
             - trade: king and offer IDs. Approach the other King first and carry payment.

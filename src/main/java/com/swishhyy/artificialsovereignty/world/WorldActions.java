@@ -68,6 +68,7 @@ final class WorldActions {
                 case "mine_block" -> mine(args);
                 case "place_block" -> place(args);
                 case "collect_items" -> collect(args);
+                case "furnace" -> furnace(args);
                 case "craft" -> craft(args);
                 case "transfer_items" -> transfer(args);
                 case "equip" -> equip(args);
@@ -349,6 +350,15 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
+    private Outcome furnace(Map<String, String> args) {
+        BlockPos pos = position(args);
+        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).is(Blocks.FURNACE)) return Outcome.FAILURE;
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
+        if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
+        return FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+    }
+
     private Outcome transfer(Map<String, String> args) {
         Item item = item(args.get("item"));
         int count = number(args, "count", 1, 1, 64);
@@ -426,7 +436,8 @@ final class WorldActions {
     }
 
     private Outcome sleep() {
-        if (citizen.bed == null) return Outcome.FAILURE;
+        if (citizen.bed == null || (citizen.bedDimension != null
+            && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
         BlockPos pos = BlockPos.of(Long.parseLong(citizen.bed));
         if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 2);

@@ -35,7 +35,7 @@ class MockModel(http.server.BaseHTTPRequestHandler):
                         "find":{"action":"find_block","arguments":{"block":"wheat","mature":"true"},"onSuccess":"crop","onFailure":"pause"},
                         "pause":{"action":"wait","arguments":{"ticks":"40"},"onSuccess":"find"},
                         "crop":{"action":"harvest","onSuccess":"buy","onFailure":"pause"},
-                        "buy":{"action":"trade","arguments":{"king":"rival","offer":"seed"},"onSuccess":"STOP","onFailure":"buy"}}}},
+                        "buy":{"action":"trade","arguments":{"king":"rival","offer":"seed"},"onSuccess":"STOP","onFailure":"buy"}}},
                     "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
         if request.get("model") == "test-rival":
             decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized",
