@@ -14,8 +14,7 @@
   "environment": "*",
   "entrypoints": {
     "main": ["com.swishhyy.artificialsovereignty.ArtificialSovereignty"],
-    "client": ["com.swishhyy.artificialsovereignty.client.ArtificialSovereigntyClient"],
-    "fabric-datagen": ["com.swishhyy.artificialsovereignty.client.ArtificialSovereigntyDataGenerator"]
+    "client": ["com.swishhyy.artificialsovereignty.client.ArtificialSovereigntyClient"]
   },
   "mixins": [
     "artificial-sovereignty.mixins.json",
