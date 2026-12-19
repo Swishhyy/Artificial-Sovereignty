@@ -5,6 +5,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
@@ -133,5 +134,28 @@ class CivilizationTest {
         assertTrue(report.startsWith("day 15 {trade=2}"));
         assertFalse(report.contains("day 1 "));
         assertEquals("", chronicle.recent(5));
+    }
+
+    @Test void invalidLawCannotPartiallyChangeTheKingdom() {
+        Government current = new Government();
+        current.setLaw("old", "Original");
+        var invalid = KingDecision.parse("""
+            {"government":{"taxBread":5,"laws":{"old":""},
+             "enforcement":{"missing":{"event":"armed","response":"warn"}}}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> GovernmentPlan.preview(current, invalid, 64));
+        assertEquals(0, current.taxBread);
+        assertEquals("Original", current.laws.get("old"));
+        var valid = KingDecision.parse("""
+            {"government":{"taxBread":5,"radius":99,
+             "enforcement":{"old":{"event":"armed","response":"warn"}}}}
+            """);
+        var changed = GovernmentPlan.preview(current, valid, 64);
+        assertEquals(64, changed.radius);
+        assertEquals(5, changed.taxBread);
+        assertTrue(current.enforcement.isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
+            {"government":{"taxBread":0.5}}
+            """));
     }
 }

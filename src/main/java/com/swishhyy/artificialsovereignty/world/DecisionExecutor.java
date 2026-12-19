@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
-import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import net.minecraft.network.chat.Component;
@@ -27,6 +27,13 @@ final class DecisionExecutor {
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
         try {
             JsonObject response = KingDecision.parse(raw);
+            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
+            BehaviorMachine machine = response.has("behavior") ? BehaviorMachine.parse(response.get("behavior").toString()) : null;
+            Blueprint blueprint = response.has("blueprint") ? GSON.fromJson(response.get("blueprint"), Blueprint.class) : null;
+            if (machine != null && state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
+                throw new IllegalArgumentException("Template limit reached");
+            if (blueprint != null && state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
+                throw new IllegalArgumentException("Blueprint limit reached");
             if (response.has("offers")) {
                 var offers = response.getAsJsonObject("offers");
                 if (offers.size() > 12) throw new IllegalArgumentException("Too many offers");
@@ -59,12 +66,7 @@ final class DecisionExecutor {
                 state.knowledgeNotes = safe(notes.toString(), 5000);
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 200);
             }
-            if (response.has("blueprint")) {
-                Blueprint blueprint = GSON.fromJson(response.get("blueprint"), Blueprint.class);
-                if (state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
-                    throw new IllegalArgumentException("Blueprint limit reached");
-                state.blueprints.put(blueprint.id(), blueprint);
-            }
+            if (blueprint != null) state.blueprints.put(blueprint.id(), blueprint);
             if (game.configuration().rules().allowPlayerJoining() && !game.configuration().world().membershipMode().equals("deny") && response.has("membership")) {
                 for (var entry : response.getAsJsonObject("membership").entrySet()) {
                     if (state.members.size() >= 128 && !state.members.containsKey(entry.getKey())) break;
@@ -81,10 +83,7 @@ final class DecisionExecutor {
                 state.objective = safe(response.get("objective").getAsString(), 500);
             if (response.has("memory") && response.get("memory").isJsonPrimitive())
                 state.memory = safe(response.get("memory").getAsString(), 2500);
-            if (response.has("behavior") && response.get("behavior").isJsonObject()) {
-                BehaviorMachine machine = BehaviorMachine.parse(response.get("behavior").toString());
-                if (state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
-                    throw new IllegalArgumentException("Template limit reached");
+            if (machine != null) {
                 BehaviorMachine previous = state.templates.put(machine.id(), machine);
                 if (previous != null && !previous.equals(machine)) {
                     state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).revise();
@@ -102,7 +101,7 @@ final class DecisionExecutor {
                 game.appendEvent(server, settings.id(), "template", "King created behavior " + machine.id());
             }
             applyAssignments(server, settings, state, response);
-            applyGovernment(state, response);
+            state.government = government;
             if (response.has("diplomacy") && response.get("diplomacy").isJsonObject()) {
                 for (var entry : response.getAsJsonObject("diplomacy").entrySet())
                     game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state));
@@ -157,30 +156,6 @@ final class DecisionExecutor {
                 citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
                 Villager entity = game.villagerEntity(server, citizen.uuid);
                 if (entity != null) entity.setCustomName(Component.literal("AS " + citizen.title + " [" + settings.id() + "] " + citizen.uuid.substring(0, 8)));
-            }
-        }
-    }
-
-    private void applyGovernment(KingdomState state, JsonObject response) {
-        if (!response.has("government") || !response.get("government").isJsonObject()) return;
-        JsonObject decision = response.getAsJsonObject("government");
-        Government government = state.government;
-        if (decision.has("name")) government.name = safe(decision.get("name").getAsString(), 80);
-        if (decision.has("constitution")) government.constitution = safe(decision.get("constitution").getAsString(), 500);
-        if (decision.has("radius")) government.radius = Math.max(8, Math.min(game.configuration().world().maxClaimRadius(), decision.get("radius").getAsInt()));
-        if (decision.has("laws") && decision.get("laws").isJsonObject())
-            for (var law : decision.getAsJsonObject("laws").entrySet()) government.setLaw(law.getKey(), law.getValue().getAsString());
-        if (decision.has("relationships") && decision.get("relationships").isJsonObject())
-            for (var relation : decision.getAsJsonObject("relationships").entrySet()) government.setRelationship(relation.getKey(), relation.getValue().getAsString());
-        if (decision.has("taxBread")) government.taxBread = decision.get("taxBread").getAsInt();
-        if (decision.has("enforcement")) {
-            for (var rule : decision.getAsJsonObject("enforcement").entrySet())
-                government.setEnforcement(rule.getKey(), GSON.fromJson(rule.getValue(), Government.Enforcement.class));
-        }
-        if (decision.has("offices") && decision.get("offices").isJsonObject()) {
-            for (var office : decision.getAsJsonObject("offices").entrySet()) {
-                if (government.offices.size() >= 32 && !government.offices.containsKey(office.getKey())) break;
-                government.offices.put(safe(office.getKey(), 40), safe(office.getValue().getAsString(), 200));
             }
         }
     }

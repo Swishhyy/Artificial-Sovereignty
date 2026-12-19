@@ -22,7 +22,7 @@ public final class KingPrompt {
              "recruit":0,"recruitTemplate":"template ID",
              "government":{"name":"name","constitution":"principles","radius":32,
                "laws":{"id":"text, empty removes"},"relationships":{"player:Name":"neutral",
-               "king:king_id":"peaceful"},"offices":{"role":"description"},"taxBread":0,
+               "king:king_id":"peaceful"},"offices":{"role":"description, empty removes"},"taxBread":0,
                 "enforcement":{"law_id":{"event":"entry","response":"warn","membersExempt":true}}},
              "diplomacy":{"king_id":"message"},"membership":{"PlayerName":"invited"},"knowledge":["mechanical topic"],
              "blueprint":{"id":"design","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"}]}}

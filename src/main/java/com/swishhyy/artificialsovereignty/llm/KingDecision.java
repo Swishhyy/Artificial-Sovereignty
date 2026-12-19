@@ -55,6 +55,7 @@ public final class KingDecision {
             if (gov.has("name")) requireString(gov.get("name"), 80);
             if (gov.has("constitution")) requireString(gov.get("constitution"), 500);
             if (gov.has("radius") && (!gov.get("radius").isJsonPrimitive() || !gov.getAsJsonPrimitive("radius").isNumber()
+                || gov.get("radius").getAsDouble() != gov.get("radius").getAsInt()
                 || gov.get("radius").getAsInt() < 8 || gov.get("radius").getAsInt() > 256))
                 throw new IllegalArgumentException("Invalid radius");
             if (gov.has("laws")) {
@@ -64,7 +65,7 @@ public final class KingDecision {
             }
             if (gov.has("taxBread")) {
                 var tax = gov.get("taxBread");
-                if (!tax.isJsonPrimitive() || !tax.getAsJsonPrimitive().isNumber() || tax.getAsInt() < 0 || tax.getAsInt() > 64)
+                if (!tax.isJsonPrimitive() || !tax.getAsJsonPrimitive().isNumber() || tax.getAsDouble() != tax.getAsInt() || tax.getAsInt() < 0 || tax.getAsInt() > 64)
                     throw new IllegalArgumentException("Tax must be 0–64 bread");
             }
             if (gov.has("enforcement")) {

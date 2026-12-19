@@ -18,7 +18,7 @@ public final class KnowledgeCatalog {
         new Entry("combat armor weapon health hostile", "Melee requires reaching the target and line of sight. Weapon durability is finite. Server hostility settings, protected regions and diplomatic stance take precedence over orders."),
         new Entry("sleep night hunger bread upkeep recruitment", "Citizens consume bread according to configured upkeep. Unpaid days slow routine work and eventually cause starvation. Recruitment also spends bread and requires housing unless configured otherwise."),
         new Entry("dimension nether end portal", "Vanilla portals require special structures and travel rules. This runtime can operate in any loaded dimension but does not yet provide generalized portal-building or inter-dimensional navigation."),
-        new Entry("diplomacy laws membership claim", "Kings maintain independent standings and written laws. Claims restrict AI edits, and concrete rules can warn/report/set hostility on entry, harm or block-breaking. Members may voluntarily pay bread tax."),
+        new Entry("diplomacy laws membership claim", "Kings maintain independent standings and written laws. Claims restrict AI edits, and concrete rules can warn/report/set hostility on entry, exit, harm, block-breaking, sprinting, blocking or holding weapons. Members may voluntarily pay bread tax."),
         new Entry("knowledge recipes modded craft grid", "Crafting grid accepts a 2x2 or 3x3 row-major list of item IDs and '-' for empty. The live recipe manager validates ordinary recipes, including compatible data packs and mods. A nearby table is required for 3x3.")
     );
 
