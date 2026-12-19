@@ -8,13 +8,13 @@ import net.minecraft.world.entity.Entity;
 import java.util.UUID;
 
 /** Whether two Kings may exchange correspondence under the server's communication mode. */
-final class Envoys {
+public final class Envoys {
     /** Same reach as messenger delivery of ordinary diplomacy. */
     static final double MESSENGER_DISTANCE_SQR = 16;
 
     private Envoys() {}
 
-    static boolean canCorrespond(MinecraftServer server, ModConfiguration config, KingdomState from, KingdomState to) {
+    public static boolean canCorrespond(MinecraftServer server, ModConfiguration config, KingdomState from, KingdomState to) {
         if (!"messenger".equals(config.world().communication())) return true;
         Entity sender = loaded(server, from.kingUuid);
         Entity recipient = loaded(server, to.kingUuid);

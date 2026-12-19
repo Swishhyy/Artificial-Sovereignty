@@ -43,6 +43,12 @@ public final class ActionRegistry {
         register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
         register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
         register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
+        register("attack", new com.swishhyy.artificialsovereignty.world.military.AttackAction());
+        register("shoot", new com.swishhyy.artificialsovereignty.world.military.ShootAction());
+        register("guard", new com.swishhyy.artificialsovereignty.world.military.GuardAction());
+        register("patrol", new com.swishhyy.artificialsovereignty.world.military.PatrolAction());
+        register("rally", new com.swishhyy.artificialsovereignty.world.military.RallyAction());
+        register("follow_leader", new com.swishhyy.artificialsovereignty.world.military.FollowLeaderAction());
     }
 
     private ActionRegistry() {}

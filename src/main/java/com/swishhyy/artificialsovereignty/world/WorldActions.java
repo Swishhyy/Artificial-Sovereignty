@@ -79,7 +79,6 @@ final class WorldActions {
                 case "build" -> build(args);
                 case "eat" -> eat();
                 case "sleep" -> sleep();
-                case "attack" -> attack(args);
                 case "interact" -> interact(args);
                 case "check_condition" -> check(args);
                 default -> Outcome.FAILURE;
@@ -538,16 +537,5 @@ final class WorldActions {
             default -> false;
         };
         return result ? Outcome.SUCCESS : Outcome.FAILURE;
-    }
-
-    private Outcome attack(Map<String, String> args) {
-        var targets = level.getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(32),
-            e -> e != actor && e.isAlive() && mayAttack.test(e)
-                && (!args.containsKey("name") || args.get("name").equals(e.getName().getString())));
-        LivingEntity target = targets.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
-        if (target == null) return Outcome.FAILURE;
-        if (actor.distanceToSqr(target) > 6.25) return navigate(target.blockPosition(), 2);
-        if (!actor.hasLineOfSight(target)) return Outcome.FAILURE;
-        return target.hurtServer(level, actor.damageSources().mobAttack(actor), 2.0f) ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 }

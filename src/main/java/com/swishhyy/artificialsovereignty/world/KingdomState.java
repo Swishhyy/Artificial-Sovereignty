@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Squads, war declarations and combat records; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.military.Military military;
+
+    public com.swishhyy.artificialsovereignty.military.Military military() {
+        if (military == null) military = new com.swishhyy.artificialsovereignty.military.Military();
+        return military;
+    }
 }

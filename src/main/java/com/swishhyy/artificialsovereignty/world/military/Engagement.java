@@ -1,0 +1,179 @@
+package com.swishhyy.artificialsovereignty.world.military;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.military.WeaponTiming;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.Holder;
+import java.util.Comparator;
+
+/**
+ * Equipment-aware combat shared by the military primitives. Targets are only ever chosen from loaded,
+ * visible entities near the citizen, and every blow or shot re-checks the kingdom's attack permission.
+ */
+final class Engagement {
+    /** How far a citizen can legitimately see a target; nothing beyond it is ever chosen or chased. */
+    static final double SIGHT_RANGE = 24;
+    private static final double MELEE_REACH_SQR = 6.25;
+    /** Below this distance a ranged fighter closes to melee rather than drawing. */
+    private static final double POINT_BLANK = 4;
+    private static final double CHASE_SPEED = 1.0;
+    /** Skeleton-like shot: vanilla mob bow power, velocity and normal-difficulty spread. */
+    private static final float BOW_POWER = 1.0f;
+    private static final float SHOT_VELOCITY = 1.6f;
+    private static final float SHOT_INACCURACY = 6.0f;
+    private static final double BYSTANDER_MARGIN = 0.3;
+    private static final float LOOK_SPEED = 30f;
+    /** An aim older than the draw plus this many ticks was abandoned and starts over. */
+    private static final int STALE_AIM_TICKS = 40;
+
+    private Engagement() {}
+
+    /** Nearest permitted, living, visible entity within {@code radius} of {@code center} and in sight of the actor. */
+    static LivingEntity nearestTarget(ActionContext context, Vec3 center, double radius, String name) {
+        Villager actor = context.actor();
+        return context.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
+                entity -> entity != actor && entity.isAlive() && entity.distanceToSqr(center) <= radius * radius
+                    && actor.distanceTo(entity) <= SIGHT_RANGE && (name == null || name.equals(entity.getName().getString()))
+                    && context.mayAttack().test(entity) && actor.hasLineOfSight(entity))
+            .stream().min(Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+    }
+
+    /** Shoots when holding a loaded ranged weapon at a distance, otherwise fights in melee. */
+    static Outcome engage(ActionContext context, LivingEntity target) {
+        Villager actor = context.actor();
+        if (isRanged(actor.getMainHandItem()) && arrowSlot(actor) >= 0 && actor.distanceTo(target) > POINT_BLANK)
+            return shoot(context, target);
+        return strike(context, target);
+    }
+
+    /** One melee blow with the held item's real attack damage, after its attack-speed cooldown. */
+    static Outcome strike(ActionContext context, LivingEntity target) {
+        Villager actor = context.actor();
+        ServerLevel level = context.level();
+        if (actor.distanceToSqr(target) > MELEE_REACH_SQR)
+            return actor.getNavigation().moveTo(target, CHASE_SPEED) ? Outcome.RUNNING : Outcome.FAILURE;
+        actor.getNavigation().stop();
+        actor.getLookControl().setLookAt(target, LOOK_SPEED, LOOK_SPEED);
+        if (!actor.hasLineOfSight(target) || !context.mayAttack().test(target)) return Outcome.FAILURE;
+        ItemStack weapon = actor.getMainHandItem();
+        CombatState state = CombatState.of(context.citizen());
+        long now = level.getGameTime();
+        int cooldown = WeaponTiming.cooldownTicks(attribute(weapon, Attributes.ATTACK_SPEED, WeaponTiming.BASE_ATTACK_SPEED));
+        if (!WeaponTiming.ready(now, state.lastStrikeTick, cooldown)) return Outcome.RUNNING;
+        DamageSource source = actor.damageSources().mobAttack(actor);
+        float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source,
+            (float) attribute(weapon, Attributes.ATTACK_DAMAGE, WeaponTiming.BASE_ATTACK_DAMAGE));
+        state.lastStrikeTick = now;
+        // A blow absorbed by the target's invulnerability frames (e.g. a squadmate just hit it) is not a failure.
+        if (!target.hurtServer(level, source, damage)) return Outcome.RUNNING;
+        if (!weapon.isEmpty()) {
+            weapon.hurtEnemy(target, actor);
+            weapon.postHurtEnemy(target, actor);
+        }
+        if (target.isDeadOrDying())
+            context.kingdom().military().recordCombat(level.getServer().overworld().getGameTime() / 24000L,
+                shortId(context.citizen().uuid) + " defeated " + target.getName().getString() + " with " + describe(weapon));
+        return Outcome.SUCCESS;
+    }
+
+    /**
+     * Draws the held bow (or charges the crossbow), then releases one real arrow from inventory as a projectile.
+     * Refuses while anyone it may not attack stands in the line of fire.
+     */
+    static Outcome shoot(ActionContext context, LivingEntity target) {
+        Villager actor = context.actor();
+        ServerLevel level = context.level();
+        ItemStack weapon = actor.getMainHandItem();
+        if (!isRanged(weapon)) throw new IllegalArgumentException("shoot needs a bow or crossbow in hand");
+        int slot = arrowSlot(actor);
+        if (slot < 0) {
+            context.report().accept(shortId(context.citizen().uuid) + " has no arrows to shoot");
+            return Outcome.FAILURE;
+        }
+        actor.getNavigation().stop();
+        actor.getLookControl().setLookAt(target, LOOK_SPEED, LOOK_SPEED);
+        CombatState state = CombatState.of(context.citizen());
+        if (!actor.hasLineOfSight(target) || !context.mayAttack().test(target)) {
+            state.aimStartedTick = CombatState.NEVER;
+            return Outcome.FAILURE;
+        }
+        LivingEntity bystander = bystander(context, target);
+        if (bystander != null) {
+            context.report().accept("Held fire at " + target.getName().getString() + ": " + bystander.getName().getString() + " is in the line of fire");
+            return Outcome.FAILURE;
+        }
+        long now = level.getGameTime();
+        int draw = weapon.getItem() instanceof CrossbowItem ? WeaponTiming.CROSSBOW_CHARGE_TICKS : WeaponTiming.BOW_DRAW_TICKS;
+        if (state.aimStartedTick == CombatState.NEVER || now - state.aimStartedTick > draw + STALE_AIM_TICKS) state.aimStartedTick = now;
+        if (now - state.aimStartedTick < draw) return Outcome.RUNNING;
+        state.aimStartedTick = CombatState.NEVER;
+        ItemStack ammo = actor.getInventory().getItem(slot).split(1);
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(actor, ammo, BOW_POWER, weapon);
+        // The arrow came out of a real inventory, so whoever finds it may pick it back up.
+        arrow.pickup = AbstractArrow.Pickup.ALLOWED;
+        double dx = target.getX() - actor.getX();
+        double dy = target.getY(1.0 / 3.0) - arrow.getY();
+        double dz = target.getZ() - actor.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        Projectile.spawnProjectileUsingShoot(arrow, level, ammo, dx, dy + horizontal * arrow.getTrajectoryCorrectionFactor(), dz,
+            SHOT_VELOCITY, SHOT_INACCURACY);
+        weapon.hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
+        actor.getInventory().setChanged();
+        return Outcome.SUCCESS;
+    }
+
+    static boolean isRanged(ItemStack stack) {
+        return stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem;
+    }
+
+    static int arrowSlot(Villager actor) {
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).getItem() instanceof ArrowItem) return slot;
+        return -1;
+    }
+
+    static String describe(ItemStack stack) {
+        return stack.isEmpty() ? "bare hands" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+    }
+
+    static String shortId(String uuid) {
+        return uuid == null ? "king" : uuid.substring(0, Math.min(8, uuid.length()));
+    }
+
+    /** The held item's attribute value on a player-like base, since villagers have no attack attributes of their own. */
+    private static double attribute(ItemStack weapon, Holder<Attribute> attribute, double base) {
+        return weapon.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).compute(attribute, base, EquipmentSlot.MAINHAND);
+    }
+
+    /** A living entity the kingdom may not attack whose body crosses the straight line to the target. */
+    private static LivingEntity bystander(ActionContext context, LivingEntity target) {
+        Villager actor = context.actor();
+        Vec3 from = actor.getEyePosition();
+        Vec3 to = target.getBoundingBox().getCenter();
+        return context.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1),
+                entity -> entity != actor && entity != target && entity.isAlive() && !context.mayAttack().test(entity)
+                    && entity.getBoundingBox().inflate(BYSTANDER_MARGIN).clip(from, to).isPresent())
+            .stream().findFirst().orElse(null);
+    }
+}

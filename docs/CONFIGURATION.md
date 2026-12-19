@@ -13,7 +13,7 @@ Example protected area:
 {"dimension":"minecraft:overworld","x":100,"z":200,"radius":32}
 ```
 
-The square area blocks sovereign block modifications and attacks on players inside. It is not a general player-to-player protection system. Claims also restrict where a sovereign may edit; use backups.
+The square area blocks sovereign block modifications and attacks on players and kingdom citizens inside (monsters can still be fought there). It is not a general player-to-player protection system. Claims also restrict where a sovereign may edit; use backups.
 
 Example multiple model configurations: copy an entry in the kings array, change its ID and provider credentials/model, then enable it. CLI commands remain file-only, administrator-controlled executable and argument lists. See PROVIDERS.md.
 
