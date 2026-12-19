@@ -102,6 +102,9 @@ public final class PrimitiveCatalog {
             + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
         add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
             + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
+        add("arrest", "optional name, radius 4-24 (default 16); walks up to a visible wanted, exiled or accused survival player in your claim\n"
+            + "  and arrests them (a record and a summons to trial; never force). Server must allow arrests; offices with the arrest power restrict who may.");
+        add("escort", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
     }
 
     private PrimitiveCatalog() {}

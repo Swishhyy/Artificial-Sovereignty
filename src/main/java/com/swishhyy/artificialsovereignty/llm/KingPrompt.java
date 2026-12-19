@@ -42,7 +42,7 @@ public final class KingPrompt {
             %s
             Membership statuses: member, invited, denied, none. Players explicitly join/leave via chat;
             invited players can accept. Server can disable membership. Laws can have optional enforcement:
-            event=entry/exit/block_break/harm/sprint/armed/blocking, response=warn/report/hostile, membersExempt=true/false.
+            an event and a response (structured options and the full lists are under the civics field), membersExempt=true/false.
             Armed means holding a sword, axe, spear, bow, crossbow, mace or trident in either hand.
             A hostile response changes the diplomatic stance, but only your state machines can execute combat.
             taxBread (0–64) is a daily opt-in member payment using chat "pay tax" near the King.

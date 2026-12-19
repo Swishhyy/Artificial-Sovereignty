@@ -35,7 +35,8 @@ final class DecisionExecutor {
         boolean validated = false;
         try {
             JsonObject response = KingDecision.parse(raw);
-            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
+            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius(),
+                server.overworld().getGameTime() / 24000L);
             BehaviorMachine machine = response.has("behavior") ? BehaviorMachine.parse(response.get("behavior").toString()) : null;
             Blueprint blueprint = response.has("blueprint") ? GSON.fromJson(response.get("blueprint"), Blueprint.class) : null;
             if (machine != null && state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))

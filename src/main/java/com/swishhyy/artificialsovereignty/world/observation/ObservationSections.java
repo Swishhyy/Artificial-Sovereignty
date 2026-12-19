@@ -43,6 +43,8 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("civic affairs", com.swishhyy.artificialsovereignty.world.governance.CivicObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.governance.CivicObservation::render);
     }
 
     private ObservationSections() {}

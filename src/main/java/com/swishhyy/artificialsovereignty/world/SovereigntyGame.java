@@ -137,6 +137,7 @@ public final class SovereigntyGame {
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
     private final PerformanceMonitor performance;
     private final Housing housing;
+    private final com.swishhyy.artificialsovereignty.world.governance.CivicAuthority civic;
     private final com.swishhyy.artificialsovereignty.world.identity.AppearanceSync appearance =
         new com.swishhyy.artificialsovereignty.world.identity.AppearanceSync(() -> kingdoms, this::villagerEntity);
     private final AdminRequestLimiter adminRequests = new AdminRequestLimiter();
@@ -152,6 +153,8 @@ public final class SovereigntyGame {
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
         this.housing = new Housing(HousingSettings.load(configDirectory));
+        this.civic = new com.swishhyy.artificialsovereignty.world.governance.CivicAuthority(new CivicBridge(this),
+            com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
     }
@@ -217,6 +220,7 @@ public final class SovereigntyGame {
             }
         });
         SovereigntyCommands.register(game);
+        game.civic.register();
     }
 
     ModConfiguration configuration() { return config; }
@@ -226,6 +230,8 @@ public final class SovereigntyGame {
 
     ProviderGateway providers() { return providers; }
 
+    com.swishhyy.artificialsovereignty.world.governance.CivicAuthority civic() { return civic; }
+
     void reloadConfiguration() {
         // Load every file before applying any, so one invalid file leaves all settings unchanged.
         var performanceSettings = PerformanceSettings.load(configDirectory);
@@ -233,12 +239,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var governanceSettings = com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        civic.apply(governanceSettings);
         invalidatePendingDecisions();
     }
 
@@ -569,7 +577,8 @@ public final class SovereigntyGame {
         if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
             villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid)));
         villager.setCustomNameVisible(true);
-        tickCitizen(server, settings, scheduled.state(), worker, villager);
+        if (!civic.holdsCitizen(server, scheduled.state(), worker, villager))
+            tickCitizen(server, settings, scheduled.state(), worker, villager);
         return SimulationTier.classify(true, nearestPlayerDistanceSq(villager), performance.settings().nearDistance());
     }
 
@@ -665,7 +674,7 @@ public final class SovereigntyGame {
             + " hurt " + entity.getName().getString());
         if (attacker instanceof ServerPlayer player) {
             playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
-            playerPolicies.enforceLaw(server, id, state, player, "harm");
+            civic.harmed(server, id, state, player, entity.getUUID().toString().equals(state.kingUuid));
         }
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
     }
@@ -681,7 +690,7 @@ public final class SovereigntyGame {
             if (!visit.allow("block_break", level.getServer().getTickCount())) continue;
             appendEvent(level.getServer(), entry.getKey(), "territory_activity", player + " broke a block at " + pos);
             playerPolicies.note(level.getServer(), state, actor, "broke_block", pos.toShortString());
-            playerPolicies.enforceLaw(level.getServer(), entry.getKey(), state, actor, "block_break");
+            civic.enforce(level.getServer(), entry.getKey(), state, actor, "block_break", pos);
             state.nextReviewTick = Math.min(state.nextReviewTick, level.getServer().getTickCount() + 20);
         }
     }
@@ -766,7 +775,7 @@ public final class SovereigntyGame {
         return result.toString();
     }
 
-    private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
+    boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
     }
@@ -819,7 +828,7 @@ public final class SovereigntyGame {
                 visit.entered = true;
                 player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
                 playerPolicies.note(server, state, player, "entered", "");
-                playerPolicies.enforceLaw(server, id, state, player, "entry");
+                civic.entered(server, id, state, player);
                 appendEvent(server, id, "visitor", player.getName().getString() + " entered territory");
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             }
