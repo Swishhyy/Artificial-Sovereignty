@@ -14,6 +14,7 @@ final class KingdomState {
     public String objective = "";
     public String memory = "";
     public String history = "";
+    public String knowledgeNotes = "";
     public boolean collapsed;
     public long lastUpkeepDay = -1;
     public long nextReviewTick;

@@ -285,6 +285,7 @@ public final class SovereigntyGame {
         state.claimEstablished = true;
         state.government.radius = Math.min(32, config.world().maxClaimRadius());
         state.lastUpkeepDay = level.getGameTime() / 24000L;
+        state.kingBehavior.lastUpkeepDay = state.lastUpkeepDay;
         state.nextReviewTick = server.getTickCount() + 100;
         appendEvent(server, settings.id(), "spawn", "King entered the world at " + x + "," + y + "," + z);
         if (settings.starterBeds() > 0) starterBeds(level, state, pos, settings.starterBeds());
@@ -350,12 +351,12 @@ public final class SovereigntyGame {
                 state.kingDimension = dimension((ServerLevel) king.level());
                 state.claimEstablished = true;
             }
-            long nowDay = king.level().getGameTime() / 24000L;
-            if (nowDay > state.lastUpkeepDay) {
-                long elapsed = Math.min(7, nowDay - Math.max(0, state.lastUpkeepDay));
-                for (int day = 0; day < elapsed && king.isAlive(); day++) processUpkeep(server, settings, state, king);
-                state.lastUpkeepDay = nowDay;
-                save();
+            reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
+            if (king.isAlive()) {
+                for (CitizenState citizen : List.copyOf(state.workers)) {
+                    Villager entity = villagerEntity(server, citizen.uuid);
+                    if (entity != null && entity.isAlive()) reconcileUpkeep(server, settings, state, citizen, entity, king);
+                }
             }
             if (!king.isAlive() || state.kingUuid == null) continue;
             if (state.startingRecruitRemaining > 0 && state.startingRecruitAttempts > 0) {
@@ -498,6 +499,7 @@ public final class SovereigntyGame {
             citizen.assign(null);
             state.objective = "";
             state.memory = "";
+            state.knowledgeNotes = "";
             if (!config.world().inheritHistory()) state.history = "";
             state.government = new Government();
             state.successionPending = false;
@@ -598,29 +600,31 @@ public final class SovereigntyGame {
         return null;
     }
 
-    private void processUpkeep(MinecraftServer server, ModConfiguration.King settings,
-                               KingdomState state, Villager king) {
-        if (consumeBread(king, config.rules().dailyUpkeepBread())) state.kingBehavior.hungerDays = 0;
-        else if (++state.kingBehavior.hungerDays >= 3) {
-            king.kill((ServerLevel) king.level());
-            return;
-        }
-        for (CitizenState worker : List.copyOf(state.workers)) {
-            Villager villager = villagerEntity(server, worker.uuid);
-            if (villager == null || !villager.isAlive()) continue;
-            if (consumeBread(villager, config.rules().dailyUpkeepBread()) || (villager.level() == king.level() && villager.distanceToSqr(king) < 9 && consumeBread(king, config.rules().dailyUpkeepBread()))) {
-                worker.hungerDays = 0;
+    /**
+     * Unloaded citizens do not produce resources. On return, reconcile elapsed upkeep using
+     * their actual inventory; the King may pay only when physically nearby.
+     */
+    private void reconcileUpkeep(MinecraftServer server, ModConfiguration.King settings,
+                                 KingdomState state, CitizenState citizen, Villager entity, Villager king) {
+        long day = entity.level().getGameTime() / 24000L;
+        if (citizen.lastUpkeepDay < 0) citizen.lastUpkeepDay = state.lastUpkeepDay < 0 ? day : state.lastUpkeepDay;
+        long elapsed = Math.min(7, Math.max(0, day - citizen.lastUpkeepDay));
+        if (elapsed == 0) return;
+        citizen.lastUpkeepDay = day;
+        for (int i = 0; i < elapsed && entity.isAlive(); i++) {
+            boolean paid = consumeBread(entity, config.rules().dailyUpkeepBread())
+                || (entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
+                    && consumeBread(king, config.rules().dailyUpkeepBread()));
+            if (paid) citizen.hungerDays = 0;
+            else if (++citizen.hungerDays >= 3) {
+                entity.kill((ServerLevel) entity.level());
+                appendEvent(server, settings.id(), "starvation", "Citizen died after 3 unpaid days.");
             } else {
-                worker.hungerDays++;
-                if (worker.hungerDays >= 3) {
-                    // Starvation is enforced only while the villager is actually loaded.
-                    villager.kill((ServerLevel) villager.level());
-                    appendEvent(server, settings.id(), "starvation", "CitizenState died after 3 unpaid days.");
-                } else {
-                    appendEvent(server, settings.id(), "shortage", "Insufficient bread for worker upkeep.");
-                }
+                appendEvent(server, settings.id(), "shortage", citizen.uuid + " could not pay upkeep.");
+                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
             }
         }
+        save();
     }
 
     private boolean consumeBread(Villager king, int amount) {
@@ -654,6 +658,7 @@ public final class SovereigntyGame {
         data.uuid = worker.getUUID().toString();
         data.bed = bed == null ? null : bed.asLong() + "";
         data.bedDimension = dimension((ServerLevel) worker.level());
+        data.lastUpkeepDay = worker.level().getGameTime() / 24000L;
         data.template = null;
         state.workers.add(data);
         managed.put(worker.getUUID(), kingId);
@@ -795,7 +800,7 @@ public final class SovereigntyGame {
             + "; behavior templates: " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
-            + "; recent events: " + state.history
+            + "; recent events: " + state.history + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + safe(state.inbox.toString(), 2000)

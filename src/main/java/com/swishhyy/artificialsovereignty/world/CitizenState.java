@@ -10,6 +10,7 @@ final class CitizenState {
     public String bed;
     public String bedDimension;
     public int hungerDays;
+    public long lastUpkeepDay = -1;
     public boolean completed;
     public transient BehaviorInterpreter interpreter;
     public transient int waiting;

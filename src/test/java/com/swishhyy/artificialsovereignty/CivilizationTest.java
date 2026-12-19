@@ -45,6 +45,12 @@ class CivilizationTest {
         assertFalse(Government.contains(100, 100, 117, 110, 16));
     }
 
+    @Test void knowledgeReturnsFactsWithoutPrescribedRoles() {
+        assertFalse(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search("wheat").isEmpty());
+        assertTrue(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search("nonsense_xyz").isEmpty());
+        assertDoesNotThrow(() -> KingDecision.parse("{\"knowledge\":[\"farming\"]}"));
+    }
+
     @Test void sharedBudgetLimitsRateAndConcurrency() {
         var budget = new RequestBudget();
         assertTrue(budget.acquire(1000, 3, 2));

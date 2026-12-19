@@ -25,6 +25,20 @@ final class DecisionExecutor {
                        String raw, ServerPlayer replyTo) {
         try {
             JsonObject response = KingDecision.parse(raw);
+            if (response.has("knowledge")) {
+                StringBuilder notes = new StringBuilder();
+                for (var query : response.getAsJsonArray("knowledge")) {
+                    String term = query.getAsString();
+                    notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));
+                    String lower = term.toLowerCase(java.util.Locale.ROOT);
+                    notes.append(" item IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
+                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
+                    notes.append(" block IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream()
+                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList()).append('\n');
+                }
+                state.knowledgeNotes = safe(notes.toString(), 5000);
+                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 200);
+            }
             if (response.has("blueprint")) {
                 Blueprint blueprint = GSON.fromJson(response.get("blueprint"), Blueprint.class);
                 if (state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))

@@ -14,7 +14,7 @@ public final class KingDecision {
     private static final Gson GSON = new Gson();
     private static final Set<String> FIELDS = Set.of("message", "objective", "memory", "behavior",
         "assignAll", "assignments", "titles", "kingBehavior", "recruit", "recruitTemplate", "government",
-        "diplomacy", "blueprint", "membership");
+        "diplomacy", "blueprint", "membership", "knowledge");
     private KingDecision() {}
 
     public static JsonObject parse(String raw) {
@@ -30,6 +30,11 @@ public final class KingDecision {
             if (!FIELDS.contains(entry.getKey())) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey());
         for (String field : Set.of("message", "objective", "memory", "kingBehavior", "recruitTemplate"))
             if (decision.has(field)) requireString(decision.get(field), field.equals("memory") ? 2500 : 500);
+        if (decision.has("knowledge")) {
+            var queries = decision.getAsJsonArray("knowledge");
+            if (queries.size() > 8) throw new IllegalArgumentException("Too many knowledge queries");
+            for (var query : queries) requireString(query, 80);
+        }
         if (decision.has("behavior")) BehaviorMachine.parse(decision.get("behavior").toString());
         if (decision.has("blueprint")) Blueprint.validate(GSON.fromJson(decision.get("blueprint"), Blueprint.class));
         if (decision.has("assignAll") && (!decision.get("assignAll").isJsonPrimitive()
