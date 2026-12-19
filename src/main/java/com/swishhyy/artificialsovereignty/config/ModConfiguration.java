@@ -75,6 +75,38 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         }
     }
 
+    public void save(Path directory) throws IOException {
+        validate(this);
+        Files.createDirectories(directory);
+        Path file = directory.resolve("config.json");
+        Path temporary = directory.resolve("config.json.tmp");
+        Files.writeString(temporary, GSON.toJson(this) + "\n", StandardCharsets.UTF_8);
+        Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    public ModConfiguration editKing(String id, String field, String value) {
+        if (value == null || value.length() > 256) throw new IllegalArgumentException("Invalid value");
+        var updated = new java.util.ArrayList<King>();
+        boolean found = false;
+        for (King k : kings) {
+            if (!k.id.equals(id)) { updated.add(k); continue; }
+            found = true;
+            if (!Set.of("enabled", "provider", "model", "endpoint", "deathPolicy").contains(field))
+                throw new IllegalArgumentException("Unsupported editable field");
+            if (field.equals("enabled") && !Set.of("true", "false").contains(value))
+                throw new IllegalArgumentException("Expected true or false");
+            updated.add(new King(k.id, field.equals("enabled") ? Boolean.parseBoolean(value) : k.enabled,
+                field.equals("provider") ? value : k.provider, field.equals("model") ? value : k.model,
+                field.equals("endpoint") ? value : k.endpoint, k.apiKeyEnvironmentVariable,
+                k.cliCommand, k.startingVillagers, k.startingBread,
+                field.equals("deathPolicy") ? value : k.deathPolicy));
+        }
+        if (!found) throw new IllegalArgumentException("Unknown King");
+        var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
+        validate(next);
+        return next;
+    }
+
     public static void validate(ModConfiguration config) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(config.rules, "rules");

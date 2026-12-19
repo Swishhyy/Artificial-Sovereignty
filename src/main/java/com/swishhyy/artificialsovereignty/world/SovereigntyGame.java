@@ -18,6 +18,11 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import com.swishhyy.artificialsovereignty.network.AdminSnapshot;
+import com.swishhyy.artificialsovereignty.network.AdminView;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -71,6 +76,8 @@ public final class SovereigntyGame {
     private long lastSavedTick;
     private long session;
     private final Map<String, Long> lastTerritoryNotice = new HashMap<>();
+    private record SpawnSite(ServerLevel level, int x, int z) {}
+    private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
 
     private SovereigntyGame(Path configDirectory, ModConfiguration config) {
         this.configDirectory = configDirectory;
@@ -79,11 +86,19 @@ public final class SovereigntyGame {
 
     public static void install(Path directory, ModConfiguration config) {
         var game = new SovereigntyGame(directory, config);
+        PayloadTypeRegistry.clientboundPlay().register(AdminSnapshot.TYPE, AdminSnapshot.CODEC);
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
+            if (generated && game.config.world().automaticSpawn() && game.generatedSites.size() < 64) {
+                var center = chunk.getPos().getWorldPosition().offset(8, 0, 8);
+                game.generatedSites.addLast(new SpawnSite(level, center.getX(), center.getZ()));
+            }
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(game::onStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             game.save();
             game.session++;
             game.kingdoms.clear();
+            game.generatedSites.clear();
             game.stateFile = null;
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
@@ -120,6 +135,30 @@ public final class SovereigntyGame {
                     ctx.getSource().sendSuccess(() -> Component.literal("Artificial Sovereignty configuration reloaded."), false);
                     return 1;
                 }))
+                .then(Commands.literal("panel").executes(ctx -> {
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR) || ctx.getSource().getPlayer() == null) return 0;
+                    return game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
+                }))
+                .then(Commands.literal("configure")
+                    .then(Commands.argument("king", StringArgumentType.word())
+                    .then(Commands.argument("field", StringArgumentType.word())
+                    .then(Commands.argument("value", StringArgumentType.greedyString()).executes(ctx -> {
+                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                        try {
+                            var next = game.config.editKing(StringArgumentType.getString(ctx, "king"),
+                                StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
+                            next.save(game.configDirectory);
+                            game.config = next;
+                            game.session++;
+                            game.kingdoms.values().forEach(k -> k.requestPending = false);
+                            ctx.getSource().sendSuccess(() -> Component.literal("King configuration saved."), false);
+                            if (ctx.getSource().getPlayer() != null) game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
+                            return 1;
+                        } catch (Exception e) {
+                            ctx.getSource().sendFailure(Component.literal("Invalid configuration: " + safe(e.getMessage(), 160)));
+                            return 0;
+                        }
+                    })))))
                 .then(Commands.literal("laws").then(Commands.argument("king", StringArgumentType.word()).executes(ctx -> {
                     var kingdom = game.kingdoms.get(StringArgumentType.getString(ctx, "king"));
                     if (kingdom == null) return 0;
@@ -192,6 +231,23 @@ public final class SovereigntyGame {
         }
     }
 
+    private int panel(MinecraftServer server, ServerPlayer player) {
+        if (!ServerPlayNetworking.canSend(player, AdminSnapshot.TYPE)) {
+            player.sendSystemMessage(Component.literal(status()));
+            return 1;
+        }
+        var rows = new ArrayList<AdminView.KingRow>();
+        for (var settings : config.kings()) {
+            var state = kingdoms.get(settings.id());
+            rows.add(new AdminView.KingRow(settings.id(), settings.enabled(), settings.provider(), settings.model(),
+                settings.endpoint(), settings.deathPolicy(), state == null ? "Not spawned" : safe(inspect(server, settings.id(), state), 1100)));
+            if (rows.size() >= 16) break;
+        }
+        var view = new AdminView(rows, safe(status(), 1200), config.limits().toString());
+        ServerPlayNetworking.send(player, new AdminSnapshot(safe(GSON.toJson(view), 32767)));
+        return 1;
+    }
+
     private String status() {
         StringBuilder status = new StringBuilder("Artificial Sovereignty:");
         for (var settings : config.kings()) {
@@ -224,39 +280,65 @@ public final class SovereigntyGame {
             int x = player.blockPosition().getX() + offset;
             int z = player.blockPosition().getZ() + 4;
             if (!level.hasChunkAt(new BlockPos(x, player.blockPosition().getY(), z))) continue;
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            Entity spawnedKing = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(level, new BlockPos(x, y, z), EntitySpawnReason.COMMAND);
-            Villager villager = spawnedKing instanceof Villager candidate ? candidate : null;
-            if (villager == null) {
-                ArtificialSovereignty.LOGGER.warn("Could not spawn King {}", settings.id());
-                continue;
+            spawnKing(server, settings, state, level, x, z);
+
+        }
+    }
+
+    private boolean spawnKing(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
+                              ServerLevel level, int x, int z) {
+        if (!level.hasChunkAt(new BlockPos(x, 0, z))) return false;
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.above()).isAir()
+            || !level.getBlockState(pos.below()).isSolid()) return false;
+        for (var other : kingdoms.values()) {
+            if (other != state && other.claimEstablished && !other.collapsed && other.kingDimension.equals(dimension(level))
+                && Government.contains(other.centerX, other.centerZ, x, z, other.government.radius + 40)) return false;
+        }
+        for (var area : config.world().protectedAreas()) if (area.dimension().equals(dimension(level))
+            && Government.contains(area.x(), area.z(), x, z, area.radius() + 32)) return false;
+        Entity spawned = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(
+            net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(level, pos, EntitySpawnReason.COMMAND);
+        if (!(spawned instanceof Villager villager)) return false;
+        villager.addTag("artificial_sovereignty_king");
+        villager.addTag("as_" + settings.id());
+        villager.setCustomName(Component.literal("AS King " + settings.id()));
+        villager.setCustomNameVisible(true);
+        villager.setPersistenceRequired();
+        PhysicalInventory.put(villager.getInventory(), Items.BREAD,
+            Math.min(settings.startingBread(), PhysicalInventory.capacity(villager.getInventory(), Items.BREAD)));
+        state.kingUuid = villager.getUUID().toString();
+        state.kingBehavior.uuid = state.kingUuid;
+        state.kingDimension = dimension(level);
+        state.centerX = x;
+        state.centerZ = z;
+        state.claimEstablished = true;
+        state.government.radius = Math.min(32, config.world().maxClaimRadius());
+        state.lastUpkeepDay = level.getGameTime() / 24000L;
+        state.nextReviewTick = server.getTickCount() + 100;
+        appendEvent(server, settings.id(), "spawn", "King entered the world at " + x + "," + y + "," + z);
+        for (int i = 1; i < settings.startingVillagers(); i++) if (!recruit(server, settings.id())) break;
+        save();
+        return true;
+    }
+
+    private void spawnFromGeneration(MinecraftServer server) {
+        for (int attempt = 0; attempt < 4 && !generatedSites.isEmpty(); attempt++) {
+            SpawnSite site = generatedSites.removeFirst();
+            if (site.level.getServer() != server || !site.level.hasChunkAt(new BlockPos(site.x, 0, site.z))) continue;
+            for (var settings : config.kings()) {
+                var state = kingdoms.computeIfAbsent(settings.id(), unused -> new KingdomState());
+                if (!settings.enabled() || state.kingUuid != null || state.collapsed || state.successionPending
+                    || population() >= config.limits().maxTotalVillagers()) continue;
+                if (spawnKing(server, settings, state, site.level, site.x, site.z)) break;
             }
-            villager.addTag("artificial_sovereignty_king");
-            villager.addTag("as_" + settings.id());
-            villager.setCustomName(Component.literal("King " + settings.id()));
-            villager.setCustomNameVisible(true);
-            villager.setPersistenceRequired();
-            PhysicalInventory.put(villager.getInventory(), Items.BREAD,
-                Math.min(settings.startingBread(), PhysicalInventory.capacity(villager.getInventory(), Items.BREAD)));
-            state.kingUuid = villager.getUUID().toString();
-            state.kingBehavior.uuid = state.kingUuid;
-            state.kingDimension = dimension(level);
-            state.centerX = x;
-            state.centerZ = z;
-            state.claimEstablished = true;
-            state.government.radius = Math.min(32, config.world().maxClaimRadius());
-            state.lastUpkeepDay = level.getGameTime() / 24000L;
-            state.nextReviewTick = server.getTickCount() + 100;
-            appendEvent(server, settings.id(), "spawn", "King entered the world at " + x + "," + y + "," + z);
-            for (int i = 1; i < settings.startingVillagers(); i++) {
-                if (!recruit(server, settings.id())) break;
-            }
-            save();
         }
     }
 
     private void onTick(MinecraftServer server) {
         if (stateFile == null || server.getTickCount() % 20 != 0) return;
+        if (config.world().automaticSpawn()) spawnFromGeneration(server);
         if (config.world().automaticSpawn() && server.getTickCount() % 200 == 0)
             for (ServerPlayer player : server.getPlayerList().getPlayers()) ensureKingsNearPlayer(player);
         for (var settings : config.kings()) {
@@ -270,6 +352,14 @@ public final class SovereigntyGame {
                 // An unloaded King is NOT dead. Never resurrect or duplicate unloaded entities.
                 continue;
             }
+            if (king.getCustomName() == null || !king.getCustomName().getString().startsWith("AS King "))
+                king.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
+            if (!state.claimEstablished) {
+                state.centerX = king.blockPosition().getX();
+                state.centerZ = king.blockPosition().getZ();
+                state.kingDimension = dimension((ServerLevel) king.level());
+                state.claimEstablished = true;
+            }
             long nowDay = king.level().getGameTime() / 24000L;
             if (nowDay > state.lastUpkeepDay) {
                 long elapsed = Math.min(7, nowDay - Math.max(0, state.lastUpkeepDay));
@@ -280,7 +370,12 @@ public final class SovereigntyGame {
             tickCitizen(server, settings, state, state.kingBehavior, king);
             for (CitizenState worker : List.copyOf(state.workers)) {
                 Villager villager = villagerEntity(server, worker.uuid);
-                if (villager != null && villager.isAlive()) tickCitizen(server, settings, state, worker, villager);
+                if (villager != null && villager.isAlive()) {
+                    if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
+                        villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
+                    villager.setCustomNameVisible(true);
+                    tickCitizen(server, settings, state, worker, villager);
+                }
             }
             notifyTerritory(server, settings.id(), state);
             if (server.getTickCount() >= state.nextReviewTick && !state.requestPending) {
@@ -361,7 +456,7 @@ public final class SovereigntyGame {
             successor.removeTag("artificial_sovereignty_worker");
             successor.addTag("artificial_sovereignty_king");
             state.generation++;
-            successor.setCustomName(Component.literal("King " + settings.id() + " #" + state.generation));
+            successor.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
             successor.setCustomNameVisible(true);
             state.kingUuid = citizen.uuid;
             state.kingBehavior = citizen;
@@ -423,7 +518,7 @@ public final class SovereigntyGame {
         if (entity instanceof Villager) {
             if (!config.rules().allowKingWarfare()) return false;
             for (var entry : kingdoms.entrySet())
-                if (entry.getValue() != state && entity.getTags().contains("as_" + entry.getKey()))
+                if (entry.getValue() != state && (entity.getUUID().toString().equals(entry.getValue().kingUuid) || entry.getValue().workers.stream().anyMatch(w -> entity.getUUID().toString().equals(w.uuid))))
                     return state.government.hostileTo("king:" + entry.getKey());
             return false;
         }
@@ -504,7 +599,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(Component.literal("Citizen " + kingId + " " + worker.getUUID().toString().substring(0, 8)));
+        worker.setCustomName(Component.literal("AS Citizen " + kingId + " " + worker.getUUID().toString().substring(0, 8)));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();
@@ -737,7 +832,7 @@ public final class SovereigntyGame {
             for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
                 citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
                 Villager entity = villagerEntity(server, citizen.uuid);
-                if (entity != null) entity.setCustomName(Component.literal(citizen.title + " [" + settings.id() + "] " + citizen.uuid.substring(0, 8)));
+                if (entity != null) entity.setCustomName(Component.literal("AS " + citizen.title + " [" + settings.id() + "] " + citizen.uuid.substring(0, 8)));
             }
         }
     }

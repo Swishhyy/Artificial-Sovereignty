@@ -1,7 +1,12 @@
 {
   "required": true,
-  "package": "com.swishhyy.artificialsovereignty.client.mixin",
+  "package": "com.swishhyy.artificialsovereignty.client",
   "compatibilityLevel": "JAVA_25",
-  "client": [],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "skin.VillagerStateMixin",
+    "skin.VillagerRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
