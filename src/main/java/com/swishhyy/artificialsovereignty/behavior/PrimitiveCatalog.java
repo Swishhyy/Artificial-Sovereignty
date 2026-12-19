@@ -35,7 +35,7 @@ public final class PrimitiveCatalog {
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
         add("stonecut", "item (input ID) and output ID at a stonecutter within 3 blocks; consumes one input per step, live stonecutting recipes.");
         add("smith", "base, template and addition item IDs at a smithing table within 3 blocks; live smithing recipes.\n"
-            + "  Plain (undamaged, unenchanted) inputs only; armor trims are not supported.");
+            + "  Uses real carried stacks: upgrades keep damage and enchantments; trims apply (template, armor, material).");
         add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
         add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");
         add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
