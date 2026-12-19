@@ -24,6 +24,5 @@ Implemented code is not the same as live gameplay verification.
 - [ ] Protection integration with other claim mods and more sophisticated citizenship rules (chat join/leave implemented).
 - [ ] More extensive admin GUI (automatic live refresh, complete journal and protected-region editing), exact monetary cost estimates and per-request usage reporting (provider-reported token totals available).
 - [ ] Profiling with measured server TPS and large population benchmarks.
-- [ ] Extend the dedicated server smoke test to cover offline recovery.
 
 Keep the code modular and do not mark a feature verified solely because it compiles.

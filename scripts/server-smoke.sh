@@ -65,16 +65,19 @@ def command(cmd):
         if ident != 11: raise RuntimeError("RCON auth failed")
         return packet(s,12,2,cmd)[1]
 
-p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
-                     stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
-q=queue.Queue()
-def read():
-    with (run/"smoke.log").open("w") as f:
-        for line in p.stdout:
-            print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
-    q.put(None)
-threading.Thread(target=read,daemon=True).start()
-try:
+def launch():
+    p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+    q=queue.Queue()
+    def read():
+        with (run/"smoke.log").open("a") as f:
+            for line in p.stdout:
+                print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
+        q.put(None)
+    threading.Thread(target=read,daemon=True).start()
+    return p,q
+
+def ready():
     deadline=time.monotonic()+180
     while time.monotonic()<deadline:
         try: line=q.get(timeout=1)
@@ -82,6 +85,10 @@ try:
         if line is None: raise RuntimeError("Dedicated server exited before startup")
         if "Done (" in line: break
     else: raise RuntimeError("Dedicated server startup timeout")
+
+p,q=launch()
+try:
+    ready()
     # Generate a fresh region in a disposable flat world; no player/client or real API needed.
     for _ in range(15):
         try:
@@ -124,6 +131,27 @@ try:
     assert snapshot["rival"]["kingUuid"] and snapshot["rival"]["objective"] == "rival-smoke-passed"
     assert snapshot["rival"]["kingUuid"] != snapshot["smoke"]["kingUuid"]
     assert any(call.get("model") == "test-rival" for call in calls)
+    mock.shutdown()
+    mock.server_close()
+    p,q=launch()
+    ready()
+    for _ in range(30):
+        time.sleep(1)
+        buyer=command("sovereignty inspect smoke")
+        seller=command("sovereignty inspect rival")
+        if "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+            break
+    else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
+    command("stop")
+    p.wait(timeout=60)
+    assert p.returncode == 0
+    restored=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    for name in ("smoke","rival"):
+        assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
+        assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
+    assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
+    assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
+    print("Offline restart passed")
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()
