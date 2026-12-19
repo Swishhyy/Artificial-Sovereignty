@@ -16,6 +16,9 @@ public final class ObservationSections {
     static {
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
+        register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(6, 2));
+        register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
+        register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
     }
 
     private ObservationSections() {}

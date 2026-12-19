@@ -12,6 +12,8 @@ public final class DecisionFields {
     static {
         register(new AssignField());
         register(new TemplatesField());
+        register(new com.swishhyy.artificialsovereignty.governance.JusticeField());
+        register(new com.swishhyy.artificialsovereignty.governance.TreatiesField());
     }
 
     private DecisionFields() {}

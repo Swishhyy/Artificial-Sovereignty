@@ -13,6 +13,8 @@ public final class DecisionHandlers {
     static {
         register(AssignField.NAME, new AssignHandler());
         register(TemplatesField.NAME, new TemplatesHandler());
+        register("justice", new com.swishhyy.artificialsovereignty.world.governance.JusticeHandler());
+        register("treaties", new com.swishhyy.artificialsovereignty.world.governance.TreatyHandler());
     }
 
     private DecisionHandlers() {}
