@@ -1,2 +1,9 @@
 # Artificial Sovereignty
-Artificial Sovereignty is an experimental Minecraft mod that introduces autonomous, LLM-governed civilizations capable of independently developing, expanding, adapting, and interacting with players and other civilizations.
+
+## Setup
+
+For setup instructions, please see the [Fabric Documentation page](https://docs.fabricmc.net/develop/getting-started/creating-a-project#setting-up) related to the IDE that you are using.
+
+## License
+
+This template is available under the CC0 license. Feel free to learn from it and incorporate it in your own projects.
