@@ -58,10 +58,10 @@ class SurvivalTest {
         assertFalse(KnowledgeCatalog.search("fall damage lava").isEmpty());
     }
 
-    @Test void reflexSettingsDefaultOnAndValidate() {
+    @Test void hazardReflexIsOnAndEatingReflexIsOptIn() {
         var defaults = SurvivalSettings.defaults();
         assertTrue(defaults.escapeHazards());
-        assertEquals(6, defaults.eatBelowHealth());
+        assertEquals(0, defaults.eatBelowHealth(), "eating when hurt is the King's decision unless the administrator opts in");
         assertDoesNotThrow(() -> new SurvivalSettings(false, 0).validate());
         assertThrows(IllegalArgumentException.class, () -> new SurvivalSettings(true, 20).validate());
         assertThrows(IllegalArgumentException.class, () -> new SurvivalSettings(true, -1).validate());

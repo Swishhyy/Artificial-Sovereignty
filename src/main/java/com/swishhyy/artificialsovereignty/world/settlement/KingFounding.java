@@ -115,7 +115,8 @@ public final class KingFounding {
         state.nextReviewTick = server.getTickCount() + FIRST_REVIEW_DELAY_TICKS;
         host.event(server, settings.id(), "spawn", "King entered the world at " + pos.getX() + "," + pos.getY() + "," + pos.getZ());
         int scoutingDays = SettlementSettings.active().scoutingDays();
-        if (scoutingDays > 0) {
+        // Only a new kingdom scouts; a King respawned for a kingdom with a claim or citizens refounds at once, as before.
+        if (scoutingDays > 0 && !state.claimEstablished && state.workers.isEmpty()) {
             state.claimEstablished = false;
             state.settlement = SettlementRecord.scouting(dimension(level), x, z, server.overworld().getGameTime() + scoutingDays * TICKS_PER_DAY);
             host.event(server, settings.id(), "scouting", "Scouting for a settlement site within "
@@ -123,6 +124,7 @@ public final class KingFounding {
             host.save();
         } else {
             found(server, settings, state, level, pos, "spawn point");
+            state.nextReviewTick = server.getTickCount() + FIRST_REVIEW_DELAY_TICKS;
         }
         return true;
     }

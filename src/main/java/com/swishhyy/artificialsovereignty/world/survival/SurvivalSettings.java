@@ -5,11 +5,13 @@ import java.nio.file.Path;
 
 /**
  * Involuntary self-preservation of Kings and citizens in config/artificial-sovereignty/survival.json.
- * These reflexes are what any villager body does without being told; everything else (retreat, shelter,
- * treatment, defence) stays the King's decision. Missing values take their defaults.
+ * Stepping out of lava or fire is what any villager body does without being told; everything else (retreat,
+ * shelter, eating when hurt, treatment, defence) is the King's decision unless the administrator opts in to
+ * the eating reflex. Starvation needs no reflex: daily upkeep already takes carried bread. Missing values take
+ * their defaults.
  *
  * @param escapeHazards  a member standing in lava, fire, magma or another dangerous block steps to the nearest safe ground
- * @param eatBelowHealth a member below this health eats one carried food (cooked food before bread); 0 turns it off
+ * @param eatBelowHealth opt-in: a member below this health eats one carried food (cooked food before bread); 0 (default) is off
  */
 public record SurvivalSettings(Boolean escapeHazards, Integer eatBelowHealth) implements SettingsFile.Validated {
     public static final String FILE_NAME = "survival.json";
@@ -20,7 +22,7 @@ public record SurvivalSettings(Boolean escapeHazards, Integer eatBelowHealth) im
 
     public SurvivalSettings {
         if (escapeHazards == null) escapeHazards = true;
-        if (eatBelowHealth == null) eatBelowHealth = 6;
+        if (eatBelowHealth == null) eatBelowHealth = 0;
     }
 
     public static SurvivalSettings defaults() {

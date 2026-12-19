@@ -6,7 +6,7 @@ Use a **disposable world**: the mod can break/place real blocks and citizens can
 2. Put the normal (not sources) JAR in mods on client and server. Start once to create config.
 3. Run `ollama pull llama3.2` and `ollama serve`, or configure another provider.
 4. Set `kings[0].enabled` true in `config/artificial-sovereignty/config.json`. In-game administrators can open `/sovereignty panel` and change provider/model/endpoint/enabled/death policy.
-5. Start a new world or explore fresh chunks. Existing worlds also have a near-player spawn fallback.
+5. Start a new world or explore fresh chunks. Existing worlds also have a near-player spawn fallback. Further Kings need at least `minKingdomSeparation` (256) blocks from the others, and a new King scouts for up to a day before founding its claim; `/sovereignty status` shows both ([SETTLEMENT.md](SETTLEMENT.md)).
 6. Use `/sovereignty status`, `/sovereignty review`, and chat `@king_1 Hello`. Watch the world data event journal and server console. The default starts with one King; offer or place a safe illuminated unused bed to test recruitment. Citizens must be assigned a behavior template to act.
 7. Inspect state with `/sovereignty inspect king_1` and laws with `/sovereignty laws king_1`. Test another King with a different unique ID and provider config.
 

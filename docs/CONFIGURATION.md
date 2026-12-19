@@ -53,7 +53,7 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 
 ## Settlement (`settlement.json`) and survival (`survival.json`)
 
-`settlement.json`: `minKingdomSeparation` (256 blocks, 0-4096, 0 = off), `scoutingDays` (1, 0-7, 0 = found the claim at the spawn point at once) and `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true) and `eatBelowHealth` (6, 0-19, 0 = off). Both are re-read by `/sovereignty reload` and editable from the operator panel. See [SETTLEMENT.md](SETTLEMENT.md).
+`settlement.json`: `minKingdomSeparation` (256 blocks, 0-4096, 0 = off), `scoutingDays` (1, 0-7, 0 = found the claim at the spawn point at once) and `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true) and the opt-in `eatBelowHealth` (0 = off, up to 19). Both are re-read by `/sovereignty reload` and editable from the operator panel. See [SETTLEMENT.md](SETTLEMENT.md).
 
 ## Warfare (`warfare.json`) and succession (`succession.json`)
 
@@ -128,4 +128,4 @@ Each override replaces single-value fields of `succession.json` or `players.json
 
 Back up your config and use a fresh world. With Ollama running locally and `llama3.2` installed, copy [two-kings.json](../config-examples/two-kings.json) to `config/artificial-sovereignty/config.json` before launching. The example enables both rulers and sends each its own requests to the same local model. Change either model to another one you have installed to compare them.
 
-Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They choose their own goals. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations.
+Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They choose their own goals. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations. With the default `settlement.json` the second King appears only at least 256 blocks from the first (walk that far, or lower `minKingdomSeparation`), and each King scouts for up to one in-game day before founding its claim; set `scoutingDays` to 0 for claims at the spawn points. See [SETTLEMENT.md](SETTLEMENT.md).

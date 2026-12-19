@@ -11,7 +11,7 @@ With `world.automaticSpawn` on, a King is placed either at the center of a newly
 - it is outside every other kingdom's claim radius plus 40 blocks and every protected area plus 32 blocks;
 - it is at least `minKingdomSeparation` blocks (default 256) from every other kingdom's center, or from the spawn point of a King that is still scouting. Sites in other dimensions never conflict.
 
-The administrator command `/sovereignty spawn` uses the same rules beside the operator and replies with the status. When no site qualifies the King simply waits for another generated chunk or player position. `/sovereignty status` then shows `not spawned (last site rejected: <reason>)`, for example `too close to another kingdom: 87 blocks from north at 120,40; the server requires at least 256`. Because player-adjacent spawn spots are only 80 blocks apart, a second King with separation on normally appears only once someone explores far enough to generate chunks that far away.
+The administrator command `/sovereignty spawn` uses the same rules beside the operator and replies with the status. When no site qualifies the King simply waits for another generated chunk or player position. `/sovereignty status` then shows `not spawned (last site rejected: <reason>)`, for example `too close to another kingdom: 87 blocks from north at 120,40; the server requires at least 256`. Player-adjacent spawn spots are only 80 blocks apart, so with separation on a second King appears once a player stands, or new chunks generate, far enough from the first (the near-player attempt repeats every 10 seconds).
 
 ## Scouting and founding the claim
 
@@ -23,11 +23,11 @@ To move, the King runs its own `kingBehavior` with the usual primitives (`explor
 {"settle": {"x": 120, "z": -40}}
 ```
 
-The site must lie within `scoutRadius` (default 128) of the spawn point and keep the separation; otherwise the whole decision is rejected with the reason. The order is saved and carried out on a later pass once the King stands within 32 blocks of the site in its spawn dimension. If the site then has no valid ground or has become too crowded, the order is dropped, a `settle_failed` event explains why and the King reviews soon.
+The site must lie within `scoutRadius` (default 128) of the spawn point and keep the separation; otherwise the whole decision is rejected with the reason. A `settle` that arrives after the claim was founded (scouting ended while the model was answering) is ignored with a `settle_ignored` event, and the rest of the decision applies. The order is saved and carried out on a later pass once the King stands within 32 blocks of the site in its spawn dimension. If the site then has no valid ground or has become too crowded, the order is dropped, a `settle_failed` event explains why and the King reviews soon.
 
 When scouting time runs out without a founded claim, the claim is founded where the King stands if that spot is valid and within the radius, else at the spawn point. Founding sets the claim (radius 32, capped by `maxClaimRadius`), places administrator-granted starter beds if their spots are loaded and editable, starts the configured starting recruits and records a `founding` event. The center is saved with the kingdom, shown by `/sovereignty status` as `at x,z dimension`, and survives restarts. A King that is unloaded when time runs out is founded on its next loaded pass.
 
-Saves from before this feature have no scouting record and are treated as founded at spawn, exactly as before. With `scoutingDays` 0 the claim is founded at the spawn point immediately.
+Saves from before this feature have no scouting record and are treated as founded at spawn, exactly as before. Only a new kingdom scouts: a King spawned again for a kingdom that still has a claim or citizens (for example after its King UUID was cleared) is founded at its spawn point at once, as before. With `scoutingDays` 0 the claim is founded at the spawn point immediately.
 
 ## Kings without citizens
 
@@ -35,20 +35,20 @@ A King's own `kingBehavior` runs the same primitives as citizens, and strategic 
 
 ## Survival
 
-Kings and citizens are told, as facts (knowledge query `survival`), how falls, lava, fire, drowning and darkness hurt them and that a death loses the member and the bread spent recruiting it. The `harm and deaths` observation counts the last 3 days of harm and deaths by cause (an attacker's entity type, never a player name, or a damage type such as `fall`, `lava` or `drown`), and `citizen_death` and `king_death` events now name the cause.
+Kings and citizens are told, as facts (knowledge query `survival`), how falls, lava, fire, drowning and darkness hurt them and that a death loses the member and the bread spent recruiting it. The `harm and deaths` observation counts the last 3 days of harm and deaths by cause (an attacker's entity type, never a player name, or a damage type such as `fall`, `lava` or `drown`), and `citizen_death` and `king_death` events now name the cause and position. Nothing yet steers routes away from a place where members died; the King sees the cause and position and decides.
 
 Protecting members is the King's choice, written as behavior. The condition `hurt_recently` (seconds 1-60, default 10) lets an interrupt react to any damage at once, without a strategic request per hit; `health_below`, `hostile_nearby`, `alarm`, `dark` and `night` and the primitives `retreat`, `assess_threat`, `eat`, `treat`, `travel`, `raise_shield` and `equip_armor` already existed. Retreat and defence use the same permission rules as combat, so protected areas, claims, peaceful relations and the player-hostility setting still apply. Navigation already refuses drops deeper than a safe fall on its straight-line checks (see [BEHAVIORS.md](BEHAVIORS.md)).
 
 ### Survival reflexes (`survival.json`)
 
-Two involuntary reflexes run every half second for each loaded King and citizen, the way any body would react:
+Reflexes run every half second for each loaded King and citizen:
 
 - `escapeHazards` (true): a member in lava, or standing in or on a dangerous block (fire, magma, campfire, cactus, powder snow, wither rose, berry bush), walks to the nearest safe standing spot within 4 blocks. Vanilla pathfinding chooses the route; if none exists nothing else happens. It does not flee creatures.
-- `eatBelowHealth` (6; 0 turns it off): a member below this health eats one carried food, at most every 5 seconds, healing as `eat` does. Cooked meat and fish, baked potato, golden carrot, apple, carrot and beetroot are eaten before bread, because recruiting and upkeep spend bread. Harmful foods are never eaten by reflex. It does not clear hunger days; daily upkeep already takes carried bread.
+- `eatBelowHealth` (0, off by default; up to 19): an administrator opt-in. Eating when hurt is otherwise the King's decision (`eat` or `treat` behind a `health_below` or `hurt_recently` interrupt), because it spends food the King may be keeping. When set, a member below this health eats one carried food, at most every 5 seconds, healing as `eat` does. Cooked meat and fish, baked potato, golden carrot, apple, carrot and beetroot are eaten before bread, because recruiting and upkeep spend bread. Harmful foods are never eaten by reflex. It does not clear hunger days. Starvation needs no reflex: daily upkeep already takes carried bread.
 
 ## Configuration
 
-`settlement.json`: `minKingdomSeparation` (256, 0-4096), `scoutingDays` (1, 0-7), `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true), `eatBelowHealth` (6, 0-19). Both are re-read by `/sovereignty reload` and editable in the operator panel's settings scopes. Changing `scoutingDays` affects only Kings spawned afterwards.
+`settlement.json`: `minKingdomSeparation` (256, 0-4096), `scoutingDays` (1, 0-7), `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true), `eatBelowHealth` (0, 0-19). Both are re-read by `/sovereignty reload` and editable in the operator panel's settings scopes. Changing `scoutingDays` affects only Kings spawned afterwards.
 
 ## Limits
 
@@ -60,7 +60,7 @@ Two involuntary reflexes run every half second for each loaded King and citizen,
 
 ## Not tested in game
 
-Compiled and unit-tested (separation, scouting bookkeeping, `settle` validation, recruitment blockers and wake-ups, the harm ledger, `hurt_recently`, settings). Not yet run in a server: actual spawn placement and the Nether refusal, scouting surveys, founding at a chosen site and at the deadline, starter beds after scouting, the reflexes, and how real models use `settle`. The CI smoke scripts set `minKingdomSeparation` 0 and `scoutingDays` 0 because their scenarios place Kings side by side and use their claims at once; they do not exercise these features.
+Compiled and unit-tested (separation, scouting bookkeeping, `settle` validation, recruitment blockers and wake-ups, the harm ledger, `hurt_recently`, settings). Not yet run in a server: actual spawn placement and the Nether refusal, scouting surveys, founding at a chosen site and at the deadline, starter beds after scouting, the reflexes, and how real models use `settle`. The CI smoke scripts set `minKingdomSeparation` 0 and `scoutingDays` 0 because their scenarios place Kings side by side and use their claims at once; they do not exercise these features. `scripts/live-model-session.py` keeps the defaults: its `--separation` 320 force-loaded sites satisfy 256, and its Kings scout, but a King that walks out of its force-loaded 64-block square unloads until scouting can end on its next loaded pass.
 
 Checks for the game test pass:
 
@@ -69,4 +69,4 @@ Checks for the game test pass:
 3. A new King shows a `founding` section, surveys spots as it moves, and `{"settle":{"x":..,"z":..}}` near it founds the claim there (`founding` event, status `at x,z`); restart and check the center persists.
 4. Let scouting time run out: the claim is founded where the King stands or at its spawn point, and starter beds and starting recruits follow.
 5. `startingVillagers` 1 and no bread: the `recruitment` section and a `recruitment_status` event name the blocker; give bread and a bed, and the King reviews within a few seconds.
-6. Put a citizen in lava and on a magma block: it steps out. Hurt a citizen carrying cooked beef and bread below 6 health: it eats the beef. A template with a `hurt_recently` interrupt to `retreat` reacts to a hit without a model request.
+6. Put a citizen in lava and on a magma block: it steps out. With `eatBelowHealth` 6, hurt a citizen carrying cooked beef and bread below 6 health: it eats the beef; with the default 0 it does not. A template with a `hurt_recently` interrupt to `retreat` reacts to a hit without a model request.

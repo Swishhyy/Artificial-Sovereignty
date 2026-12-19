@@ -12,7 +12,9 @@ public final class SettleHandler implements DecisionHandler {
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
         SettleField.Site site = SettleField.site(value);
         var kingdom = context.kingdom();
-        if (!kingdom.scouting()) throw new IllegalArgumentException("settle: your claim is already founded");
+        // Scouting can end between the request and the reply; that is not the model's mistake, so the rest of the decision stands.
+        if (!kingdom.scouting()) return () -> context.events().append(context.kingId(), "settle_ignored",
+            "settle " + site.x() + "," + site.z() + " ignored: the claim is already founded at " + kingdom.centerX + "," + kingdom.centerZ);
         SettlementRecord record = kingdom.settlement;
         int radius = SettlementSettings.active().scoutRadius();
         if (!record.withinRadius(site.x(), site.z(), radius))

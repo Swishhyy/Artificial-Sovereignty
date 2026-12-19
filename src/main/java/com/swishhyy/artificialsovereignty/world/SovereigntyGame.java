@@ -851,6 +851,7 @@ public final class SovereigntyGame {
         if (state == null || state.collapsed || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return;
         com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.hurt(state, entity, source, server.getTickCount(),
             server.overworld().getGameTime() / 24000L);
+        dirty.mark(id);
         if (attacker instanceof ServerPlayer player) {
             Visit visit = visits.computeIfAbsent(id + ":" + player.getUUID(), ignored -> new Visit());
             if (!visit.allow("harm", server.getTickCount())) return;
@@ -899,7 +900,8 @@ public final class SovereigntyGame {
             var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
             if (uuid.equals(state.kingUuid)) com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.died(state, entity, source, day, true);
             if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
-                appendEvent(server, entry.getKey(), "king_death", "The sovereign died (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source) + ").");
+                appendEvent(server, entry.getKey(), "king_death", "The sovereign died (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source)
+                    + " at " + entity.blockPosition().toShortString() + ").");
                 save();
                 return;
             }
@@ -907,7 +909,8 @@ public final class SovereigntyGame {
                 .ifPresent(c -> com.swishhyy.artificialsovereignty.world.management.WorkerLoss.record(state, c));
             if (state.workers.removeIf(c -> uuid.equals(c.uuid))) {
                 com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.died(state, entity, source, day, false);
-                appendEvent(server, entry.getKey(), "citizen_death", uuid + " (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source) + ")");
+                appendEvent(server, entry.getKey(), "citizen_death", uuid + " (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source)
+                    + " at " + entity.blockPosition().toShortString() + ")");
                 save();
                 return;
             }

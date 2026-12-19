@@ -1,7 +1,10 @@
 package com.swishhyy.artificialsovereignty;
 
 import com.google.gson.JsonParser;
+import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.llm.DecisionFields;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
+import com.swishhyy.artificialsovereignty.world.settlement.SettleHandler;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.settlement.KingFounding;
 import com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck;
@@ -149,6 +152,33 @@ class SettlementTest {
         state.nextReviewTick = 10_000;
         RecruitmentCheck.update(state, "", 400, (category, summary) -> events.add(summary));
         assertEquals(10_000, state.nextReviewTick, "no repeated wake while nothing changes");
+    }
+
+    @Test void settleHandlerChecksRadiusAndSeparationAndRecordsTheOrder() {
+        var config = ModConfiguration.defaults();
+        var king = config.kings().getFirst();
+        KingdomState kingdom = new KingdomState();
+        kingdom.settlement = SettlementRecord.scouting("minecraft:overworld", 0, 0, 24000);
+        KingdomState neighbour = new KingdomState();
+        neighbour.claimEstablished = true;
+        neighbour.centerX = 0;
+        neighbour.centerZ = 300;
+        List<String> events = new ArrayList<>();
+        var context = new DecisionContext(null, config, king, kingdom, Map.of(king.id(), kingdom, "neighbour", neighbour),
+            (id, category, summary) -> events.add(category));
+        var handler = new SettleHandler();
+        assertThrows(IllegalArgumentException.class, () -> handler.prepare(context, JsonParser.parseString("{\"x\":200,\"z\":0}")),
+            "outside the scouting radius");
+        assertThrows(IllegalArgumentException.class, () -> handler.prepare(context, JsonParser.parseString("{\"x\":0,\"z\":120}")),
+            "within the separation of another kingdom");
+        Runnable apply = handler.prepare(context, JsonParser.parseString("{\"x\":0,\"z\":-100}"));
+        assertFalse(kingdom.settlement.hasOrder(), "prepare must not mutate");
+        apply.run();
+        assertEquals(0, kingdom.settlement.orderX);
+        assertEquals(-100, kingdom.settlement.orderZ);
+        kingdom.settlement.settled();
+        handler.prepare(context, JsonParser.parseString("{\"x\":0,\"z\":-100}")).run();
+        assertEquals(List.of("settle_ignored"), events, "a settle that arrives after founding is ignored, not a rejected decision");
     }
 
     private static SettlementRecord.Candidate candidate(int x, int z, int logs) {
