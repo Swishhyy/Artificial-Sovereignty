@@ -55,7 +55,8 @@ public final class KingPrompt {
               x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.
             Membership statuses: member, invited, denied, none. Players explicitly join/leave via chat;
             invited players can accept. Server can disable membership. Laws can have optional enforcement:
-            event=entry/block_break/harm, response=warn/report/hostile, membersExempt=true/false.
+            event=entry/exit/block_break/harm/sprint/armed/blocking, response=warn/report/hostile, membersExempt=true/false.
+            Armed means holding a sword, axe, spear, bow, crossbow, mace or trident in either hand.
             A hostile response changes the diplomatic stance, but only your state machines can execute combat.
             taxBread (0–64) is a daily opt-in member payment using chat "pay tax" near the King.
             - eat: consume bread and recover; sleep: travel to assigned safe bed.

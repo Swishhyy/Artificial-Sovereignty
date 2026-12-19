@@ -1,6 +1,9 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
+import com.swishhyy.artificialsovereignty.governance.Visit;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +22,12 @@ final class PlayerPolicies {
         String name = player.getName().getString();
         MinecraftServer server = player.level().getServer();
         if (game.configuration().kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return false;
+        if (text.equalsIgnoreCase("laws") || text.equalsIgnoreCase("status")) {
+            player.sendSystemMessage(Component.literal(game.laws(state) + "\nMembership: "
+                + state.members.getOrDefault(name, "visitor") + ", stance: "
+                + state.government.relationships.getOrDefault("player:" + name, "neutral")));
+            return true;
+        }
         if (text.equalsIgnoreCase("offers")) {
             player.sendSystemMessage(Component.literal(id + " offers " + state.offers));
             return true;
@@ -87,6 +96,24 @@ final class PlayerPolicies {
         return false;
     }
 
+    private static boolean weapon(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        return path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear")
+            || path.equals("bow") || path.equals("crossbow") || path.equals("trident") || path.equals("mace");
+    }
+
+    void observe(MinecraftServer server, String id, KingdomState state, ServerPlayer player, Visit visit) {
+        if (state.government.enforcement.isEmpty()) return;
+        long tick = server.getTickCount();
+        if (visit.started("armed", weapon(player.getMainHandItem()) || weapon(player.getOffhandItem()), tick))
+            enforceLaw(server, id, state, player, "armed");
+        if (visit.started("sprint", player.isSprinting(), tick))
+            enforceLaw(server, id, state, player, "sprint");
+        if (visit.started("blocking", player.isBlocking(), tick))
+            enforceLaw(server, id, state, player, "blocking");
+    }
+
     void enforceLaw(MinecraftServer server, String id, KingdomState state, ServerPlayer player, String event) {
         for (var entry : state.government.enforcement.entrySet()) {
             var rule = entry.getValue();
@@ -99,6 +126,7 @@ final class PlayerPolicies {
                 try { state.government.setRelationship("player:" + player.getName().getString(), "hostile"); }
                 catch (IllegalArgumentException ignored) { }
             }
+            state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
             game.appendEvent(server, id, "law_event", player.getName().getString() + " triggered " + entry.getKey());
         }
     }

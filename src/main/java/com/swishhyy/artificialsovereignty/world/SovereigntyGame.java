@@ -41,6 +41,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import java.io.IOException;
 import java.nio.file.Path;
+import com.swishhyy.artificialsovereignty.governance.Visit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -86,7 +87,7 @@ public final class SovereigntyGame {
     private boolean upkeepChanged;
     private long session;
     private final RequestBudget budget = new RequestBudget();
-    private final Map<String, Long> lastTerritoryNotice = new HashMap<>();
+    private final Map<String, Visit> visits = new HashMap<>();
     private record SpawnSite(ServerLevel level, int x, int z) {}
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
 
@@ -116,6 +117,10 @@ public final class SovereigntyGame {
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
             server.execute(() -> { if (game.config.world().automaticSpawn()) game.ensureKingsNearPlayer(listener.player); }));
+        ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
+            String suffix = ":" + listener.player.getUUID();
+            game.visits.keySet().removeIf(key -> key.endsWith(suffix));
+        });
         ServerTickEvents.END_SERVER_TICK.register(game::onTick);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level && taken > 0)
@@ -167,7 +172,7 @@ public final class SovereigntyGame {
     private void onStarted(MinecraftServer server) {
         session++;
         budget.reset();
-        lastTerritoryNotice.clear();
+        visits.clear();
         lastSavedTick = 0;
         kingdoms = new HashMap<>();
         stateFile = server.getWorldPath(LevelResource.ROOT).resolve("data/artificial-sovereignty.json");
@@ -471,11 +476,13 @@ public final class SovereigntyGame {
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             if (state.collapsed || !inClaim(state, level, pos)
-                || level.getServer().getTickCount() - state.lastIncidentTick < 100) continue;
-            state.lastIncidentTick = level.getServer().getTickCount();
-            appendEvent(level.getServer(), entry.getKey(), "territory_activity", player + " broke a block at " + pos);
+                || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(entry.getKey()))) continue;
             ServerPlayer actor = level.getServer().getPlayerList().getPlayerByName(player);
-            if (actor != null) playerPolicies.enforceLaw(level.getServer(), entry.getKey(), state, actor, "block_break");
+            if (actor == null || actor.isSpectator()) continue;
+            Visit visit = visits.computeIfAbsent(entry.getKey() + ":" + actor.getUUID(), ignored -> new Visit());
+            if (!visit.allow("block_break", level.getServer().getTickCount())) continue;
+            appendEvent(level.getServer(), entry.getKey(), "territory_activity", player + " broke a block at " + pos);
+            playerPolicies.enforceLaw(level.getServer(), entry.getKey(), state, actor, "block_break");
             state.nextReviewTick = Math.min(state.nextReviewTick, level.getServer().getTickCount() + 20);
         }
     }
@@ -541,7 +548,7 @@ public final class SovereigntyGame {
 
     String laws(KingdomState state) {
         return state.government.name + "\n" + state.government.constitution + "\nLaws: " + state.government.laws
-            + "\nClaim radius: " + state.government.radius + "; daily voluntary member tax: " + state.government.taxBread + " bread.";
+            + "\nEnforcement: " + state.government.enforcement + "\nClaim radius: " + state.government.radius + "; daily voluntary member tax: " + state.government.taxBread + " bread.";
     }
 
     String inspect(MinecraftServer server, String id, KingdomState state) {
@@ -596,10 +603,19 @@ public final class SovereigntyGame {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             String key = id + ":" + player.getUUID();
             if (!inClaim(state, player.level(), player.blockPosition())) {
-                lastTerritoryNotice.remove(key);
+                Visit prior = visits.remove(key);
+                if (prior != null && prior.entered && !player.isSpectator())
+                    playerPolicies.enforceLaw(server, id, state, player, "exit");
                 continue;
             }
-            if (lastTerritoryNotice.putIfAbsent(key, (long) server.getTickCount()) == null) {
+            if (player.isSpectator()) {
+                visits.remove(key);
+                continue;
+            }
+            Visit visit = visits.computeIfAbsent(key, ignored -> new Visit());
+            playerPolicies.observe(server, id, state, player, visit);
+            if (!visit.entered) {
+                visit.entered = true;
                 player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
                 playerPolicies.enforceLaw(server, id, state, player, "entry");
                 appendEvent(server, id, "visitor", player.getName().getString() + " entered territory");

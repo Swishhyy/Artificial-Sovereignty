@@ -80,4 +80,16 @@ class CivilizationTest {
         assertTrue(interpreter.finished());
         assertEquals(3, SurvivalRecipes.RECIPES.get("bread").inputs().get("wheat"));
     }
+    @Test void visitConditionsAreIndependentAndDoNotFlood() {
+        var first = new com.swishhyy.artificialsovereignty.governance.Visit();
+        var second = new com.swishhyy.artificialsovereignty.governance.Visit();
+        assertTrue(first.started("armed", true, 0));
+        assertFalse(first.started("armed", true, 150));
+        assertFalse(first.started("armed", false, 160));
+        assertTrue(first.started("armed", true, 180));
+        assertTrue(first.allow("block_break", 180));
+        assertFalse(first.allow("block_break", 190));
+        assertTrue(second.allow("block_break", 190));
+        assertTrue(first.allow("block_break", 280));
+    }
 }
