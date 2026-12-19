@@ -4,35 +4,34 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.construction.JsonRead;
 import com.swishhyy.artificialsovereignty.llm.DecisionField;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** The "economy" decision field: currency, wages, department budgets and embargoes. Each present key replaces only what it names. */
+/** The "economy" decision field: currency, wages and department budgets. Each present key replaces only what it names. */
 public final class EconomyField implements DecisionField {
     public static final String NAME = "economy";
     /** An item ID, or "currency" for the kingdom's declared currency item. */
     public static final Pattern ITEM = Pattern.compile("currency|([a-z0-9_.-]{1,32}:)?[a-z0-9_./-]{1,64}");
     public static final String CURRENCY_ALIAS = "currency";
-    public static final Pattern SUBJECT = Pattern.compile("king:[a-zA-Z0-9_-]{1,40}|player:[a-zA-Z0-9_-]{1,36}");
     public static final int MAX_WAGE = 64;
     public static final int MAX_BUDGET = 4096;
     static final int MAX_BUDGET_ITEMS = 16;
-    private static final Set<String> KEYS = Set.of("currency", "wages", "budgets", "embargo");
+    private static final Set<String> KEYS = Set.of("currency", "wages", "budgets");
+    /** Former key; embargoes are now diplomatic sanctions, so a King using it is told where they went. */
+    private static final String MERGED_EMBARGO = "embargo";
     private static final Set<String> CURRENCY_KEYS = Set.of("name", "item");
     private static final Set<String> WAGE_KEYS = Set.of("item", "count");
 
     public record WageOrder(String item, int count) {}
 
     /**
-     * Parsed orders. {@code currencySet} with a null currency withdraws it; null maps or list mean the key was absent;
+     * Parsed orders. {@code currencySet} with a null currency withdraws it; null maps mean the key was absent;
      * a null map value removes that department's wage or budget.
      */
     public record Orders(boolean currencySet, EconomyRecords.Currency currency, Map<String, WageOrder> wages,
-                         Map<String, Map<String, Integer>> budgets, List<String> embargo) {}
+                         Map<String, Map<String, Integer>> budgets) {}
 
     @Override public String name() {
         return NAME;
@@ -40,11 +39,11 @@ public final class EconomyField implements DecisionField {
 
     @Override public String reference() {
         return "{\"currency\":{\"name\":\"crown\",\"item\":\"minecraft:gold_nugget\"},\"wages\":{\"builders\":{\"item\":\"currency\",\"count\":2}},\n"
-            + "  \"budgets\":{\"builders\":{\"minecraft:oak_planks\":64}},\"embargo\":[\"king:other\",\"player:Name\"]} (each key optional).\n"
+            + "  \"budgets\":{\"builders\":{\"minecraft:oak_planks\":64}}} (each key optional).\n"
             + "  currency: your named money is the physical backing item, nothing virtual (\"\" withdraws it). wages: daily pay per\n"
             + "  department (\"\" ends it), collected in person by collect_wages from treasury storage. budgets: once any exist, only\n"
-            + "  budgeted departments may take budgeted items from storage of category \"treasury\", up to the daily amount. embargo:\n"
-            + "  replaces your embargo list; offers, trades and deals with those subjects are refused without declaring hostility.";
+            + "  budgeted departments may take budgeted items from storage of category \"treasury\", up to the daily amount.\n"
+            + "  To refuse trade with a King or player without hostility, sanction them in the foreign field.";
     }
 
     @Override public void validate(JsonElement value) {
@@ -53,20 +52,14 @@ public final class EconomyField implements DecisionField {
 
     public static Orders parse(JsonElement value) {
         JsonObject economy = JsonRead.object(value, NAME);
+        if (economy.has(MERGED_EMBARGO))
+            throw new IllegalArgumentException(NAME + ".embargo was merged into diplomatic sanctions: use \"foreign\":{\"sanction\":[...],\"lift\":[...]}");
         JsonRead.onlyKeys(economy, KEYS, NAME);
         boolean currencySet = economy.has("currency");
         EconomyRecords.Currency currency = currencySet ? currency(economy.get("currency")) : null;
         Map<String, WageOrder> wages = economy.has("wages") ? departments(economy.get("wages"), "wages", EconomyField::wage) : null;
         Map<String, Map<String, Integer>> budgets = economy.has("budgets") ? departments(economy.get("budgets"), "budgets", EconomyField::budget) : null;
-        List<String> embargo = null;
-        if (economy.has("embargo")) {
-            embargo = new ArrayList<>();
-            for (JsonElement subject : JsonRead.array(economy.get("embargo"), NAME + ".embargo", EconomyRecords.MAX_EMBARGO)) {
-                String text = JsonRead.matching(subject, NAME + ".embargo entry", SUBJECT);
-                if (!embargo.contains(text)) embargo.add(text);
-            }
-        }
-        return new Orders(currencySet, currency, wages, budgets, embargo);
+        return new Orders(currencySet, currency, wages, budgets);
     }
 
     private static EconomyRecords.Currency currency(JsonElement value) {

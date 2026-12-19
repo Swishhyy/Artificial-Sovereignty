@@ -116,7 +116,6 @@ public final class ActionRegistry {
         register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
         register("arrest", new com.swishhyy.artificialsovereignty.world.governance.ArrestAction());
         register("escort_prisoner", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
-        register("reconnoiter", new com.swishhyy.artificialsovereignty.world.diplomacy.ReconnoiterAction());
         register("pay_tribute", new com.swishhyy.artificialsovereignty.world.diplomacy.PayTributeAction());
         register("throw_eye", new com.swishhyy.artificialsovereignty.world.dimensions.ThrowEyeAction());
         register("fill_end_portal", new com.swishhyy.artificialsovereignty.world.dimensions.FillEndPortalAction());

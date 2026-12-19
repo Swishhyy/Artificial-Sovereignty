@@ -83,6 +83,17 @@ public final class ForeignAffairs {
         return sanctions.contains(subject);
     }
 
+    /** Adds subjects not yet sanctioned while room remains; returns how many did not fit. */
+    public int adopt(List<String> subjects) {
+        int dropped = 0;
+        for (String subject : subjects) {
+            if (sanctions.contains(subject)) continue;
+            if (sanctions.size() >= MAX_SANCTIONS) dropped++;
+            else sanctions.add(subject);
+        }
+        return dropped;
+    }
+
     public boolean sanctionsPlayer(String name, String uuid) {
         return sanctions.contains("player:" + name) || sanctions.contains("player:" + uuid);
     }

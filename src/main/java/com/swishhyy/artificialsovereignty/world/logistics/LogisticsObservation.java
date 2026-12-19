@@ -115,7 +115,6 @@ public final class LogisticsObservation {
             limits.forEach((item, limit) -> left.put(item, economy.budgetRemaining(department, item, day)));
             append(text, "budget " + department + " per day " + limits + ", left today " + left);
         });
-        if (!economy.embargo.isEmpty()) append(text, "your embargo " + economy.embargo);
         return text.toString();
     }
 

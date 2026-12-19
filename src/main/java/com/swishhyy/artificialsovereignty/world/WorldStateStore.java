@@ -88,6 +88,7 @@ public final class WorldStateStore {
         Map<String, KingdomState> stored = GSON.fromJson(kingdoms, KINGDOMS);
         if (stored == null || stored.values().stream().anyMatch(Objects::isNull))
             throw new IOException("Invalid kingdom save");
+        stored.forEach(com.swishhyy.artificialsovereignty.world.diplomacy.LegacySanctions::migrate);
         return new HashMap<>(stored);
     }
 

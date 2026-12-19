@@ -144,8 +144,9 @@ public final class PrimitiveCatalog {
         add("hold_formation", "x,y,z, optional facing north/south/east/west (default north), radius 4-24 (default 8), watch 10-120\n"
             + "  (default 60). Each squad member holds its slot of the squad formation (default circle) around the point, engaging\n"
             + "  permitted hostiles within radius; succeeds when the watch ends.");
-        add("scout", "radius 8-24 (default 16). Counts what it can see from here (other kingdoms' people and how many are armed,\n"
-            + "  players, monsters) into the military observation's intel.");
+        add("scout", "radius 8-24 (default 16). Counts what it can see from here: other kingdoms' people and how many carry a weapon,\n"
+            + "  a foreign King in sight, players, monsters and, inside a foreign claim, containers and beds within 8 blocks. Feeds the\n"
+            + "  military observation's intel and the dated per-kingdom reconnaissance reports.");
         add("request_reinforcement", "radius 4-24 (default 16). Raises the kingdom's alert here with the visible threat count for 5 minutes;\n"
             + "  others test it with check_condition condition=alert (optional radius) and go with answer_alert.");
         add("answer_alert", "walk to the newest live alert (same dimension, within 64 blocks); succeeds on arrival, fails if none.");
@@ -240,8 +241,6 @@ public final class PrimitiveCatalog {
         add("arrest", "optional name, radius 4-24 (default 16); walks up to a visible wanted, exiled or accused survival player in your claim\n"
             + "  and arrests them (a record and a summons to trial; never force). Server must allow arrests; offices with the arrest power restrict who may.");
         add("escort_prisoner", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
-        add("reconnoiter", "optional radius 8-24 (default 24). Counts foreign citizens, armed ones and players in line of sight, notes a foreign\n"
-            + "  King in sight and, inside a foreign claim, containers and beds within 8 blocks. Dated reports appear under reconnaissance.");
         add("pay_tribute", "treaty=<proposer>:<id>. Beside the recipient King, hands over this period's items your kingdom owes under\n"
             + "  that treaty's typed terms from the actor's own inventory; records the payment. Succeeds if already paid this period.");
         add("throw_eye", "throws one carried ender_eye like a player; the ender eye bearings observation records the compass bearing it flew\n"

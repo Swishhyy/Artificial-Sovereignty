@@ -25,15 +25,16 @@ Other kingdoms' populations, inventories, plans and strength are never shown exc
 
 ## Reconnaissance
 
-The `reconnoiter` primitive (optional `radius` 8-24, default 24) looks around the citizen running it and
-records, per foreign kingdom seen:
+The `scout` primitive (optional `radius` 8-24, default 16) looks around the citizen running it. One look
+feeds both the military intel list (see [WARFARE.md](WARFARE.md#primitives)) and, per foreign kingdom seen:
 
 - how many of its citizens are in line of sight, and how many of them hold a weapon;
 - where its King stands, if the King is in sight;
 - inside that kingdom's claim only: containers and beds within 8 blocks (4 up or down) of the scout;
 - how many players are in sight.
 
-Reports are dated and replace the previous report on that kingdom (16 kingdoms at most). The King sees
+Reports are dated and replace the previous report on that kingdom (16 kingdoms at most). A separate
+`reconnoiter` primitive existed in early wave-3 builds; it was merged into `scout`. The King sees
 them in the "reconnaissance" observation section with their age. A report is what one citizen saw from
 one spot at one moment, not a census.
 
@@ -96,9 +97,12 @@ own behaviour templates (for example `haul`, `transfer_items`, `move_to target=k
 
 ## Sanctions
 
-`"foreign":{"sanction":["king:<id>","player:<name>"],"lift":[...]}` (at most 64 in force). A
-sanctioned King's citizens cannot use the `trade` primitive with the sanctioning kingdom's offers. A
-sanctioned player cannot `trade`, `deliver`, accept or claim contracts, or file petitions with that
+`"foreign":{"sanction":["king:<id>","player:<name>"],"lift":[...]}` (at most 64 in force). This is
+the kingdom's only embargo list: the former `economy.embargo` was merged into it, and old saves' embargo
+entries are moved here on load. A sanction works in both directions for trade between Kings: neither
+kingdom's citizens can use the `trade` primitive on the other's offers, and deals between them cannot be
+proposed, accepted or delivered while either side sanctions the other. A
+sanctioned player cannot `trade` (chat or kingdom desk), `deliver`, accept or claim contracts, or file petitions with that
 kingdom, and sees the sanction on their kingdom screen. Sanctions are not hostility: they never permit
 attacks.
 

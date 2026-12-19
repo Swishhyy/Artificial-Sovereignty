@@ -36,8 +36,8 @@ public final class DealsHandler implements DecisionHandler {
         for (DealsField.Proposal proposal : orders.propose()) {
             if (proposal.to().equals(self) || !standing(context, proposal.to()))
                 throw new IllegalArgumentException("Deal " + proposal.id() + ": " + proposal.to() + " is not another standing kingdom");
-            if (TradeLog.embargoed(context.kingdom(), self, context.kingdoms().get(proposal.to()), proposal.to()))
-                throw new IllegalArgumentException("Deal " + proposal.id() + ": an embargo stands between you and " + proposal.to());
+            if (TradeLog.sanctioned(context.kingdom(), self, context.kingdoms().get(proposal.to()), proposal.to()))
+                throw new IllegalArgumentException("Deal " + proposal.id() + ": a sanction stands between you and " + proposal.to());
             Deal existing = own.get(proposal.id());
             if (existing != null && Deal.ACCEPTED.equals(existing.status))
                 throw new IllegalArgumentException("Deal " + proposal.id() + " is accepted; cancel it before proposing new terms under that id");
@@ -60,8 +60,8 @@ public final class DealsHandler implements DecisionHandler {
         List<Found> accepted = new ArrayList<>(), rejected = new ArrayList<>(), cancelled = new ArrayList<>();
         for (String reference : orders.accept()) {
             Found found = answerable(context, reference, day, proposalDays);
-            if (TradeLog.embargoed(context.kingdom(), self, found.proposer(), found.proposerId()))
-                throw new IllegalArgumentException("Deal " + reference + ": an embargo stands between you and " + found.proposerId());
+            if (TradeLog.sanctioned(context.kingdom(), self, found.proposer(), found.proposerId()))
+                throw new IllegalArgumentException("Deal " + reference + ": a sanction stands between you and " + found.proposerId());
             accepted.add(found);
         }
         for (String reference : orders.reject()) rejected.add(answerable(context, reference, day, proposalDays));

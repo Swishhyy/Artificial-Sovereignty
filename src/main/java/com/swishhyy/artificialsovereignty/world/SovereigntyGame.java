@@ -1224,8 +1224,8 @@ public final class SovereigntyGame {
                 if (other == null || other == state || other.collapsed
                     || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
                     || other.government.hostileTo("king:" + settings.id())
-                    || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.embargoed(state, settings.id(), other, destination)
-                    || other.relations().foreign().sanctioned("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
+                    || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.sanctioned(state, settings.id(), other, destination))
+                    yield BehaviorInterpreter.Outcome.FAILURE;
                 Villager seller = kingEntity(server, other);
                 Barter offer = other.offers.get(args.get("offer"));
                 if (seller == null || seller.level() != villager.level() || offer == null || villager.distanceToSqr(seller) > 16
