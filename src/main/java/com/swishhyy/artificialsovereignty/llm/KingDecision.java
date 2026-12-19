@@ -27,7 +27,11 @@ public final class KingDecision {
         }
         JsonObject decision = JsonParser.parseString(json).getAsJsonObject();
         for (var entry : decision.entrySet())
-            if (!FIELDS.contains(entry.getKey())) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey());
+            if (!FIELDS.contains(entry.getKey())) {
+                DecisionField extension = DecisionFields.get(entry.getKey());
+                if (extension == null) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey());
+                extension.validate(entry.getValue());
+            }
         for (String field : Set.of("message", "objective", "memory", "kingBehavior", "recruitTemplate"))
             if (decision.has(field)) requireString(decision.get(field), field.equals("memory") ? 2500 : 500);
         if (decision.has("knowledge")) {

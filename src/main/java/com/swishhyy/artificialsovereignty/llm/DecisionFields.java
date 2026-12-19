@@ -1,0 +1,34 @@
+package com.swishhyy.artificialsovereignty.llm;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Registry of decision fields added beyond the original schema in {@link KingDecision}. */
+public final class DecisionFields {
+    private static final Map<String, DecisionField> FIELDS = new LinkedHashMap<>();
+
+    static {
+    }
+
+    private DecisionFields() {}
+
+    private static void register(DecisionField field) {
+        if (FIELDS.put(field.name(), field) != null) throw new IllegalStateException("Duplicate decision field " + field.name());
+    }
+
+    public static DecisionField get(String name) {
+        return FIELDS.get(name);
+    }
+
+    public static Collection<DecisionField> all() {
+        return Collections.unmodifiableCollection(FIELDS.values());
+    }
+
+    public static String reference() {
+        StringBuilder text = new StringBuilder();
+        for (DecisionField field : FIELDS.values()) text.append("- \"").append(field.name()).append("\": ").append(field.reference()).append('\n');
+        return text.toString();
+    }
+}

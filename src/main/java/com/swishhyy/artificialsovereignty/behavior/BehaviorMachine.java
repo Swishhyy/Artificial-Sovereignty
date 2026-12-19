@@ -11,11 +11,7 @@ import java.util.Set;
  */
 public record BehaviorMachine(String id, String initialState, Map<String, State> states) {
     private static final Gson GSON = new Gson();
-    public static final Set<String> PRIMITIVES = Set.of(
-        "move_to", "observe", "find_block", "mine_block", "place_block", "craft",
-        "attack", "interact", "transfer_items", "equip", "eat", "sleep",
-        "send_message", "wait", "check_condition", "collect_items", "delegate", "build", "unequip", "trade", "harvest", "furnace"
-    );
+    public static final Set<String> PRIMITIVES = PrimitiveCatalog.names();
 
     public record State(String action, Map<String, String> arguments,
                         String onSuccess, String onFailure) {}

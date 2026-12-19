@@ -3,7 +3,7 @@ package com.swishhyy.artificialsovereignty.world;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 
 /** Persistent identity, assignment and housing; transient action execution state. */
-final class CitizenState {
+public final class CitizenState {
     public String uuid;
     public String template;
     public String title = "Citizen";
@@ -23,7 +23,7 @@ final class CitizenState {
     public transient long lastObservation;
     public transient long lastOutcomeTick = -10000;
 
-    void assign(String template) {
+    public void assign(String template) {
         this.template = template;
         completed = false;
         interpreter = null;

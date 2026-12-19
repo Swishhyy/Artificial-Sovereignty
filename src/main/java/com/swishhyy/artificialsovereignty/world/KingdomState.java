@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Persistent per-world data; entity inventory remains in Minecraft's entity save. */
-final class KingdomState {
+public final class KingdomState {
     public String kingUuid;
     public String kingDimension = "minecraft:overworld";
     public Map<String, Barter> offers = new HashMap<>();
