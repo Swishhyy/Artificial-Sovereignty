@@ -12,7 +12,7 @@ public final class ProviderBindings {
     /** Empty means no key; anything else must look like a variable name, which also catches a pasted key. */
     public static void requireEnvironmentVariableName(String name) {
         if (name != null && !name.isEmpty() && !name.matches(ENVIRONMENT_VARIABLE_NAME))
-            throw new IllegalArgumentException("apiKeyEnvironmentVariable must be an environment variable name, not a key");
+            throw new IllegalArgumentException("apiKeyEnvironmentVariable must be the NAME of an environment variable (for example OPENAI_API_KEY), never the key itself");
     }
 
     /** An administrator-written argv: 1 to 32 non-empty arguments, never interpreted by a shell. */

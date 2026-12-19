@@ -92,7 +92,10 @@ public final class KingFounding {
         blocked.remove(settings.id());
         villager.addTag("artificial_sovereignty_king");
         villager.addTag("as_" + settings.id());
-        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+        // A new sovereign starts with its own default name; a King-given name belonged to the previous one.
+        if (!villager.getUUID().toString().equals(state.kingBehavior.uuid)) state.kingBehavior.givenName = null;
+        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
+            com.swishhyy.artificialsovereignty.identity.PersonalNames.of(villager.getUUID().toString(), state.kingBehavior.givenName))));
         villager.setCustomNameVisible(true);
         villager.setPersistenceRequired();
         PhysicalInventory.put(villager.getInventory(), Items.BREAD,
