@@ -205,8 +205,6 @@ public final class PrimitiveCatalog {
         add("survey_site", "site=<name> (stand within 48 blocks). Counts visible (exposed) resource blocks within 8 blocks;\n"
             + "  none marks the site depleted, some reactivates a depleted site. See the sites decision field.");
 
-        add("use_bucket", "operation=fill (water source) or empty (water into a free block), remembered position or x,y,z;\n"
-            + "  swaps a real bucket and water_bucket. Farmland within 4 blocks of water stays hydrated.");
         add("fish", "held fishing_rod beside open water (within 4 blocks): waits 5-30 s, then one vanilla fishing catch; the rod wears.");
         add("field_cell", "field=<name from the fields decision>, need=untilled|empty|mature|dry; remembers the nearest such column.");
         add("find_entity", "species entity ID, radius 1-32 (default 16), optional young=true|false; remembers where the nearest visible one stands.");
@@ -251,7 +249,8 @@ public final class PrimitiveCatalog {
         add("fill_end_portal", "x,y,z (or remembered=true) of an empty end_portal_frame, else nearest within radius 1-8 (default 6). Sets one carried\n"
             + "  ender_eye via vanilla; the portal opens when the ring is full. Frames outside your claim are allowed if dimensions.json permits.");
         add("use_bucket", "operation=fill (empty bucket from a water/lava source) or empty (item water_bucket default, or lava_bucket) at x,y,z or\n"
-            + "  remembered position. Vanilla rules: water evaporates in the nether; flowing water onto a lava source makes obsidian. Needs edit rights.");
+            + "  remembered position. Vanilla rules: water evaporates in the nether; flowing water onto a lava source makes obsidian;\n"
+            + "  farmland within 4 blocks of water stays hydrated. Needs edit rights.");
         add("barter_piglin", "optional radius 1-16 (default 8). Walks to the nearest visible adult piglin with empty hands and tosses it one\n"
             + "  carried gold_ingot; vanilla bartering drops random loot near it a few seconds later (collect_items).\n"
             + "  Other dimensions: check_condition also accepts lava_nearby (radius 1-8, default 4), mob_nearby (entity ID, radius 1-32,\n"

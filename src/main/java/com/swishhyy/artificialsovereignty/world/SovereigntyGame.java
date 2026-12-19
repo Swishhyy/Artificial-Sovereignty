@@ -1282,7 +1282,7 @@ public final class SovereigntyGame {
     private ActionContext actionContext(MinecraftServer server, ModConfiguration.King settings,
                                         KingdomState state, CitizenState worker, Villager villager) {
         com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.authorize(villager,
-            pos -> mayEdit(state, (ServerLevel) villager.level(), pos), server.getTickCount());
+            pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true), server.getTickCount());
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true),
             entity -> mayAttack(state, entity),

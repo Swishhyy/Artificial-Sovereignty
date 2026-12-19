@@ -90,7 +90,6 @@ public final class ActionRegistry {
         register("explore_cave", new com.swishhyy.artificialsovereignty.world.mining.ExploreCaveAction());
         register("survey_site", new com.swishhyy.artificialsovereignty.world.mining.SurveySiteAction());
         register("eat", new com.swishhyy.artificialsovereignty.world.farming.EatAction());
-        register("use_bucket", new com.swishhyy.artificialsovereignty.world.farming.UseBucketAction());
         register("fish", new com.swishhyy.artificialsovereignty.world.farming.FishAction());
         register("field_cell", new com.swishhyy.artificialsovereignty.world.farming.FieldCellAction());
         register("find_entity", new com.swishhyy.artificialsovereignty.world.livestock.FindEntityAction());

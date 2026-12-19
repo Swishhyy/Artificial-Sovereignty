@@ -48,12 +48,6 @@ public final class TravelAction implements WorldAction {
                 context.report().accept("Refused travel to " + WaypointDriver.describe(journey.goal()) + ": destination has " + hazard);
                 return finish(context, Outcome.FAILURE);
             }
-        Point goal = citizen.journey.goal();
-        BlockPos arrival = Terrain.surface(context.level(), goal, context.actor().getBlockY());
-        String hazard = arrival == null ? null : Terrain.hazard(context.level(), arrival);
-        if (hazard != null) {
-            context.report().accept("Refused travel to " + WaypointDriver.describe(goal) + ": destination has " + hazard);
-            return finish(context, Outcome.FAILURE);
         }
         return switch (WaypointDriver.advance(context, journey)) {
             case RUNNING -> Outcome.RUNNING;

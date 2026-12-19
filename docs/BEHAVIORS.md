@@ -104,7 +104,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | shear | optional radius 1–16; held shears, nearest woolly sheep |
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
-| use_bucket / fish / field_cell | water buckets; fishing with a held rod; a named field's next column to work (see [FARMING.md](FARMING.md)) |
+| use_bucket / fish / field_cell | water and lava buckets; fishing with a held rod; a named field's next column to work (see [FARMING.md](FARMING.md)) |
 | find_entity / lure / leash / feed_animal / hunt | locate, tempt, lead or tie, feed young and (if allowed) hunt animals (see [FARMING.md](FARMING.md)) |
 | treat / alarm | give an injured member real food or a potion; raise or clear the kingdom alarm (see [FARMING.md](FARMING.md)) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |

@@ -196,9 +196,6 @@ final class DecisionExecutor {
             var titles = response.getAsJsonObject("titles");
             for (var citizen : state.workers) if (titles.has(citizen.uuid))
                 citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
-                Villager entity = game.villagerEntity(server, citizen.uuid);
-                if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName)));
-            }
         }
     }
 
@@ -208,7 +205,7 @@ final class DecisionExecutor {
         var titles = response.getAsJsonObject("titles");
         for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
             Villager entity = game.villagerEntity(server, citizen.uuid);
-            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid)));
+            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName)));
         }
     }
 

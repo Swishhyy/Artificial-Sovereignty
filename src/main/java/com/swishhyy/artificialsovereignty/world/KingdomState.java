@@ -174,6 +174,8 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.diplomacy.Relations relations() {
         if (relations == null) relations = new com.swishhyy.artificialsovereignty.diplomacy.Relations();
         return relations;
+    }
+
     /** Directions thrown eyes of ender were seen to fly; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings eyeBearings;
 
