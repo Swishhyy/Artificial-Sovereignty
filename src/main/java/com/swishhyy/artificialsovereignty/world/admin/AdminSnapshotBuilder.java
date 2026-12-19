@@ -19,6 +19,7 @@ import java.util.Map;
  * credentials (API key environment variable names) and CLI commands are never read.
  */
 public final class AdminSnapshotBuilder {
+    private static final int PANEL_USAGE_DAYS = 7, PANEL_USAGE_REQUESTS = 5;
     public static final int MAX_KINGS = 32;
     public static final int ROWS_PER_PAGE = 20;
     public static final int FIELD_CHARS = 300;
@@ -107,6 +108,7 @@ public final class AdminSnapshotBuilder {
                 fields.put("requests", state.requests + " (" + state.failedRequests + " failed)" + (state.requestPending ? ", one pending" : ""));
                 fields.put("citizens", Integer.toString(state.workers.size()));
                 fields.put("templates", Integer.toString(state.templates.size()));
+                if (state.providerUsage != null) fields.put("provider usage", state.providerUsage.describe(PANEL_USAGE_DAYS, PANEL_USAGE_REQUESTS));
             }
             var editable = new LinkedHashMap<String, String>();
             editable.put("provider", king.provider());

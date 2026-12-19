@@ -108,7 +108,9 @@ final class SovereigntyCommands {
                     .then(Commands.literal("health").executes(ctx ->
                         ProviderCommands.health(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))
                     .then(Commands.literal("test").executes(ctx ->
-                        ProviderCommands.test(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))))
+                        ProviderCommands.test(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))
+                    .then(Commands.literal("models").executes(ctx ->
+                        ProviderCommands.models(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))))
                 .then(Commands.literal("spawn").executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
                             || ctx.getSource().getPlayer() == null) return 0;

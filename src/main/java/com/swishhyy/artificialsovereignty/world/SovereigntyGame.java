@@ -88,7 +88,6 @@ public final class SovereigntyGame {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     /** How often a King whose daily provider budget is spent re-checks it (one minute). */
     private static final long BUDGET_RECHECK_TICKS = 1200;
-    private static final int MAX_CONCURRENT_REQUESTS = 2;
     /** Kingdoms, including interregnums, are processed once per this many ticks. */
     private static final int KINGDOM_PASS_TICKS = 20;
     private static SovereigntyGame active;
@@ -749,6 +748,7 @@ public final class SovereigntyGame {
             + " prompt/response characters: " + state.promptCharacters + "/" + state.responseCharacters
             + "\nReported input/output tokens: " + state.inputTokens + "/" + state.outputTokens + " (" + state.tokenReportedRequests + " responses reported usage)"
             + "\nProvider health: " + config.kings().stream().filter(k -> k.id().equals(id)).findFirst().map(providers::healthReport).orElse("not configured")
+            + "\nProvider usage (costs in " + providers.settings().currency() + "): " + providerUsage(state).describe(ProviderUsage.HISTORY_DAYS, ProviderUsage.RECENT_REQUESTS)
             + "\nKing behavior: " + state.kingBehavior.template + " state="
             + (state.kingBehavior.completed ? "stopped" : state.kingBehavior.savedState)
             + "\nRecent days: " + state.chronicle.recent(500)
@@ -1059,7 +1059,7 @@ public final class SovereigntyGame {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King " + id + " has used today's provider budget."));
             return;
         }
-        if (!acquireRequestSlot()) {
+        if (!acquireRequestSlot(settings)) {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("Strategic request budget busy; try again shortly."));
             return;
         }
@@ -1089,13 +1089,14 @@ public final class SovereigntyGame {
 
     private long today() { return ProviderUsage.utcDay(System.currentTimeMillis()); }
 
-    private boolean acquireRequestSlot() {
-        return budget.acquire(System.nanoTime() / 1_000_000L, config.limits().maxRequestsPerMinute(), MAX_CONCURRENT_REQUESTS);
+    private boolean acquireRequestSlot(ModConfiguration.King settings) {
+        return providers.hasCapacity(settings) && budget.acquire(System.nanoTime() / 1_000_000L,
+            config.limits().maxRequestsPerMinute(), providers.settings().maxConcurrentRequests());
     }
 
     private boolean dailyBudgetAllows(String id, KingdomState state) {
         var policy = providers.settings().policy(id);
-        return providerUsage(state).allows(today(), policy.dailyRequestBudget(), policy.dailyTokenBudget());
+        return providerUsage(state).allows(today(), policy.dailyRequestBudget(), policy.dailyTokenBudget(), policy.costBudget());
     }
 
     /** Older saves may hold an explicit null. */
@@ -1117,12 +1118,16 @@ public final class SovereigntyGame {
         state.promptCharacters += prompt.length() + observation.length();
         long expectedSession = session;
         String expectedKing = state.kingUuid;
+        long sentAt = System.currentTimeMillis();
+        var target = providers.target(settings);
         providers.request(settings, prompt, observation).whenComplete((outcome, failure) ->
             server.execute(() -> {
                 if (session == expectedSession) budget.release();
                 if (session != expectedSession || kingdoms.get(id) != state || !Objects.equals(expectedKing, state.kingUuid)) return;
                 state.requestPending = false;
                 if (failure != null) {
+                    com.swishhyy.artificialsovereignty.llm.ProviderAccounting.failed(providerUsage(state), today(), target, target != settings,
+                        System.currentTimeMillis() - sentAt, failure, correction, System.currentTimeMillis());
                     state.failedRequests++;
                     state.nextReviewTick = server.getTickCount() + 1200;
                     appendEvent(server, id, "llm_error", RetryPolicy.errorClass(failure) + ": " + safe(failure.getMessage(), 200));
@@ -1146,9 +1151,12 @@ public final class SovereigntyGame {
                 providerUsage(state).recordTokens(today(), tokens);
                 var rejection = decisions.apply(server, settings, state, response.text(), replyTo, sentInbox);
                 providerUsage(state).recordRejection(rejection == null ? null : rejection.reason());
+                com.swishhyy.artificialsovereignty.llm.ProviderAccounting.answered(providerUsage(state), providers.settings(), today(), outcome,
+                    System.currentTimeMillis() - sentAt, prompt.length() + observation.length(),
+                    rejection == null ? null : rejection.reason(), correction, System.currentTimeMillis());
                 if (rejection == null || !rejection.beforeMutation()) return;
                 String followUp = CorrectionPrompt.followUp(observation, rejection.reason(), response.text(), correction);
-                if (followUp != null && dailyBudgetAllows(id, state) && acquireRequestSlot()) {
+                if (followUp != null && dailyBudgetAllows(id, state) && acquireRequestSlot(settings)) {
                     appendEvent(server, id, "decision_correction", "Asked the King once to correct its rejected decision.");
                     send(server, settings, state, prompt, followUp, replyTo, sentInbox, true);
                     return;
