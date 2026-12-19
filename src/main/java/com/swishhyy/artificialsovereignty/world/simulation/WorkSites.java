@@ -15,8 +15,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Whether the work site an estimate relies on still exists near the returning citizen: farmland or crops
- * for harvests, logs for felling, the station block for furnaces, stonecutters and smithing, and live
- * animals for shearing and milking. Crafting and mining need no site. Bounded loaded-world checks only.
+ * for harvests, the station block for furnaces, stonecutters and smithing, and live
+ * animals for shearing and milking. Crafting needs no site. Bounded loaded-world checks only.
  */
 final class WorkSites {
     static final int RADIUS = 8;
@@ -25,7 +25,6 @@ final class WorkSites {
     private static final Map<String, Predicate<BlockState>> BLOCK_SITES = Map.of(
         "harvest", WorkSites::farm,
         "harvest_plant", WorkSites::farm,
-        "fell_tree", state -> state.is(BlockTags.LOGS),
         "furnace", state -> state.getBlock() instanceof AbstractFurnaceBlock,
         "stonecut", state -> state.is(Blocks.STONECUTTER),
         "smith", state -> state.is(Blocks.SMITHING_TABLE));

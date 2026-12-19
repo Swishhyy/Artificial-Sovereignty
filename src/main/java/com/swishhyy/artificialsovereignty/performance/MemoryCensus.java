@@ -34,7 +34,7 @@ public final class MemoryCensus {
                 .thenComparing(Map.Entry.comparingByKey()))
             .limit(LISTED).map(entry -> String.format(Locale.ROOT, "%s %.1f KiB", entry.getKey(), entry.getValue() / CHARS_PER_KIB))
             .collect(Collectors.joining(", "));
-        return String.format(Locale.ROOT, "saved state %.1f KiB (last file %.1f KiB)%s; journal events queued %d; scheduler slots %d",
+        return String.format(Locale.ROOT, "saved state %.1f KiB at the last save (file %.1f KiB)%s; journal events queued %d; scheduler slots %d",
             total / CHARS_PER_KIB, lastStateFileCharacters / CHARS_PER_KIB, largest.isEmpty() ? "" : ", largest: " + largest,
             queuedJournalEvents, scheduledCitizens);
     }

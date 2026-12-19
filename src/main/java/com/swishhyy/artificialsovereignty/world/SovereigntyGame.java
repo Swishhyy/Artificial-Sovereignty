@@ -602,8 +602,8 @@ public final class SovereigntyGame {
                 ? SimulationTier.ABSTRACT : SimulationTier.UNLOADED;
         reconcileUpkeep(server, settings, scheduled.state(), worker, villager, kingEntity(server, scheduled.state()));
         if (!villager.isAlive()) return SimulationTier.UNLOADED;
-        com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
-            (category, summary) -> appendEvent(server, settings.id(), category, summary));
+        if (com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
+            (category, summary) -> appendEvent(server, settings.id(), category, summary))) save();
         if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
             villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid)));
         villager.setCustomNameVisible(true);
@@ -1271,7 +1271,7 @@ public final class SovereigntyGame {
     String performanceReport(MinecraftServer server) {
         int pending = (int) kingdoms.values().stream().filter(state -> state.requestPending).count();
         Runtime runtime = Runtime.getRuntime();
-        var memory = com.swishhyy.artificialsovereignty.performance.MemoryCensus.sizes(kingdoms.values().stream().map(WorldStateStore::tree).toList());
+        var memory = com.swishhyy.artificialsovereignty.performance.MemoryCensus.sizes(dirty.cachedTrees());
         var census = new com.swishhyy.artificialsovereignty.performance.ServerCensus(pending, budget.active(),
             providers.settings().maxConcurrentRequests(), kingdoms.size(), kingdoms.values().stream().mapToInt(state -> state.workers.size()).sum(),
             runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(), runtime.availableProcessors(),

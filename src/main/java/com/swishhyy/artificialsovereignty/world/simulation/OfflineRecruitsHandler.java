@@ -12,7 +12,9 @@ public final class OfflineRecruitsHandler implements DecisionHandler {
         int order = OfflineRecruitsField.parse(value);
         var settings = UnloadedSimulationSettings.active();
         if (order > 0 && !(settings.enabled() && settings.offlineRecruitment()))
-            throw new IllegalArgumentException("offlineRecruits is disabled by the server administrator; recruit while loaded instead");
+            // Not a rejection: the rest of the decision still applies.
+            return () -> context.events().append(context.kingId(), "offline_recruit_order",
+                "Offline recruitment is disabled by the server administrator; the order was not kept. Recruit while loaded instead.");
         return () -> {
             context.kingdom().simulation().standingRecruits = order;
             context.events().append(context.kingId(), "offline_recruit_order", order == 0

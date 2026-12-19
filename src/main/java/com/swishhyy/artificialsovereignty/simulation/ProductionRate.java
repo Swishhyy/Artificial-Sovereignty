@@ -11,8 +11,12 @@ import java.util.TreeMap;
  * primitive except plain transfers, so moving goods between chests is never mistaken for production.
  */
 public final class ProductionRate {
-    /** Primitives whose inventory gains are new goods (drops, harvests, smelted or crafted outputs). */
-    public static final Set<String> PRODUCING = Set.of("harvest", "harvest_plant", "mine_block", "fell_tree", "shear", "milk",
+    /**
+     * Primitives whose inventory gains are renewable output (harvests, wool, milk) or conversions of real
+     * inputs (smelted, crafted, cut or smithed goods). Mining and felling are excluded: an estimate could
+     * not remove the finite blocks it would credit.
+     */
+    public static final Set<String> PRODUCING = Set.of("harvest", "harvest_plant", "shear", "milk",
         "furnace", "craft", "stonecut", "smith");
     /** Primitives that only move existing goods (including into or out of equipment slots); neither their gains nor their losses are production. */
     public static final Set<String> TRANSFERS = Set.of("transfer_items", "haul", "inventory_storage", "collect_items",

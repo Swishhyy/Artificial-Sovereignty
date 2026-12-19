@@ -59,6 +59,11 @@ public final class DirtyKingdoms {
         return trees;
     }
 
+    /** Trees as of the last snapshot, for size diagnostics without serializing again. */
+    public Iterable<JsonElement> cachedTrees() {
+        return java.util.List.copyOf(cached.values());
+    }
+
     /** Kingdoms re-serialized by the last snapshot. */
     public int lastReserialized() { return lastReserialized; }
 

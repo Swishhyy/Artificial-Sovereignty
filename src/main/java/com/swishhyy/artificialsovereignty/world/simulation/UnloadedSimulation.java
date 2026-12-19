@@ -70,16 +70,19 @@ public final class UnloadedSimulation {
 
     /**
      * Before a loaded worker step: counts the time since its previous loaded step as measured work, then
-     * confirms or rolls back its pending estimates.
+     * confirms or rolls back its pending estimates. Returns true when an estimate was settled, so the caller
+     * saves at once: a crash must not reload a delivered estimate as still pending.
      */
-    public static void loadedStep(KingdomState state, CitizenState citizen, Villager actor, long now, BiConsumer<String, String> events) {
+    public static boolean loadedStep(KingdomState state, CitizenState citizen, Villager actor, long now, BiConsumer<String, String> events) {
         if (settings().enabled() && running(citizen) && citizen.lastLoadedStepTick > 0)
             state.simulation().rate(citizen.template, revision(state, citizen.template))
                 .recordTicks(Math.min(MAX_MEASURED_GAP_TICKS, now - citizen.lastLoadedStepTick));
         citizen.lastLoadedStepTick = now;
         citizen.lastSimulatedTick = now;
-        if (state.simulation == null) return;
-        for (Transaction transaction : state.simulation.pendingFor(citizen.uuid)) settle(state, citizen, actor, transaction, now, events);
+        if (state.simulation == null) return false;
+        List<Transaction> pending = state.simulation.pendingFor(citizen.uuid);
+        for (Transaction transaction : pending) settle(state, citizen, actor, transaction, now, events);
+        return !pending.isEmpty();
     }
 
     /**
@@ -156,6 +159,7 @@ public final class UnloadedSimulation {
         String problem = !settings().enabled() ? "unloaded simulation disabled"
             : !transaction.template.equals(citizen.template) || transaction.revision != revision(state, citizen.template)
                 ? "assignment changed before confirmation"
+            : !resolvable(transaction) ? "an item no longer exists"
             : missingInfrastructure(state, citizen, actor, transaction);
         if (problem != null) {
             ledger.settle(transaction, Transaction.State.ROLLED_BACK, problem, tick);
@@ -168,7 +172,6 @@ public final class UnloadedSimulation {
         Map<String, Long> delivered = new TreeMap<>();
         for (var entry : plan.deliver().entrySet()) {
             Item item = item(entry.getKey());
-            if (item == null) continue;
             int amount = (int) Math.min(entry.getValue(), PhysicalInventory.capacity(inventory, item));
             if (amount > 0 && PhysicalInventory.put(inventory, item, amount)) delivered.put(entry.getKey(), (long) amount);
         }
@@ -181,6 +184,11 @@ public final class UnloadedSimulation {
         for (var entry : used.entrySet()) PhysicalInventory.take(inventory, item(entry.getKey()), entry.getValue().intValue());
         ledger.settle(transaction, Transaction.State.CONFIRMED, "delivered " + delivered + (used.isEmpty() ? "" : " used " + used), tick);
         events.accept("estimate_confirmed", transaction.describe());
+    }
+
+    private static boolean resolvable(Transaction transaction) {
+        return transaction.items.keySet().stream().allMatch(id -> item(id) != null)
+            && transaction.costs.keySet().stream().allMatch(id -> item(id) != null);
     }
 
     /** The bed and the work site the estimate relies on must still exist where the citizen stands. */
