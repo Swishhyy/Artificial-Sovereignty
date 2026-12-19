@@ -131,8 +131,8 @@ try:
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
         if "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
-            check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run say housing-and-crops-ok")
-            if "housing-and-crops-ok" not in check: continue
+            check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run sovereignty status")
+            if "king=spawned" not in check: continue
             print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
             break
     else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
@@ -170,6 +170,32 @@ try:
     assert restored["smoke"]["reports"] == snapshot["smoke"]["reports"]
     assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
     print("Offline restart passed")
+    # Both rulers die without an available provider. Only the succession kingdom may recover.
+    p,q=launch()
+    ready()
+    for _ in range(30):
+        time.sleep(1)
+        if "iron_ingot=1" in command("sovereignty inspect smoke") and "bread=9" in command("sovereignty inspect rival"):
+            break
+    else: raise RuntimeError("Rulers unavailable for succession test")
+    print(command("kill "+king))
+    print(command("kill "+rival))
+    for _ in range(15):
+        time.sleep(1)
+        status=command("sovereignty status")
+        if "smoke [ollama] king=spawned" in status and "rival [ollama] king=collapsed" in status and "workers=1" not in status:
+            break
+    else: raise RuntimeError("Unexpected succession state: "+status)
+    command("stop")
+    p.wait(timeout=60)
+    assert p.returncode == 0
+    final=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    heir=final["smoke"]
+    assert heir["generation"] == 2 and heir["kingUuid"] == restored["smoke"]["workers"][0]["uuid"]
+    assert not heir["workers"] and not heir["objective"] and not heir["memory"]
+    assert heir["kingBehavior"]["bed"] == restored["smoke"]["workers"][0]["bed"]
+    assert final["rival"]["collapsed"] and not final["rival"].get("kingUuid")
+    print("Succession and collapse passed")
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()
