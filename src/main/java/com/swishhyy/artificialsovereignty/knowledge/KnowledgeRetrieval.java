@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.memory.MemoryEvent;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -53,7 +54,8 @@ public final class KnowledgeRetrieval {
         for (Discovery discovery : discoveries)
             if (today - discovery.firstSeenDay() <= NEW_DISCOVERY_DAYS)
                 terms.add((discovery.ore() ? "tool:" : "block:") + discovery.block());
-        return terms.stream().filter(KnowledgeRetrieval::valid).filter(known.negate()).limit(MAX_TERMS).toList();
+        return terms.stream().map(KnowledgeRetrieval::canonical).filter(Objects::nonNull).distinct()
+            .filter(known.negate()).limit(MAX_TERMS).toList();
     }
 
     private static void failureTerms(String summary, Set<String> terms) {
@@ -67,12 +69,12 @@ public final class KnowledgeRetrieval {
         }
     }
 
-    /** Variables, positions and malformed values are not queries. */
-    private static boolean valid(String term) {
+    /** The canonical query, or null for variables, positions and malformed values. */
+    private static String canonical(String term) {
         try {
-            return KnowledgeQuery.parse(term).isPresent();
+            return KnowledgeQuery.parse(term).map(KnowledgeQuery::term).orElse(null);
         } catch (IllegalArgumentException invalid) {
-            return false;
+            return null;
         }
     }
 }

@@ -91,6 +91,7 @@ class CraftingKnowledgeWave3Test {
         assertEquals(KnowledgeQuery.Kind.CRAFTABLE, KnowledgeQuery.parse("craftable:stone_pickaxe").orElseThrow().kind());
         assertEquals(KnowledgeQuery.Kind.ENCHANTMENT, KnowledgeQuery.parse("enchantment:minecraft:sharpness").orElseThrow().kind());
         assertEquals("zombie", KnowledgeQuery.parse("MOB: zombie").orElseThrow().subject());
+        assertEquals("recipe:bread", KnowledgeQuery.parse("Recipe: minecraft:bread").orElseThrow().term());
         assertThrows(IllegalArgumentException.class, () -> KnowledgeQuery.parse("block:${target}"));
         assertTrue(KnowledgeQuery.parse("how do portals work").isEmpty());
     }

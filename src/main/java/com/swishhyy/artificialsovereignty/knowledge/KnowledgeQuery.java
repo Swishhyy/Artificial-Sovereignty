@@ -43,6 +43,11 @@ public record KnowledgeQuery(Kind kind, String subject) {
         return Optional.empty();
     }
 
+    /** Canonical spelling ("recipe:bread" for "Recipe: minecraft:bread"), so the same question is recognised. */
+    public String term() {
+        return kind.prefix + ":" + shortId(subject);
+    }
+
     /** "minecraft:oak_planks" reads as "oak_planks"; modded namespaces are kept. */
     public static String shortId(String id) {
         return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
