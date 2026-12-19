@@ -55,6 +55,7 @@ public final class Succession {
         kingdom.workers.remove(successor);
         leaveDepartments(kingdom, heir);
         successor.assign(null);
+        successor.captor = null;
         kingdom.kingUuid = heir;
         kingdom.kingBehavior = successor;
         kingdom.generation++;

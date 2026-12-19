@@ -244,7 +244,7 @@ class SuccessionTest {
         assertTrue(partial.inheritTemplates());
         assertFalse(partial.inheritGovernment());
         assertFalse(partial.inheritFacts());
-        assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings("election", null, null, null, 0).validate());
+        assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings("coup", null, null, null, 0).validate());
         assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings(null, "everything", null, null, 0).validate());
         assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings(null, null, null, null, 5).validate());
         Files.writeString(directory.resolve(SuccessionSettings.FILE_NAME), "{\"mode\":\"bogus\"}");

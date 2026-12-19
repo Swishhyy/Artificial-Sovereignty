@@ -45,6 +45,7 @@ public final class PatrolAction implements WorldAction {
             Engagement.engage(context, target);
             return Outcome.RUNNING;
         }
+        Engagement.lowerShield(actor);
         Point waypoint = route.get(state.patrolLeg);
         if (column(actor.blockPosition()).distanceTo(waypoint) <= ARRIVAL_DISTANCE) {
             actor.getNavigation().stop();

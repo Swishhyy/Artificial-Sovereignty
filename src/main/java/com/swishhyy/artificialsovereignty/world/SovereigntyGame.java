@@ -110,6 +110,41 @@ public final class SovereigntyGame {
         return null;
     }
 
+    /** Narrow game access for war and succession code that runs outside this class; null when no game is installed. */
+    public static com.swishhyy.artificialsovereignty.world.succession.Realm realm() {
+        return active == null || active.stateFile == null ? null : active.realm;
+    }
+
+    private final com.swishhyy.artificialsovereignty.world.succession.Realm realm = new com.swishhyy.artificialsovereignty.world.succession.Realm() {
+        @Override public ModConfiguration config() { return config; }
+        @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
+        @Override public String kingdomOf(String uuid) {
+            try {
+                return managed.get(UUID.fromString(uuid));
+            } catch (IllegalArgumentException malformed) {
+                return null;
+            }
+        }
+        @Override public Villager loaded(MinecraftServer server, String uuid) { return villagerEntity(server, uuid); }
+        @Override public boolean editRefused(ServerLevel level, BlockPos pos) { return !config.world().allowWorldEdits() || isProtected(level, pos); }
+        @Override public boolean isProtected(ServerLevel level, BlockPos pos) {
+            for (var area : config.world().protectedAreas())
+                if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), pos.getX(), pos.getZ(), area.radius())) return true;
+            return false;
+        }
+        @Override public SuccessionSettings succession() { return successionSettings; }
+        @Override public void enable(String kingId) throws IOException { updateConfiguration(config.editKing(kingId, "enabled", "true")); }
+        @Override public void seat(String kingId, KingdomState state) {
+            kingdoms.put(kingId, state);
+            indexEntities();
+            save();
+        }
+        @Override public void reindex() { indexEntities(); }
+        @Override public void event(MinecraftServer server, String kingId, String category, String summary) { appendEvent(server, kingId, category, summary); }
+        @Override public void save() { SovereigntyGame.this.save(); }
+        @Override public void setModel(String kingId, String model) throws IOException { updateConfiguration(config.editKing(kingId, "model", model)); }
+    };
+
     private void indexEntities() {
         managed.clear();
         for (var entry : kingdoms.entrySet()) {
@@ -151,6 +186,7 @@ public final class SovereigntyGame {
         this.config = config;
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
+        com.swishhyy.artificialsovereignty.military.WarfareSettings.activate(com.swishhyy.artificialsovereignty.military.WarfareSettings.load(configDirectory));
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
@@ -193,6 +229,7 @@ public final class SovereigntyGame {
             game.adminRequests.forget(listener.player.getUUID());
         });
         ServerTickEvents.END_SERVER_TICK.register(game::onTick);
+        com.swishhyy.artificialsovereignty.world.military.FriendlyFireGuard.register();
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level && taken > 0)
                 game.onDamage(level.getServer(), villager, source.getEntity());
@@ -231,10 +268,12 @@ public final class SovereigntyGame {
         var performanceSettings = PerformanceSettings.load(configDirectory);
         var providerSettings = ProviderSettings.load(configDirectory);
         var succession = SuccessionSettings.load(configDirectory);
+        var warfare = com.swishhyy.artificialsovereignty.military.WarfareSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
+        com.swishhyy.artificialsovereignty.military.WarfareSettings.activate(warfare);
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
@@ -494,6 +533,7 @@ public final class SovereigntyGame {
         for (var settings : config.kings()) {
             if (!settings.enabled()) continue;
             KingdomState state = kingdoms.get(settings.id());
+            if (state != null && state.collapsed) com.swishhyy.artificialsovereignty.world.succession.Refounding.refound(server, realm, settings.id(), state, successionSettings);
             if (state == null || state.collapsed) continue;
             if (state.successionPending) { succeed(server, settings, state); continue; }
             if (state.kingUuid == null) continue;
@@ -582,6 +622,7 @@ public final class SovereigntyGame {
 
     private void tickCitizen(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                              CitizenState citizen, Villager villager) {
+        if (com.swishhyy.artificialsovereignty.world.military.Captivity.held(server, citizen, villager)) return;
         if (citizen.template == null || citizen.completed) return;
         BehaviorMachine machine = state.templates.get(citizen.template);
         if (machine == null) {
@@ -732,6 +773,7 @@ public final class SovereigntyGame {
                 state.nextReviewTick = server.getTickCount() + 20;
                 appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + " chosen by "
                     + mode.id() + (choice.fallback() ? " (the preferred successor stayed unloaded)" : "") + "; devise your own ideals.");
+                com.swishhyy.artificialsovereignty.world.succession.Accession.afterCoronation(server, realm, settings.id(), state, successionSettings);
                 save();
             }
         }
@@ -767,8 +809,10 @@ public final class SovereigntyGame {
     }
 
     private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
-        return state.claimEstablished && state.kingDimension.equals(dimension(level))
+        boolean circle = state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
+        // Accords can cede parts of the circle away or annex areas from another kingdom.
+        return state.claimEstablished && com.swishhyy.artificialsovereignty.military.Territory.contains(state.military, circle, dimension(level), position.getX(), position.getZ());
     }
 
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position) {

@@ -1,18 +1,23 @@
 package com.swishhyy.artificialsovereignty.world.military;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.military.Formation;
+import com.swishhyy.artificialsovereignty.military.Military;
+import com.swishhyy.artificialsovereignty.military.Platoon;
 import com.swishhyy.artificialsovereignty.military.Squad;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.phys.Vec3;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * "follow_leader": take position a formation distance behind the squad leader. Succeeds once in place;
- * fails when the leader is not loaded nearby, since nobody is tracked beyond sight.
+ * "follow_leader": take this citizen's slot behind its squad leader, in the squad's formation (without one,
+ * {@code distance} straight behind). A squad leader whose squad is in a platoon takes its squad's place in a
+ * line behind the platoon officer. Succeeds once in place; fails when the one to follow is not loaded nearby.
  */
 public final class FollowLeaderAction implements WorldAction {
     static final int MIN_DISTANCE = 2;
@@ -24,16 +29,32 @@ public final class FollowLeaderAction implements WorldAction {
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int distance = GuardAction.bounded(arguments, "distance", DEFAULT_DISTANCE, MIN_DISTANCE, MAX_DISTANCE);
         Villager actor = context.actor();
-        Squad squad = RallyAction.squad(context);
-        if (squad.leader() == null) throw new IllegalArgumentException("your squad has no leader");
-        if (squad.leader().equals(actor.getUUID().toString())) throw new IllegalArgumentException("the squad leader has nobody to follow");
-        Entity leader = context.level().getEntity(UUID.fromString(squad.leader()));
+        String self = actor.getUUID().toString();
+        Military military = context.kingdom().military();
+        String squadName = military.squadOf(self);
+        if (squadName == null) throw new IllegalArgumentException("not a member of any squad");
+        Squad squad = military.squads.get(squadName);
+        String followed;
+        Formation.Offset offset;
+        if (self.equals(squad.leader())) {
+            String platoonName = military.platoonOf(squadName);
+            Platoon platoon = platoonName == null ? null : military.platoons.get(platoonName);
+            if (platoon == null || platoon.officer().equals(self)) throw new IllegalArgumentException("the squad leader has nobody to follow");
+            followed = platoon.officer();
+            offset = new Formation(Formation.Shape.LINE.id(), distance).slot(platoon.squads().indexOf(squadName), platoon.squads().size());
+        } else {
+            if (squad.leader() == null) throw new IllegalArgumentException("your squad has no leader");
+            followed = squad.leader();
+            List<String> followers = squad.members().stream().filter(member -> !member.equals(squad.leader())).toList();
+            offset = squad.formation() == null ? new Formation.Offset(0, distance)
+                : squad.formation().slot(followers.indexOf(self), followers.size());
+        }
+        Entity leader = context.level().getEntity(UUID.fromString(followed));
         if (leader == null || !leader.isAlive() || actor.distanceTo(leader) > Engagement.SIGHT_RANGE) {
-            context.report().accept(Engagement.shortId(actor.getUUID().toString()) + " cannot see its squad leader");
+            context.report().accept(Engagement.shortId(self) + " cannot see " + Engagement.shortId(followed) + " to follow");
             return Outcome.FAILURE;
         }
-        Vec3 facing = Vec3.directionFromRotation(0, leader.getYRot());
-        Vec3 slot = leader.position().subtract(facing.scale(distance));
+        Vec3 slot = Station.slot(leader.position(), leader.getYRot(), offset);
         if (actor.position().distanceToSqr(slot) <= IN_PLACE_SQR) {
             actor.getNavigation().stop();
             actor.getLookControl().setLookAt(leader);
