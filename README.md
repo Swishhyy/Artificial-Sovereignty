@@ -10,14 +10,16 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 2. Install the mod JAR on the server and client. Start once to generate `config/artificial-sovereignty/config.json`.
 3. Configure and enable a King. For Ollama, run `ollama pull llama3.2` and ensure Ollama is running. The default example is disabled to avoid unrequested provider calls.
 4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Status includes claim coordinates.
-5. Speak in ordinary chat: `@king_1 Hello, who are you?`.
+5. Check local laws with `@king_1 laws` or speak in ordinary chat using `@king_1 Hello, who are you?`.
+
+For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md#two-king-playtest).
 
 ## Runtime systems
 
 - Per-King model and provider configuration: Ollama, OpenAI-compatible, native Anthropic/Gemini and administrator-defined CLI.
 - Strategic reviews, event-triggered decisions, rolling request limits, failure backoff, and offline deterministic citizen behavior.
-- Persistent King-authored behavior and building templates, individual citizen assignments, titles and delegation.
-- Local observations; physical movement, mining, collecting, planting, crafting, building, transferring, equipping, eating, sleeping and combat.
+- Persistent King-authored behavior and building templates, behavior performance reports, individual citizen assignments, titles and delegation.
+- Local observations; physical movement, mining, collecting, planting, harvesting, barter, smelting, crafting, building, transferring, equipping, eating, sleeping and combat.
 - Real bread costs and inventory accounting; recruitment requires available safe, illuminated housing by default. Upkeep and starvation apply to embodied villagers.
 - Independent government, claims, local laws, membership records, diplomatic messages and hostile/peaceful relationships subject to administrator protections.
 - King death and succession with new personal memory/government, or permanent collapse.

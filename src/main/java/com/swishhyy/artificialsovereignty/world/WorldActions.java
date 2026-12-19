@@ -27,6 +27,8 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 
@@ -118,7 +120,8 @@ final class WorldActions {
             return new BlockPos(Integer.parseInt(args.get("x")), Integer.parseInt(args.get("y")), Integer.parseInt(args.get("z")));
         }
         if (citizen.targetBlock == null) throw new IllegalArgumentException("No remembered target");
-        return BlockPos.of(citizen.targetBlock);
+        return BlockPos.of(citizen.targetBlock).offset(number(args, "dx", 0, -16, 16),
+            number(args, "dy", 0, -16, 16), number(args, "dz", 0, -16, 16));
     }
 
     private boolean near(BlockPos pos, double distance) {
@@ -156,6 +159,14 @@ final class WorldActions {
         if (target.equals("king")) {
             if (king == null || king.level() != level) return Outcome.FAILURE;
             return navigate(king.blockPosition(), 3);
+        }
+        if (target.startsWith("hostile:")) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayerByName(target.substring(8));
+            if (player == null || player.level() != level || !player.isAlive() || !mayAttack.test(player)
+                || actor.distanceToSqr(player) > 4096) return Outcome.FAILURE;
+            if (actor.distanceToSqr(player) <= 6.25 && actor.hasLineOfSight(player)) return Outcome.SUCCESS;
+            return actor.getNavigation().moveTo(player.getX(), player.getY(), player.getZ(), 1.0)
+                ? Outcome.RUNNING : Outcome.FAILURE;
         }
         if (target.equals("nearest_player")) {
             ServerPlayer p = level.getServer().getPlayerList().getPlayers().stream()
@@ -250,10 +261,27 @@ final class WorldActions {
         if (approach != Outcome.SUCCESS) return approach;
         Block block = blockItem.getBlock();
         var state = block.defaultBlockState();
-        if (block instanceof BedBlock) {
-            Direction direction = Direction.NORTH;
+        Direction direction = switch (args.getOrDefault("facing", "north")) {
+            case "south" -> Direction.SOUTH;
+            case "west" -> Direction.WEST;
+            case "east" -> Direction.EAST;
+            default -> Direction.NORTH;
+        };
+        if (block instanceof DoorBlock) {
+            BlockPos top = pos.above();
+            if (!loaded(top) || !mayEdit.test(top) || !level.getBlockState(top).isAir()
+                || !level.getEntitiesOfClass(LivingEntity.class, new AABB(top), LivingEntity::isAlive).isEmpty()
+                || !state.canSurvive(level, pos)) return Outcome.FAILURE;
+            var lower = state.setValue(DoorBlock.FACING, direction).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
+            if (!level.setBlock(pos, lower, 2)) return Outcome.FAILURE;
+            if (!level.setBlock(top, lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                return Outcome.FAILURE;
+            }
+        } else if (block instanceof BedBlock) {
             BlockPos head = pos.relative(direction);
             if (!loaded(head) || !mayEdit.test(head) || !level.getBlockState(head).isAir()
+                || !level.getEntitiesOfClass(LivingEntity.class, new AABB(head), LivingEntity::isAlive).isEmpty()
                 || !level.getBlockState(pos.below()).isSolid() || !level.getBlockState(head.below()).isSolid()) return Outcome.FAILURE;
             var footState = state.setValue(BedBlock.FACING, direction).setValue(BedBlock.PART, BedPart.FOOT);
             var headState = footState.setValue(BedBlock.PART, BedPart.HEAD);
@@ -423,7 +451,11 @@ final class WorldActions {
     private Outcome unequip() {
         var stack = actor.getMainHandItem();
         if (stack.isEmpty()) return Outcome.SUCCESS;
-        if (!actor.getInventory().addItem(stack.copy()).isEmpty()) return Outcome.FAILURE;
+        var remainder = actor.getInventory().addItem(stack.copy());
+        if (!remainder.isEmpty()) {
+            actor.setItemSlot(EquipmentSlot.MAINHAND, remainder);
+            return Outcome.FAILURE;
+        }
         actor.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         return Outcome.SUCCESS;
     }
@@ -464,20 +496,42 @@ final class WorldActions {
             actor.getMainHandItem().hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
             return Outcome.SUCCESS;
         }
-        if ("plant_wheat".equals(operation)) {
-            if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)
-                || PhysicalInventory.count(actor.getInventory(), Items.WHEAT_SEEDS) == 0) return Outcome.FAILURE;
-            if (!level.setBlock(pos, Blocks.WHEAT.defaultBlockState(), 3)) return Outcome.FAILURE;
-            PhysicalInventory.take(actor.getInventory(), Items.WHEAT_SEEDS, 1);
+        if ("open".equals(operation) || "close".equals(operation)) {
+            var state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand()) return Outcome.FAILURE;
+            BlockPos other = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
+            if (!loaded(other) || !mayEdit.test(other) || !level.getBlockState(other).is(door)) return Outcome.FAILURE;
+            door.setOpen(actor, level, state, pos, "open".equals(operation));
             return Outcome.SUCCESS;
         }
-        return Outcome.FAILURE;
+        Item seed = switch (args.getOrDefault("operation", "")) {
+            case "plant_wheat" -> Items.WHEAT_SEEDS;
+            case "plant_carrot" -> Items.CARROT;
+            case "plant_potato" -> Items.POTATO;
+            case "plant_beetroot" -> Items.BEETROOT_SEEDS;
+            default -> null;
+        };
+        if (!(seed instanceof BlockItem planting) || !(planting.getBlock() instanceof CropBlock crop))
+            return Outcome.FAILURE;
+        if (level.getBlockState(pos).is(Blocks.FARMLAND)) pos = pos.above();
+        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).isAir()
+            || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)
+            || !crop.defaultBlockState().canSurvive(level, pos)
+            || PhysicalInventory.count(actor.getInventory(), seed) == 0) return Outcome.FAILURE;
+        if (!level.setBlock(pos, crop.defaultBlockState(), 3)) return Outcome.FAILURE;
+        PhysicalInventory.take(actor.getInventory(), seed, 1);
+        return Outcome.SUCCESS;
     }
 
     private Outcome check(Map<String, String> args) {
         boolean result = switch (args.getOrDefault("condition", "inventory")) {
             case "inventory" -> PhysicalInventory.count(actor.getInventory(), item(args.get("item"))) >= number(args, "count", 1, 1, 512);
             case "has_bed" -> citizen.bed != null;
+            case "health_below" -> actor.getHealth() < number(args, "health", 10, 1, 200);
+            case "hostile_nearby" -> !level.getEntitiesOfClass(LivingEntity.class,
+                actor.getBoundingBox().inflate(number(args, "radius", 12, 1, 32)),
+                e -> e != actor && e.isAlive() && mayAttack.test(e)
+                    && (!args.containsKey("name") || args.get("name").equals(e.getName().getString()))).isEmpty();
             case "hungry" -> citizen.hungerDays > 0;
             case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
             default -> false;

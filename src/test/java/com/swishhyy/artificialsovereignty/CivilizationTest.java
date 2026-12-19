@@ -5,6 +5,8 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
+import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
@@ -79,5 +81,81 @@ class CivilizationTest {
         interpreter.tick((a,b) -> BehaviorInterpreter.Outcome.SUCCESS, 1);
         assertTrue(interpreter.finished());
         assertEquals(3, SurvivalRecipes.RECIPES.get("bread").inputs().get("wheat"));
+    }
+    @Test void visitConditionsAreIndependentAndDoNotFlood() {
+        var first = new com.swishhyy.artificialsovereignty.governance.Visit();
+        var second = new com.swishhyy.artificialsovereignty.governance.Visit();
+        assertTrue(first.started("armed", true, 0));
+        assertFalse(first.started("armed", true, 150));
+        assertFalse(first.started("armed", false, 160));
+        assertTrue(first.started("armed", true, 180));
+        assertTrue(first.allow("block_break", 180));
+        assertFalse(first.allow("block_break", 190));
+        assertTrue(second.allow("block_break", 190));
+        assertTrue(first.allow("block_break", 280));
+    }
+
+    @Test void workReportsKeepSeparateRevisionTotals() {
+        var report = new com.swishhyy.artificialsovereignty.behavior.WorkReport();
+        report.record("walk", BehaviorInterpreter.Outcome.RUNNING);
+        report.record("walk", BehaviorInterpreter.Outcome.SUCCESS);
+        report.record("cut", BehaviorInterpreter.Outcome.FAILURE);
+        assertEquals("v1 success=1 failure=1 most failed=cut=1", report.summary());
+        report.revise();
+        assertEquals("v2 success=0 failure=0 prior v1 success=1 failure=1", report.summary());
+    }
+
+    @Test void diplomaticMessagesAreAcknowledgedByPosition() {
+        var inbox = new java.util.ArrayList<String>();
+        for (int i = 0; i < 8; i++) inbox.add("a".repeat(300));
+        var sent = Correspondence.batch(inbox);
+        assertEquals(6, sent.size());
+        inbox.add(inbox.getFirst());
+        Correspondence.acknowledge(inbox, sent);
+        assertEquals(3, inbox.size());
+        Correspondence.acknowledge(inbox, List.of("different"));
+        assertEquals(3, inbox.size());
+    }
+
+    @Test void loadTwoKingProfile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        java.nio.file.Files.copy(java.nio.file.Path.of("config-examples/two-kings.json"), directory.resolve("config.json"));
+        var profile = ModConfiguration.load(directory);
+        assertEquals(List.of("north", "south"), profile.kings().stream().map(ModConfiguration.King::id).toList());
+        assertTrue(profile.kings().stream().allMatch(ModConfiguration.King::enabled));
+        assertFalse(profile.rules().allowPlayerHostility());
+    }
+
+    @Test void chroniclesRetainOnlyRecentActiveDaysAndWholeLines() {
+        var chronicle = new com.swishhyy.artificialsovereignty.memory.Chronicle();
+        for (int day = 0; day < 16; day++) chronicle.add(day, "trade");
+        chronicle.add(15, "trade");
+        String report = chronicle.recent(1200);
+        assertEquals(14, report.lines().count());
+        assertTrue(report.startsWith("day 15 {trade=2}"));
+        assertFalse(report.contains("day 1 "));
+        assertEquals("", chronicle.recent(5));
+    }
+
+    @Test void invalidLawCannotPartiallyChangeTheKingdom() {
+        Government current = new Government();
+        current.setLaw("old", "Original");
+        var invalid = KingDecision.parse("""
+            {"government":{"taxBread":5,"laws":{"old":""},
+             "enforcement":{"missing":{"event":"armed","response":"warn"}}}}
+            """);
+        assertThrows(IllegalArgumentException.class, () -> GovernmentPlan.preview(current, invalid, 64));
+        assertEquals(0, current.taxBread);
+        assertEquals("Original", current.laws.get("old"));
+        var valid = KingDecision.parse("""
+            {"government":{"taxBread":5,"radius":99,
+             "enforcement":{"old":{"event":"armed","response":"warn"}}}}
+            """);
+        var changed = GovernmentPlan.preview(current, valid, 64);
+        assertEquals(64, changed.radius);
+        assertEquals(5, changed.taxBread);
+        assertTrue(current.enforcement.isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
+            {"government":{"taxBread":0.5}}
+            """));
     }
 }

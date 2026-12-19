@@ -17,7 +17,7 @@ config = {
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
-               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1,"raw_iron":1,"coal":1}, "starterBeds":1},
+               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1,"raw_iron":1,"coal":1,"oak_door":1,"carrot":1}, "starterBeds":1},
               {"id":"rival", "enabled":True, "provider":"ollama", "model":"test-rival",
                "endpoint":"http://127.0.0.1:25577", "apiKeyEnvironmentVariable":"", "cliCommand":[],
                "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
@@ -39,7 +39,11 @@ class MockModel(http.server.BaseHTTPRequestHandler):
                         "oven":{"action":"find_block","arguments":{"block":"furnace"},"onSuccess":"load","onFailure":"oven"},
                         "load":{"action":"furnace","arguments":{"operation":"input","item":"raw_iron"},"onSuccess":"fuel"},
                         "fuel":{"action":"furnace","arguments":{"operation":"fuel","item":"coal"},"onSuccess":"collect"},
-                        "collect":{"action":"furnace","arguments":{"operation":"collect","item":"iron_ingot"},"onSuccess":"STOP"}}},
+                        "collect":{"action":"furnace","arguments":{"operation":"collect","item":"iron_ingot"},"onSuccess":"plant"},
+                        "plant":{"action":"interact","arguments":{"operation":"plant_carrot","dx":"-1","dy":"-1"},"onSuccess":"door"},
+                        "door":{"action":"place_block","arguments":{"item":"oak_door","dx":"1"},"onSuccess":"open"},
+                        "open":{"action":"interact","arguments":{"operation":"open","dx":"1"},"onSuccess":"verify"},
+                        "verify":{"action":"check_condition","arguments":{"condition":"block","block":"carrots","dx":"-1"},"onSuccess":"STOP"}}},
                     "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
         if request.get("model") == "test-rival":
             decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized",
@@ -48,6 +52,7 @@ class MockModel(http.server.BaseHTTPRequestHandler):
             # A review should not interrupt a pending furnace operation.
             decision.pop("behavior")
             decision.pop("kingBehavior")
+            decision["knowledge"] = ["template:smoke_craft"]
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -112,21 +117,23 @@ try:
         if calls and "smoke-test-passed" in status and "rival-smoke-passed" in status and "workers=1" in status:
             inspection=command("sovereignty inspect smoke")
             print(inspection)
-            if "oak_planks=4" in inspection and "bread=5" in inspection and any(call.get("model") == "test-rival" and "Greetings from smoke" in json.dumps(call) for call in calls): break
+            if sum(c.get("model") == "test-model" for c in calls) >= 2 and "oak_planks=4" in inspection and "bread=5" in inspection and any(call.get("model") == "test-rival" and "Greetings from smoke" in json.dumps(call) for call in calls): break
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
     # Bring the parties together in the test fixture and provide one real mature crop.
     king="@e[tag=as_smoke,tag=artificial_sovereignty_king,limit=1]"
     rival="@e[tag=as_rival,tag=artificial_sovereignty_king,limit=1]"
-    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~ ~ ~-2 furnace", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
+    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~ ~ ~-2 furnace", "setblock ~-1 ~-1 ~-2 farmland[moisture=7]", "setblock ~-1 ~-1 ~-3 water", "setblock ~1 ~ ~-2 air", "setblock ~1 ~1 ~-2 air", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
         print(command("execute at "+king+" run "+action))
     for _ in range(45):
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
-            print("Physical harvest, barter and smelting passed",buyer,seller)
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+            check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run sovereignty status")
+            if "king=spawned" not in check: continue
+            print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
             break
     else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
     command("stop")
@@ -135,6 +142,8 @@ try:
     snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
     assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
     assert "smoke_craft" in snapshot["smoke"]["templates"]
+    assert snapshot["smoke"]["reports"]["smoke_craft"]["successes"] >= 8
+    assert "iron_ingot" in snapshot["smoke"]["knowledgeNotes"]
     assert len(snapshot["smoke"]["workers"]) == 1
     assert snapshot["rival"]["kingUuid"] and snapshot["rival"]["objective"] == "rival-smoke-passed"
     assert snapshot["rival"]["kingUuid"] != snapshot["smoke"]["kingUuid"]
@@ -147,7 +156,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
             break
     else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
     command("stop")
@@ -158,8 +167,36 @@ try:
         assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
         assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
     assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
+    assert restored["smoke"]["reports"] == snapshot["smoke"]["reports"]
+    assert restored["smoke"]["chronicle"]["days"][0]["counts"]["recruitment"] == 1
     assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
     print("Offline restart passed")
+    # Both rulers die without an available provider. Only the succession kingdom may recover.
+    p,q=launch()
+    ready()
+    for _ in range(30):
+        time.sleep(1)
+        if "iron_ingot=1" in command("sovereignty inspect smoke") and "bread=9" in command("sovereignty inspect rival"):
+            break
+    else: raise RuntimeError("Rulers unavailable for succession test")
+    print(command("kill "+king))
+    print(command("kill "+rival))
+    for _ in range(15):
+        time.sleep(1)
+        status=command("sovereignty status")
+        if "smoke [ollama] king=spawned" in status and "rival [ollama] king=collapsed" in status and "workers=1" not in status:
+            break
+    else: raise RuntimeError("Unexpected succession state: "+status)
+    command("stop")
+    p.wait(timeout=60)
+    assert p.returncode == 0
+    final=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    heir=final["smoke"]
+    assert heir["generation"] == 2 and heir["kingUuid"] == restored["smoke"]["workers"][0]["uuid"]
+    assert not heir["workers"] and not heir["objective"] and not heir["memory"]
+    assert heir["kingBehavior"]["bed"] == restored["smoke"]["workers"][0]["bed"]
+    assert final["rival"]["collapsed"] and not final["rival"].get("kingUuid")
+    print("Succession and collapse passed")
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()

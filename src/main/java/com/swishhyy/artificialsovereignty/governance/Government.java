@@ -15,7 +15,7 @@ public final class Government {
     public Map<String, Enforcement> enforcement = new LinkedHashMap<>();
     public int taxBread;
     public record Enforcement(String event, String response, boolean membersExempt) {}
-    public static final Set<String> EVENTS = Set.of("entry", "block_break", "harm");
+    public static final Set<String> EVENTS = Set.of("entry", "exit", "block_break", "harm", "sprint", "armed", "blocking");
     public static final Set<String> RESPONSES = Set.of("warn", "hostile", "report");
 
     public void setEnforcement(String law, Enforcement rule) {
