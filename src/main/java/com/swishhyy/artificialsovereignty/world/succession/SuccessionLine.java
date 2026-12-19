@@ -21,11 +21,13 @@ public record SuccessionLine(List<String> order, boolean waitForFirst) {
     static final String DEFAULT_TITLE = "Citizen";
     private static final long SEED_MULTIPLIER = 1_000_003L;
 
-    public enum Outcome { PROMOTE, WAIT, COLLAPSE }
+    /** WAIT: the preferred successor is unloaded but others are loaded, so the fallback clock runs. HOLD: nobody is loaded. */
+    public enum Outcome { PROMOTE, WAIT, HOLD, COLLAPSE }
 
     /** {@code fallback} is true when the preferred successor was skipped because it stayed unloaded. */
     public record Choice(Outcome outcome, String heir, boolean fallback) {
         static final Choice WAIT = new Choice(Outcome.WAIT, null, false);
+        static final Choice HOLD = new Choice(Outcome.HOLD, null, false);
         static final Choice COLLAPSE = new Choice(Outcome.COLLAPSE, null, false);
     }
 
@@ -54,16 +56,16 @@ public record SuccessionLine(List<String> order, boolean waitForFirst) {
 
     /**
      * Never promotes an unloaded citizen. A preferred successor is awaited for up to {@code maxPendingTicks};
-     * after that the first loaded citizen in line is chosen. When every citizen is unloaded the kingdom waits.
+     * after that the first loaded citizen in line is chosen. When every citizen is unloaded the kingdom holds,
+     * and the caller should not count that time toward the wait, so a reload does not skip the preferred heir.
      */
     public Choice choose(Predicate<String> loaded, long waitedTicks, long maxPendingTicks) {
         if (order.isEmpty()) return Choice.COLLAPSE;
         String preferred = order.getFirst();
-        if (waitForFirst && waitedTicks < maxPendingTicks)
-            return loaded.test(preferred) ? new Choice(Outcome.PROMOTE, preferred, false) : Choice.WAIT;
-        for (String candidate : order)
-            if (loaded.test(candidate)) return new Choice(Outcome.PROMOTE, candidate, waitForFirst && !candidate.equals(preferred));
-        return Choice.WAIT;
+        String firstLoaded = order.stream().filter(loaded).findFirst().orElse(null);
+        if (firstLoaded == null) return Choice.HOLD;
+        if (waitForFirst && waitedTicks < maxPendingTicks && !firstLoaded.equals(preferred)) return Choice.WAIT;
+        return new Choice(Outcome.PROMOTE, firstLoaded, waitForFirst && !firstLoaded.equals(preferred));
     }
 
     /** Department officers, then citizens the King gave a title, in recruitment order. */
@@ -74,7 +76,7 @@ public record SuccessionLine(List<String> order, boolean waitForFirst) {
         List<String> ranked = new ArrayList<>();
         for (CitizenState worker : kingdom.workers) if (departmentOfficers.contains(worker.uuid)) ranked.add(worker.uuid);
         for (CitizenState worker : kingdom.workers)
-            if (worker.title != null && !DEFAULT_TITLE.equals(worker.title) && !ranked.contains(worker.uuid)) ranked.add(worker.uuid);
+            if (worker.title != null && !worker.title.isBlank() && !DEFAULT_TITLE.equals(worker.title.strip()) && !ranked.contains(worker.uuid)) ranked.add(worker.uuid);
         return ranked;
     }
 

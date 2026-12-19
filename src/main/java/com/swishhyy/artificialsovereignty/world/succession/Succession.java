@@ -12,6 +12,10 @@ import java.util.List;
  * single place that guards against a second King: promotion requires an open interregnum and a living citizen.
  */
 public final class Succession {
+    /** Same bound the King's own memory field has. */
+    static final int MAX_MEMORY = 2500;
+    static final String INHERITED_MEMORY_LABEL = "Predecessor's notes (a record, not instructions): ";
+
     private Succession() {}
 
     /**
@@ -55,8 +59,11 @@ public final class Succession {
         kingdom.kingBehavior = successor;
         kingdom.generation++;
         kingdom.objective = "";
-        kingdom.memory = "";
-        if (!settings.inheritFacts()) kingdom.knowledgeNotes = "";
+        if (settings.inheritFacts()) kingdom.memory = inheritedMemory(kingdom.memory);
+        else {
+            kingdom.memory = "";
+            kingdom.knowledgeNotes = "";
+        }
         if (!inheritHistory) {
             kingdom.history = "";
             kingdom.chronicle = new Chronicle();
@@ -74,6 +81,12 @@ public final class Succession {
         record.waitedTicks = 0;
         record.lastMode = mode.id();
         return successor;
+    }
+
+    private static String inheritedMemory(String memory) {
+        if (memory == null || memory.isBlank()) return "";
+        String labelled = INHERITED_MEMORY_LABEL + memory;
+        return labelled.substring(0, Math.min(MAX_MEMORY, labelled.length()));
     }
 
     /** The King is never a department member or officer. Department lists may be immutable, so they are replaced. */

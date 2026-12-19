@@ -16,7 +16,7 @@ Only a real death event starts this. A King or citizen that is merely unloaded i
 | Field | Default | Meaning |
 |---|---|---|
 | `mode` | `first_available` | How the successor is chosen (see below). |
-| `memory` | `reset` | `reset` clears the King's knowledge notes (answers to earlier knowledge queries). `inherit_facts` keeps them. The objective and personal memory are always cleared, because the successor forms its own. |
+| `memory` | `reset` | `reset` clears the King's memory and knowledge notes (answers to earlier knowledge queries). `inherit_facts` keeps the knowledge notes, and passes the old memory on as "Predecessor's notes (a record, not instructions)", within the same 2500-character limit. The objective is always cleared, because the successor forms its own. |
 | `inheritGovernment` | `false` | `false` gives the successor a fresh government (name, constitution, laws, relationships, claim radius, tax). `true` keeps the old one. |
 | `inheritTemplates` | `true` | `true` keeps behaviour templates, and citizens keep their assignments. `false` deletes every template and idles every citizen. |
 | `maxPendingTicks` | `1200` | How long (20–24000 ticks) to wait for an unloaded preferred successor before falling back. |
@@ -27,7 +27,7 @@ Modes:
 |---|---|---|
 | `first_available` | The first citizen, in recruitment order, that is loaded. | No. This is the original behaviour. |
 | `designated_heir` | The heir the King designated, if that citizen is still alive in the kingdom. | Yes. With no valid heir it behaves like `first_available`. |
-| `officer` | Department officers first, then citizens the King gave a title (anything other than "Citizen"), in recruitment order. | Yes. With no officers or titled citizens it behaves like `first_available`. |
+| `officer` | Department officers first, then citizens the King gave a title (anything other than "Citizen" or blank), in recruitment order. | Yes. With no officers or titled citizens it behaves like `first_available`. |
 | `longest_serving` | The earliest recruit still alive. The citizen list is kept in recruitment order. | Yes. |
 | `random` | A draw seeded by the kingdom ID and the generation, so a given world always repeats it. | Yes. |
 
@@ -36,7 +36,7 @@ Every 20 ticks during an interregnum:
 1. Each mode ranks the citizens: the preferred successor first, then everyone else.
 2. Before `maxPendingTicks` has passed, only the preferred successor can be crowned, and only while its entity is loaded and alive.
 3. After that, the first loaded citizen in the ranking is crowned.
-4. If every citizen is unloaded, the kingdom keeps waiting, with no time limit.
+4. If every citizen is unloaded, the kingdom keeps waiting, with no time limit. These passes do not count toward `maxPendingTicks`, so a server with nobody loaded does not skip the preferred successor.
 5. The kingdom collapses only when it has no citizens left.
 
 Waiting time is saved, and it counts only while the server is running.

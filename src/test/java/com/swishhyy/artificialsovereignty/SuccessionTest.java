@@ -2,7 +2,10 @@ package com.swishhyy.artificialsovereignty;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
+import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.config.SettingsFile;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
+import com.swishhyy.artificialsovereignty.world.succession.SuccessionHandler;
 import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.management.Department;
 import com.swishhyy.artificialsovereignty.management.Management;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import static org.junit.jupiter.api.Assertions.*;
@@ -75,6 +79,8 @@ class SuccessionTest {
     @Test void officerModePrefersDepartmentOfficersThenTitledCitizens() {
         KingdomState kingdom = interregnum(A, B, C);
         assertEquals(A, chosen(SuccessionMode.OFFICER, kingdom), "no officers: first citizen");
+        kingdom.workers.get(1).title = " ";
+        assertEquals(A, chosen(SuccessionMode.OFFICER, kingdom), "a blank title is no title");
         kingdom.workers.get(2).title = "Steward";
         assertEquals(C, chosen(SuccessionMode.OFFICER, kingdom));
         kingdom.management = new Management();
@@ -121,10 +127,21 @@ class SuccessionTest {
         assertFalse(heirLoaded.fallback());
     }
 
+    @Test void timeWithNobodyLoadedDoesNotSkipThePreferredHeir() {
+        KingdomState kingdom = interregnum(A, B);
+        kingdom.succession().heir = B;
+        var line = SuccessionLine.of(SuccessionMode.DESIGNATED_HEIR, "smoke", kingdom);
+        long waited = 0;
+        for (int pass = 0; pass < 1000; pass++)
+            if (line.choose(uuid -> false, waited, MAX_WAIT).outcome() == Outcome.WAIT) waited += 20;
+        assertEquals(0, waited, "a server with every citizen unloaded does not run the fallback clock");
+        assertEquals(B, line.choose(ALL_LOADED, waited, MAX_WAIT).heir());
+    }
+
     @Test void neverPromotesUnloadedAndCollapsesOnlyWhenNobodyIsLeft() {
         KingdomState kingdom = interregnum(A, B);
         for (SuccessionMode mode : SuccessionMode.values())
-            assertEquals(Outcome.WAIT, SuccessionLine.of(mode, "smoke", kingdom).choose(uuid -> false, 10 * MAX_WAIT, MAX_WAIT).outcome(), mode.id());
+            assertEquals(Outcome.HOLD, SuccessionLine.of(mode, "smoke", kingdom).choose(uuid -> false, 10 * MAX_WAIT, MAX_WAIT).outcome(), mode.id());
         kingdom.workers.clear();
         assertEquals(Outcome.COLLAPSE, SuccessionLine.of(SuccessionMode.FIRST_AVAILABLE, "smoke", kingdom).choose(ALL_LOADED, 0, MAX_WAIT).outcome());
     }
@@ -156,6 +173,7 @@ class SuccessionTest {
     @Test void inheritanceSettingsKeepFactsGovernmentAndTemplates() {
         KingdomState kingdom = kingdom(A, B);
         kingdom.knowledgeNotes = "facts";
+        kingdom.memory = "iron lies east";
         kingdom.government.name = "Old Realm";
         kingdom.templates.put("farm", null);
         kingdom.workers.get(1).template = "farm";
@@ -163,6 +181,7 @@ class SuccessionTest {
         var keep = new SuccessionSettings("first_available", "inherit_facts", true, true, 0);
         Succession.promote(kingdom, A, SuccessionMode.FIRST_AVAILABLE, keep, true);
         assertEquals("facts", kingdom.knowledgeNotes);
+        assertTrue(kingdom.memory.startsWith("Predecessor's notes") && kingdom.memory.endsWith("iron lies east"));
         assertEquals("Old Realm", kingdom.government.name);
         assertEquals("farm", kingdom.workers.getFirst().template);
 
@@ -241,6 +260,22 @@ class SuccessionTest {
         for (String bad : List.of("{}", "[]", "{\"heir\":5}", "{\"heir\":\"king\"}", "{\"heir\":\"" + A.toUpperCase() + "\"}",
                 "{\"heir\":\"" + A + "\",\"extra\":1}"))
             assertThrows(IllegalArgumentException.class, () -> field.validate(JsonParser.parseString(bad)), bad);
+    }
+
+    @Test void heirMustBeOneOfTheKingdomsCitizens() {
+        KingdomState kingdom = kingdom(A);
+        var config = ModConfiguration.defaults();
+        var context = new DecisionContext(null, config, config.kings().getFirst(), kingdom, Map.of(), (id, category, summary) -> {});
+        var handler = new SuccessionHandler();
+        for (String outsider : List.of(B, KING))
+            assertThrows(IllegalArgumentException.class,
+                () -> handler.prepare(context, JsonParser.parseString("{\"heir\":\"" + outsider + "\"}")), outsider);
+        Runnable apply = handler.prepare(context, JsonParser.parseString("{\"heir\":\"" + A + "\"}"));
+        assertNull(kingdom.succession, "prepare does not mutate");
+        apply.run();
+        assertEquals(A, kingdom.succession.heir);
+        handler.prepare(context, JsonParser.parseString("{\"heir\":null}")).run();
+        assertNull(kingdom.succession.heir);
     }
 
     private static CitizenState citizen(String uuid) {

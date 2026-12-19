@@ -671,6 +671,7 @@ public final class SovereigntyGame {
         }, state.succession().waitedTicks, successionSettings.maxPendingTicks());
         switch (choice.outcome()) {
             case WAIT -> state.succession().waitedTicks += KINGDOM_PASS_TICKS;
+            case HOLD -> { } // Nobody is loaded; the fallback clock does not run.
             case COLLAPSE -> {
                 Succession.collapse(state);
                 save();
