@@ -6,7 +6,6 @@ import com.swishhyy.artificialsovereignty.navigation.Point;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Loaded-only terrain reads for navigation. Never reads a position whose chunk is not loaded. */
@@ -66,10 +65,6 @@ final class Terrain {
         return level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
             && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty()
             && level.getBlockState(feet.below()).isSolid();
-    }
-
-    static boolean inWater(ServerLevel level, BlockPos pos) {
-        return level.getFluidState(pos).is(FluidTags.WATER);
     }
 
     /**

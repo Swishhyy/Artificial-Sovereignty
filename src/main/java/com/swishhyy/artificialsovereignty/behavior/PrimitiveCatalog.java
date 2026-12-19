@@ -72,6 +72,14 @@ public final class PrimitiveCatalog {
         add("escort", "like follow, plus radius 4-24 (default 12): engages permitted hostiles it can see near the escorted target.");
         add("pursue", "name (e.g. Zombie or a player), range 16-64 (default 48). Chases one permitted hostile first seen in sight\n"
             + "  beyond attack's 24 blocks and strikes when close; succeeds when a blow fells it, fails if it escapes range.");
+        add("bridge", "direction=north/south/east/west, length 1-16 (server may lower), item=<full block, e.g. cobblestone>. Walks a\n"
+            + "  level line, placing a carried block under each step whose floor is air, water or plants; refuses lava, blocked\n"
+            + "  steps and places you may not edit. Only when the server allows navigation building.");
+        add("scaffold", "height 1-12 (server may lower), item=<full block>. Pillars straight up from the ground with carried blocks\n"
+            + "  (needs that many and headroom); same permissions as bridge.");
+        add("dismantle", "takes down this citizen's own bridge/scaffold blocks within reach, paced like mining, real drops (hold a\n"
+            + "  tool that harvests stone-like blocks). On its scaffold it breaks the block underfoot one at a time. Succeeds when\n"
+            + "  nothing more is reachable; blocks out of reach stay remembered.");
         add("assess_threat", "radius 4-32 (default 16), at_least 1-200 (default 1). Succeeds when the hostiles it can see score at least\n"
             + "  that: 2 per monster, 3 per player, +1 each if armed, at full player health or more, or within half the radius.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"

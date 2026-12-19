@@ -1,29 +1,53 @@
 package com.swishhyy.artificialsovereignty.world.navigation;
 
+import com.swishhyy.artificialsovereignty.world.CitizenState;
+import net.minecraft.core.BlockPos;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Per-citizen navigation state: temporary blocks and the vehicle it placed (saved), and its pursuit (not saved). */
+/**
+ * Per-citizen navigation state. Saved: temporary blocks it placed and the vehicle it placed, so it can
+ * take them down after a restart. Not saved: progress of the running bridge and the current pursuit.
+ */
 public final class NavigationRecord {
-    /** Most temporary bridge/scaffold blocks remembered per citizen; older ones become permanent terrain. */
+    /** Most temporary bridge/scaffold blocks remembered per citizen; older ones become ordinary terrain. */
     static final int MAX_TEMPORARY_BLOCKS = 128;
 
-    /** Packed positions of bridge and scaffold blocks this citizen placed and may take down again. */
-    public List<Long> temporaryBlocks = new ArrayList<>();
-    /** UUID of the boat or minecart this citizen placed from its inventory, which it may pick up again. */
-    public String placedVehicle;
-    /** Entity being pursued, acquired on sight when pursue starts. */
-    public transient UUID pursuit;
+    /** One bridge or scaffold block: packed position and the block ID placed there. */
+    public static final class TemporaryBlock {
+        public long pos;
+        public String block;
 
-    void rememberTemporary(long packed) {
-        if (temporaryBlocks.size() >= MAX_TEMPORARY_BLOCKS) temporaryBlocks.remove(0);
-        temporaryBlocks.add(packed);
+        TemporaryBlock() {}
+
+        TemporaryBlock(long pos, String block) {
+            this.pos = pos;
+            this.block = block;
+        }
     }
 
-    static NavigationRecord of(com.swishhyy.artificialsovereignty.world.CitizenState citizen) {
+    public List<TemporaryBlock> temporaryBlocks = new ArrayList<>();
+    /** Dimension of every remembered temporary block; building in another dimension forgets the old ones. */
+    public String temporaryDimension;
+    /** UUID of the boat or minecart this citizen placed from its inventory, which it may pick up again. */
+    public String placedVehicle;
+    public transient UUID pursuit;
+    public transient BlockPos bridgeTarget;
+    public transient int bridgeSteps;
+
+    static NavigationRecord of(CitizenState citizen) {
         if (citizen.navigation == null) citizen.navigation = new NavigationRecord();
         if (citizen.navigation.temporaryBlocks == null) citizen.navigation.temporaryBlocks = new ArrayList<>();
         return citizen.navigation;
+    }
+
+    void rememberTemporary(String dimension, BlockPos pos, String block) {
+        if (!dimension.equals(temporaryDimension)) {
+            temporaryBlocks.clear();
+            temporaryDimension = dimension;
+        }
+        if (temporaryBlocks.size() >= MAX_TEMPORARY_BLOCKS) temporaryBlocks.remove(0);
+        temporaryBlocks.add(new TemporaryBlock(pos.asLong(), block));
     }
 }
