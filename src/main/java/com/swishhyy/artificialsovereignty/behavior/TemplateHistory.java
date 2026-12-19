@@ -9,7 +9,12 @@ import java.util.Map;
 public final class TemplateHistory {
     public static final int KEPT_VERSIONS = 5;
 
-    public record Version(int number, BehaviorMachine machine) {}
+    /** @param summary the version's work totals once it was replaced; null while live or in older saves. */
+    public record Version(int number, BehaviorMachine machine, String summary) {
+        public Version(int number, BehaviorMachine machine) {
+            this(number, machine, null);
+        }
+    }
 
     private Map<String, List<Version>> versions = new HashMap<>();
 
@@ -41,6 +46,19 @@ public final class TemplateHistory {
         List<Version> history = versions().get(id);
         if (history == null || history.size() != 1 || revision <= history.getFirst().number()) return;
         history.set(0, new Version(revision, history.getFirst().machine()));
+    }
+
+    /** Keeps a replaced version's work totals so the King can compare it with later versions. */
+    public void summarize(String id, int number, String summary) {
+        List<Version> history = versions().get(id);
+        if (history == null) return;
+        history.replaceAll(version -> version.number() == number ? new Version(number, version.machine(), summary) : version);
+    }
+
+    /** The recorded totals of a kept version, or null when it has none (live, never ran, or from an older save). */
+    public String summary(String id, int number) {
+        return versions().getOrDefault(id, List.of()).stream().filter(v -> v.number() == number)
+            .map(Version::summary).findFirst().orElse(null);
     }
 
     public void forget(String id) {

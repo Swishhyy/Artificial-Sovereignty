@@ -50,12 +50,19 @@ public final class PrimitiveCatalog {
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
-        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).");
-        add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
+        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32,\n"
+            + "  optional name), block (block ID and position), var (name, equals/at_least, scope), time (from,to day ticks 0-23999,\n"
+            + "  0=sunrise, wraps), weather (is=clear/rain/thunder), equipped (item, optional slot mainhand/offhand/head/chest/legs/feet),\n"
+            + "  storage_has (storage,item,count; last counted contents), project_complete (project), project_progress (project,\n"
+            + "  at_least percent at the last survey), citizens_nearby (radius 1-32, count), in_territory (which=own/foreign/none),\n"
+            + "  at_war (optional king: you declared war), relation (king, status=neutral/peaceful/allied/hostile), emergency, has_task.");
+        add("delegate", "citizen UUID and template ID. Only the King, or an officer of that citizen's department, may delegate;\n"
+            + "  delegating straight back to whoever just delegated to you is refused, and each actor may delegate 4 times per minute.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
         add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
-            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
+            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.\n"
+            + "  scope=department shares it with the department (${dept.name}), scope=kingdom with everyone (${kingdom.name}); 32 each.");
         add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
             + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
             + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
@@ -75,10 +82,13 @@ public final class PrimitiveCatalog {
             + "  succeeds when two are in love. Eggs: collect_items item=egg, blue_egg or brown_egg.");
         add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
         add("milk", "optional radius 1-16. Fills one empty inventory bucket from the nearest adult cow or mooshroom.");
-        add("claim_task", "claim your highest-priority open task (own department or none, assignee you or none, dependencies done).\n"
-            + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
+        add("claim_task", "claim your highest-priority open task, or a free slot of a group task (own department or none, assignee you\n"
+            + "  or none, dependencies done). Read it as ${task.id}, ${task.description}, ${task.<arg>}. Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
             + "  like any failure this can prompt an early royal review, so avoid tight claim loops on an empty board.");
-        add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
+        add("finish_task", "outcome=done or failed, optional note; closes the task you hold. In a group task (slots>1) done ends your\n"
+            + "  part and the task closes when its last holder finishes; failed fails the whole task.");
+        add("call", "template ID plus values for its declared parameters. Runs that template as a subroutine (fresh variables)\n"
+            + "  until STOP, then this state succeeds if it ended through a success, else fails. At most 4 nested calls, no recursion.");
         add("shoot", "optional name, range 4-24 (default 16). Held bow or crossbow; draws (1s, crossbow 1.25s) then looses one real\n"
             + "  arrow from inventory at the nearest visible permitted target in range. Holds fire if anyone else is in the line.");
         add("guard", "optional x,y,z post (default where it stands), radius 4-24 (default 12), watch 10-120 steps (default 60).\n"
@@ -89,8 +99,12 @@ public final class PrimitiveCatalog {
         add("rally", "walk to your squad's rally point (within 48 blocks; see the military decision field).");
         add("follow_leader", "distance 2-8 (default 3). Takes position that far behind your squad leader; succeeds once in place,\n"
             + "  fails if the leader is not loaded within 24 blocks.");
-        add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
-            + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
+        add("manage_department", "officers (or members whose role grants permissions), own department only. operation=round (default):\n"
+            + "  hand open department tasks to idle members (assign_tasks), staff idle members with the current shift's or default\n"
+            + "  template up to workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), and record a report\n"
+            + "  of counts, stuck/stopped/hungry/unloaded members, storage shortages and budget use (report). distribute: give\n"
+            + "  members their role's template. request_assistance (optional department, note): ask the King, and that department.\n"
+            + "  respond_emergency / stand_down: switch members to and from the department's emergencyTemplate.");
         add("build_project", "project ID. Places the project's missing blocks one per step from inventory, reserving each position\n"
             + "  so builders never collide; fetches missing items (up to 16) from the project's storage. Succeeds when complete.\n"
             + "  Doors and beds are not placed by projects (use place_block).");

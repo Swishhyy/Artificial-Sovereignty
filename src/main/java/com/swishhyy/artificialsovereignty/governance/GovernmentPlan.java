@@ -31,7 +31,7 @@ public final class GovernmentPlan {
                     continue;
                 }
                 if (government.offices.size() >= 32 && !government.offices.containsKey(office.getKey()))
-                    throw new IllegalArgumentException("Office limit");
+                    throw new IllegalArgumentException("government offices allows at most 32 offices; blank one out with \"office\":\"\" first");
                 government.offices.put(office.getKey(), office.getValue().getAsString());
             }
         }

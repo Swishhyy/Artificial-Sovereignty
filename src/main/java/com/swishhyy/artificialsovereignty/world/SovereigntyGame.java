@@ -497,6 +497,8 @@ public final class SovereigntyGame {
             if (state == null || state.collapsed) continue;
             if (state.successionPending) { succeed(server, settings, state); continue; }
             if (state.kingUuid == null) continue;
+            com.swishhyy.artificialsovereignty.world.management.ManagementTicker.tick(server, state,
+                (category, summary) -> appendEvent(server, settings.id(), category, summary));
             Villager king = kingEntity(server, state);
             if (king == null) {
                 notifyTerritory(server, settings.id(), state);
@@ -582,11 +584,12 @@ public final class SovereigntyGame {
 
     private void tickCitizen(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                              CitizenState citizen, Villager villager) {
+        if (citizen.completed) com.swishhyy.artificialsovereignty.world.behavior.ActionStep.countIdle(state, citizen, server.getTickCount());
         if (citizen.template == null || citizen.completed) return;
         BehaviorMachine machine = state.templates.get(citizen.template);
         if (machine == null) {
             appendEvent(server, settings.id(), "behavior_unassigned", citizen.uuid + " idles: template " + citizen.template + " no longer exists");
-            citizen.assign(null);
+            if (!com.swishhyy.artificialsovereignty.world.behavior.CallStack.returnToCaller(citizen, false)) citizen.assign(null);
             return;
         }
         try {
@@ -601,18 +604,28 @@ public final class SovereigntyGame {
                         citizen.waiting = 0;
                     }
                     citizen.actionTicks++;
-                    var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
-                        : SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
+                    BehaviorInterpreter.Outcome result;
+                    try {
+                        result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
+                            : com.swishhyy.artificialsovereignty.world.behavior.ActionStep.run(state, citizen, villager, action, args,
+                                server.getTickCount(), server.overworld().getGameTime() / 24000L,
+                                () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args));
+                    } catch (IllegalArgumentException invalid) {
+                        // The interpreter records the reason in the work report; the event carries it to the King too.
+                        citizen.currentAction = null;
+                        actionFailed(server, settings, state, citizen, action, args, invalid.getMessage());
+                        throw invalid;
+                    }
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
-                        if (result == BehaviorInterpreter.Outcome.FAILURE && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
-                            citizen.lastOutcomeTick = server.getTickCount();
-                            appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args);
-                            state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
-                        }
+                        if (result == BehaviorInterpreter.Outcome.FAILURE) actionFailed(server, settings, state, citizen, action, args, null);
                     }
                     return result;
+                }
+
+                @Override public String shared(String scope, String name) {
+                    return com.swishhyy.artificialsovereignty.world.behavior.SharedScopes.read(state, villager.getStringUUID(), scope, name);
                 }
 
                 @Override public boolean check(Map<String, String> condition) {
@@ -629,16 +642,29 @@ public final class SovereigntyGame {
             }
             citizen.savedState = citizen.interpreter.resumeToken();
             if (citizen.interpreter.finished()) {
-                citizen.completed = true;
                 String reason = citizen.interpreter.stopReason();
+                String ended = citizen.template;
+                boolean subroutine = com.swishhyy.artificialsovereignty.world.behavior.CallStack.returnToCaller(citizen, citizen.interpreter.endedInSuccess());
+                if (subroutine && reason == null) return;
+                citizen.completed = !subroutine;
                 appendEvent(server, settings.id(), reason == null ? "behavior_finished" : "behavior_stopped",
-                    citizen.uuid + (reason == null ? " finished " + citizen.template : " " + citizen.template + ": " + safe(reason, 200)));
+                    citizen.uuid + (reason == null ? " finished " + ended : " " + ended + ": " + safe(reason, 200)));
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
             }
         } catch (RuntimeException exception) {
             citizen.completed = true;
             appendEvent(server, settings.id(), "behavior_error", safe(exception.getMessage(), 200));
         }
+    }
+
+    /** Throttled action_failure event with the failure's reason when one is known. */
+    private void actionFailed(MinecraftServer server, ModConfiguration.King settings, KingdomState state, CitizenState citizen,
+                              String action, Map<String, String> args, String reason) {
+        if (server.getTickCount() - citizen.lastOutcomeTick < 200) return;
+        citizen.lastOutcomeTick = server.getTickCount();
+        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args
+            + (reason == null ? "" : ": " + safe(reason, 160)));
+        state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
     }
 
     private int population() {
@@ -663,6 +689,11 @@ public final class SovereigntyGame {
         }
         appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard" : attacker.getName().getString())
             + " hurt " + entity.getName().getString());
+        if (attacker != null && inClaim(state, (ServerLevel) entity.level(), entity.blockPosition())) {
+            String alarm = com.swishhyy.artificialsovereignty.world.management.EmergencyCoordinator.citizenAttacked(state,
+                attacker.getName().getString(), server.getTickCount(), server.overworld().getGameTime() / 24000L);
+            if (alarm != null) appendEvent(server, id, "emergency", alarm);
+        }
         if (attacker instanceof ServerPlayer player) {
             playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
             playerPolicies.enforceLaw(server, id, state, player, "harm");
@@ -698,6 +729,8 @@ public final class SovereigntyGame {
                 save();
                 return;
             }
+            state.workers.stream().filter(c -> uuid.equals(c.uuid)).findFirst()
+                .ifPresent(c -> com.swishhyy.artificialsovereignty.world.management.WorkerLoss.record(state, c));
             if (state.workers.removeIf(c -> uuid.equals(c.uuid))) {
                 appendEvent(server, entry.getKey(), "citizen_death", uuid);
                 save();
@@ -988,22 +1021,14 @@ public final class SovereigntyGame {
                 } else broadcast(server, "[Citizen of " + settings.id() + "] " + message);
                 yield BehaviorInterpreter.Outcome.SUCCESS;
             }
-            case "delegate" -> {
-                String template = args.get("template");
-                if (!state.templates.containsKey(template)) yield BehaviorInterpreter.Outcome.FAILURE;
-                CitizenState subordinate = state.workers.stream().filter(w -> w != worker && w.uuid.equals(args.get("citizen"))).findFirst().orElse(null);
-                if (subordinate == null) yield BehaviorInterpreter.Outcome.FAILURE;
-                subordinate.assign(template);
-                yield BehaviorInterpreter.Outcome.SUCCESS;
-            }
+            case "check_condition" -> com.swishhyy.artificialsovereignty.world.behavior.ConditionChecks.handles(args)
+                ? com.swishhyy.artificialsovereignty.world.behavior.ConditionChecks.check(actionContext(server, settings, state, worker, villager), args)
+                : worldAction(server, settings, state, worker, villager, action, args);
             default -> {
+                // Bad arguments throw IllegalArgumentException; the interpreter turns it into FAILURE and keeps the reason.
                 WorldAction extension = ActionRegistry.get(action);
-                if (extension == null) yield worldAction(server, settings, state, worker, villager, action, args);
-                try {
-                    yield extension.perform(actionContext(server, settings, state, worker, villager), args);
-                } catch (IllegalArgumentException invalidArguments) {
-                    yield BehaviorInterpreter.Outcome.FAILURE;
-                }
+                yield extension == null ? worldAction(server, settings, state, worker, villager, action, args)
+                    : extension.perform(actionContext(server, settings, state, worker, villager), args);
             }
         };
     }

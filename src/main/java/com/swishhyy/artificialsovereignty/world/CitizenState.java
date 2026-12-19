@@ -46,6 +46,20 @@ public final class CitizenState {
     /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
     public transient String portalDeparture;
     public transient Long portalBlock;
+    /** Assignment a department emergency preempted, restored when the emergency ends; null otherwise. */
+    public String preemptedTemplate;
+    public Map<String, String> preemptedArguments;
+    /** Callers suspended by the call primitive, innermost last; null outside subroutines. */
+    public java.util.List<com.swishhyy.artificialsovereignty.world.behavior.CallFrame> callStack;
+    /** A finished subroutine's result for the caller state waiting on it, as "template#state#true|false". */
+    public String callReturn;
+    /** Who last delegated work to this citizen, when, and this citizen's own recent delegations (not saved). */
+    public transient String delegatedBy;
+    public transient long delegatedAt;
+    public transient long delegationWindowStart;
+    public transient int delegationsInWindow;
+    /** Server tick idle time was last counted for the finished template's report. */
+    public transient long idleCountedAt = -1;
 
     public void assign(String template) {
         assign(template, null);
@@ -63,6 +77,9 @@ public final class CitizenState {
         blueprintIndex = 0;
         savedState = null;
         felling = null;
+        callStack = null;
+        callReturn = null;
+        idleCountedAt = -1;
     }
 
     public Blackboard blackboard() {

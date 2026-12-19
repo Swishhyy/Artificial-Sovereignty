@@ -55,6 +55,8 @@ public final class ActionRegistry {
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
+        register("call", new com.swishhyy.artificialsovereignty.world.behavior.CallAction());
+        register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
     }
 
     private ActionRegistry() {}

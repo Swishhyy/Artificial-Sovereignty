@@ -4,101 +4,199 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonSyntaxException;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
-/** Reject malformed or oversized output before it reaches any Minecraft mutation. */
+/**
+ * Reject malformed or oversized output before it reaches any Minecraft mutation. Every message names the
+ * field and the rule it broke and shows a corrected example, so the King can fix its next decision.
+ */
 public final class KingDecision {
     private static final Gson GSON = new Gson();
     private static final Set<String> FIELDS = Set.of("message", "objective", "memory", "behavior",
         "assignAll", "assignments", "titles", "kingBehavior", "recruit", "recruitTemplate", "government",
         "diplomacy", "blueprint", "membership", "knowledge", "offers");
+    private static final Map<String, Integer> TEXT_LIMITS = Map.of("message", 500, "objective", 500, "memory", 2500,
+        "kingBehavior", 500, "recruitTemplate", 500);
+    private static final Map<String, String> MAP_EXAMPLES = Map.of(
+        "assignments", "{\"<citizen uuid>\":\"farmer\"}",
+        "titles", "{\"<citizen uuid>\":\"Head Miner\"}",
+        "diplomacy", "{\"king_2\":\"We propose peace.\"}",
+        "membership", "{\"PlayerName\":\"invited\"}");
+    private static final int MAX_KNOWLEDGE_QUERIES = 8;
+    private static final String LAW_ID = "[a-zA-Z0-9_-]{1,40}";
+
     private KingDecision() {}
 
     public static JsonObject parse(String raw) {
         String json = JsonExtraction.firstObject(raw);
-        JsonObject decision = JsonParser.parseString(json).getAsJsonObject();
+        JsonElement tree;
+        try {
+            tree = JsonParser.parseString(json);
+        } catch (JsonSyntaxException malformed) {
+            throw new IllegalArgumentException("The decision is not valid JSON (" + malformed.getMessage()
+                + "); reply with one JSON object, e.g. {\"objective\":\"gather wood\"}", malformed);
+        }
+        if (!tree.isJsonObject()) throw new IllegalArgumentException("The decision must be one JSON object, e.g. {\"objective\":\"gather wood\"}");
+        JsonObject decision = tree.getAsJsonObject();
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) {
                 DecisionField extension = DecisionFields.get(entry.getKey());
-                if (extension == null) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey());
+                if (extension == null) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey()
+                    + "; remove it or use one of " + allFields());
                 extension.validate(entry.getValue());
             }
-        for (String field : Set.of("message", "objective", "memory", "kingBehavior", "recruitTemplate"))
-            if (decision.has(field)) requireString(decision.get(field), field.equals("memory") ? 2500 : 500);
+        TEXT_LIMITS.forEach((field, limit) -> {
+            if (decision.has(field)) requireString(decision.get(field), field, limit, "\"" + field + "\":\"text\"");
+        });
         if (decision.has("knowledge")) {
-            var queries = decision.getAsJsonArray("knowledge");
-            if (queries.size() > 8) throw new IllegalArgumentException("Too many knowledge queries");
-            for (var query : queries) requireString(query, 80);
+            var queries = array(decision, "knowledge", "\"knowledge\":[\"recipe:bread\",\"tool:stone\"]");
+            if (queries.size() > MAX_KNOWLEDGE_QUERIES)
+                throw new IllegalArgumentException("Field 'knowledge' allows at most " + MAX_KNOWLEDGE_QUERIES + " queries, got " + queries.size()
+                    + "; ask the rest next review, e.g. \"knowledge\":[\"recipe:bread\"]");
+            for (var query : queries) requireString(query, "knowledge entry", 80, "\"recipe:bread\"");
         }
         if (decision.has("behavior")) BehaviorMachine.parse(decision.get("behavior").toString());
-        if (decision.has("blueprint")) Blueprint.validate(GSON.fromJson(decision.get("blueprint"), Blueprint.class));
-        if (decision.has("assignAll") && (!decision.get("assignAll").isJsonPrimitive()
-            || !decision.getAsJsonPrimitive("assignAll").isBoolean())) throw new IllegalArgumentException("assignAll must be boolean");
+        if (decision.has("blueprint")) {
+            try {
+                Blueprint.validate(GSON.fromJson(decision.get("blueprint"), Blueprint.class));
+            } catch (JsonSyntaxException wrongShape) {
+                throw new IllegalArgumentException("Field 'blueprint' has the wrong shape (" + wrongShape.getMessage()
+                    + "); e.g. {\"id\":\"wall\",\"blocks\":[{\"x\":0,\"y\":0,\"z\":0,\"item\":\"oak_planks\"}]}", wrongShape);
+            }
+        }
+        if (decision.has("assignAll") && !isBoolean(decision.get("assignAll")))
+            throw new IllegalArgumentException("Field 'assignAll' must be true or false, got " + decision.get("assignAll") + "; e.g. \"assignAll\":true");
         if (decision.has("recruit")) {
             var count = decision.get("recruit");
-            if (!count.isJsonPrimitive() || !count.getAsJsonPrimitive().isNumber()
-                    || count.getAsDouble() != count.getAsInt() || count.getAsInt() < 0 || count.getAsInt() > 1)
-                throw new IllegalArgumentException("recruit must be 0 or 1");
+            if (!isWhole(count) || count.getAsInt() < 0 || count.getAsInt() > 1)
+                throw new IllegalArgumentException("Field 'recruit' must be the number 0 or 1, got " + count + "; e.g. \"recruit\":1");
         }
-        for (String key : Set.of("assignments", "titles", "diplomacy", "membership"))
-            if (decision.has(key)) validateMap(decision.getAsJsonObject(key), 128, 300);
+        MAP_EXAMPLES.forEach((key, example) -> {
+            if (decision.has(key)) validateMap(object(decision, key, example), key, 128, 300, example);
+        });
         if (decision.has("membership")) for (var e : decision.getAsJsonObject("membership").entrySet())
             if (!Set.of("member", "invited", "denied", "none").contains(e.getValue().getAsString()))
-                throw new IllegalArgumentException("Invalid membership status");
-        if (decision.has("government")) {
-            JsonObject gov = decision.getAsJsonObject("government");
-            if (gov.has("name")) requireString(gov.get("name"), 80);
-            if (gov.has("constitution")) requireString(gov.get("constitution"), 500);
-            if (gov.has("radius") && (!gov.get("radius").isJsonPrimitive() || !gov.getAsJsonPrimitive("radius").isNumber()
-                || gov.get("radius").getAsDouble() != gov.get("radius").getAsInt()
-                || gov.get("radius").getAsInt() < 8 || gov.get("radius").getAsInt() > 256))
-                throw new IllegalArgumentException("Invalid radius");
-            if (gov.has("laws")) {
-                validateMap(gov.getAsJsonObject("laws"), 32, 300);
-                for (var law : gov.getAsJsonObject("laws").entrySet())
-                    if (!law.getKey().matches("[a-zA-Z0-9_-]{1,40}")) throw new IllegalArgumentException("Invalid law id");
-            }
-            if (gov.has("taxBread")) {
-                var tax = gov.get("taxBread");
-                if (!tax.isJsonPrimitive() || !tax.getAsJsonPrimitive().isNumber() || tax.getAsDouble() != tax.getAsInt() || tax.getAsInt() < 0 || tax.getAsInt() > 64)
-                    throw new IllegalArgumentException("Tax must be 0–64 bread");
-            }
-            if (gov.has("enforcement")) {
-                var enforcement = gov.getAsJsonObject("enforcement");
-                if (enforcement.size() > 32) throw new IllegalArgumentException("Too many enforcement rules");
-                for (var rule : enforcement.entrySet()) {
-                    var entry = rule.getValue().getAsJsonObject();
-                    if (!Government.EVENTS.contains(entry.get("event").getAsString()) ||
-                        !Government.RESPONSES.contains(entry.get("response").getAsString()))
-                        throw new IllegalArgumentException("Invalid enforcement rule");
-                    if (entry.has("membersExempt") && !entry.getAsJsonPrimitive("membersExempt").isBoolean())
-                        throw new IllegalArgumentException("Invalid member exemption");
-                }
-            }
-            if (gov.has("offices")) validateMap(gov.getAsJsonObject("offices"), 32, 200);
-            if (gov.has("relationships")) {
-                validateMap(gov.getAsJsonObject("relationships"), 128, 32);
-                for (var relation : gov.getAsJsonObject("relationships").entrySet())
-                    if (!Government.STANCES.contains(relation.getValue().getAsString()))
-                        throw new IllegalArgumentException("Invalid stance");
-            }
-        }
+                throw new IllegalArgumentException("Field 'membership': status for " + e.getKey() + " must be member, invited, denied or none, got '"
+                    + e.getValue().getAsString() + "'; e.g. {\"" + e.getKey() + "\":\"invited\"}");
+        if (decision.has("government")) validateGovernment(object(decision, "government", "{\"laws\":{\"peace\":\"No fighting in town.\"}}"));
         return decision;
     }
 
-    private static void requireString(JsonElement element, int max) {
-        if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString()
-            || element.getAsString().length() > max) throw new IllegalArgumentException("Invalid text field");
+    private static void validateGovernment(JsonObject gov) {
+        if (gov.has("name")) requireString(gov.get("name"), "government.name", 80, "\"name\":\"Oak Council\"");
+        if (gov.has("constitution")) requireString(gov.get("constitution"), "government.constitution", 500, "\"constitution\":\"text\"");
+        if (gov.has("radius")) {
+            JsonElement radius = gov.get("radius");
+            if (!isWhole(radius) || radius.getAsInt() < 8 || radius.getAsInt() > 256)
+                throw new IllegalArgumentException("Field 'government.radius' must be a whole number 8-256, got " + radius + "; e.g. \"radius\":48");
+        }
+        if (gov.has("laws")) {
+            String example = "{\"peace\":\"Sheathe weapons within town.\"}";
+            JsonObject laws = object(gov, "government.laws", example);
+            validateMap(laws, "government.laws", 32, 300, example);
+            for (var law : laws.entrySet())
+                if (!law.getKey().matches(LAW_ID))
+                    throw new IllegalArgumentException("Field 'government.laws': law id '" + law.getKey()
+                        + "' must be 1-40 letters, digits, '_' or '-'; e.g. " + example);
+        }
+        if (gov.has("taxBread")) {
+            var tax = gov.get("taxBread");
+            if (!isWhole(tax) || tax.getAsInt() < 0 || tax.getAsInt() > 64)
+                throw new IllegalArgumentException("Field 'government.taxBread' must be a whole number 0-64, got " + tax + "; e.g. \"taxBread\":2");
+        }
+        if (gov.has("enforcement")) validateEnforcement(object(gov, "government.enforcement", "{\"peace\":{\"event\":\"armed\",\"response\":\"warn\"}}"));
+        if (gov.has("offices")) {
+            String example = "{\"treasurer\":\"keeps the granary\"}";
+            validateMap(object(gov, "government.offices", example), "government.offices", 32, 200, example);
+        }
+        if (gov.has("relationships")) {
+            String example = "{\"king:king_2\":\"peaceful\",\"player:Steve\":\"neutral\"}";
+            JsonObject relationships = object(gov, "government.relationships", example);
+            validateMap(relationships, "government.relationships", 128, 32, example);
+            for (var relation : relationships.entrySet())
+                if (!Government.STANCES.contains(relation.getValue().getAsString()))
+                    throw new IllegalArgumentException("Field 'government.relationships': stance for " + relation.getKey() + " must be one of "
+                        + new TreeSet<>(Government.STANCES) + ", got '" + relation.getValue().getAsString() + "'; e.g. " + example);
+        }
     }
 
-    private static void validateMap(JsonObject object, int maxEntries, int maxValue) {
-        if (object.size() > maxEntries) throw new IllegalArgumentException("Map too large");
+    private static void validateEnforcement(JsonObject enforcement) {
+        String example = "{\"peace\":{\"event\":\"armed\",\"response\":\"warn\",\"membersExempt\":true}}";
+        if (enforcement.size() > 32)
+            throw new IllegalArgumentException("Field 'government.enforcement' allows at most 32 rules, got " + enforcement.size() + "; e.g. " + example);
+        for (var rule : enforcement.entrySet()) {
+            String where = "government.enforcement." + rule.getKey();
+            JsonObject entry = object(enforcement, where, example, rule.getValue());
+            String event = entry.has("event") && isString(entry.get("event")) ? entry.get("event").getAsString() : null;
+            if (event == null || !Government.EVENTS.contains(event))
+                throw new IllegalArgumentException("Field '" + where + ".event' must be one of " + new TreeSet<>(Government.EVENTS)
+                    + ", got " + entry.get("event") + "; e.g. " + example);
+            String response = entry.has("response") && isString(entry.get("response")) ? entry.get("response").getAsString() : null;
+            if (response == null || !Government.RESPONSES.contains(response))
+                throw new IllegalArgumentException("Field '" + where + ".response' must be one of " + new TreeSet<>(Government.RESPONSES)
+                    + ", got " + entry.get("response") + "; e.g. " + example);
+            if (entry.has("membersExempt") && !isBoolean(entry.get("membersExempt")))
+                throw new IllegalArgumentException("Field '" + where + ".membersExempt' must be true or false; e.g. " + example);
+        }
+    }
+
+    private static String allFields() {
+        Set<String> names = new TreeSet<>(FIELDS);
+        DecisionFields.all().forEach(field -> names.add(field.name()));
+        return names.toString();
+    }
+
+    private static boolean isString(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isString();
+    }
+
+    private static boolean isBoolean(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean();
+    }
+
+    private static boolean isWhole(JsonElement element) {
+        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()
+            && element.getAsDouble() == Math.rint(element.getAsDouble()) && Math.abs(element.getAsDouble()) <= Integer.MAX_VALUE;
+    }
+
+    private static JsonObject object(JsonObject parent, String field, String example) {
+        return object(parent, field, example, parent.get(field.substring(field.lastIndexOf('.') + 1)));
+    }
+
+    private static JsonObject object(JsonObject parent, String field, String example, JsonElement value) {
+        if (value == null || !value.isJsonObject())
+            throw new IllegalArgumentException("Field '" + field + "' must be a JSON object, got " + value + "; e.g. " + example);
+        return value.getAsJsonObject();
+    }
+
+    private static com.google.gson.JsonArray array(JsonObject parent, String field, String example) {
+        JsonElement value = parent.get(field);
+        if (value == null || !value.isJsonArray())
+            throw new IllegalArgumentException("Field '" + field + "' must be a JSON array, got " + value + "; e.g. " + example);
+        return value.getAsJsonArray();
+    }
+
+    private static void requireString(JsonElement element, String field, int max, String example) {
+        if (!isString(element))
+            throw new IllegalArgumentException("Field '" + field + "' must be a JSON string, got " + element + "; e.g. " + example);
+        if (element.getAsString().length() > max)
+            throw new IllegalArgumentException("Field '" + field + "' allows at most " + max + " characters, got "
+                + element.getAsString().length() + "; shorten it");
+    }
+
+    private static void validateMap(JsonObject object, String field, int maxEntries, int maxValue, String example) {
+        if (object.size() > maxEntries)
+            throw new IllegalArgumentException("Field '" + field + "' allows at most " + maxEntries + " entries, got " + object.size() + "; e.g. " + example);
         for (var entry : object.entrySet()) {
-            if (entry.getKey().isBlank() || entry.getKey().length() > 64) throw new IllegalArgumentException("Invalid map key");
-            requireString(entry.getValue(), maxValue);
+            if (entry.getKey().isBlank() || entry.getKey().length() > 64)
+                throw new IllegalArgumentException("Field '" + field + "' has a blank or over-64-character key '" + entry.getKey() + "'; e.g. " + example);
+            requireString(entry.getValue(), field + "." + entry.getKey(), maxValue, example);
         }
     }
 }

@@ -73,7 +73,7 @@ class BehaviorEngineTest {
         String badTarget = message("{\"id\":\"x\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"observe\",\"onFailure\":\"b\"}}}");
         assertTrue(badTarget.contains("field 'onFailure'") && badTarget.contains("STOP or one of [a]"), badTarget);
         String range = message("{\"id\":\"x\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"observe\",\"timeoutTicks\":5}}}");
-        assertTrue(range.contains("'timeoutTicks' must be 20-2400"), range);
+        assertTrue(range.contains("'timeoutTicks' must be a whole number 20-2400"), range);
         String typo = message("{\"id\":\"x\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"observe\",\"timeout\":40}}}");
         assertTrue(typo.contains("unknown field 'timeout'") && typo.contains("timeoutTicks"), typo);
         String reference = message("{\"id\":\"x\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"find_block\",\"arguments\":{\"block\":\"${ore}\"}}}}");
@@ -236,7 +236,7 @@ class BehaviorEngineTest {
 
     @Test void instantFailureCycleStopsTheWorkerWithAReason() {
         var interpreter = new BehaviorInterpreter(machine(
-            "\"a\":{\"action\":\"find_block\",\"onFailure\":\"b\"},\"b\":{\"action\":\"mine_block\",\"onFailure\":\"a\"}"));
+            "\"a\":{\"action\":\"find_block\",\"arguments\":{\"block\":\"stone\"},\"onFailure\":\"b\"},\"b\":{\"action\":\"mine_block\",\"onFailure\":\"a\"}"));
         var script = new Script();
         script.outcome = action -> Outcome.FAILURE;
         interpreter.tick(script, 8, 0, null);
@@ -249,11 +249,11 @@ class BehaviorEngineTest {
         assertTrue(interpreter.finished());
         assertTrue(interpreter.stopReason().contains("failed instantly"), interpreter.stopReason());
 
-        var persistent = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"onFailure\":\"a\"}"));
+        var persistent = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"arguments\":{\"block\":\"stone\"},\"onFailure\":\"a\"}"));
         for (long now = 0; now <= BehaviorInterpreter.ZERO_PROGRESS_STOP_TICKS + 20; now += 20) persistent.tick(script, 1, now, null);
         assertTrue(persistent.finished(), "detected across ticks when the step budget is 1");
 
-        var recovering = new BehaviorInterpreter(machine("\"a\":{\"action\":\"trade\",\"onFailure\":\"a\",\"onSuccess\":\"STOP\"}"));
+        var recovering = new BehaviorInterpreter(machine("\"a\":{\"action\":\"trade\",\"arguments\":{\"king\":\"king_2\",\"offer\":\"lunch\"},\"onFailure\":\"a\",\"onSuccess\":\"STOP\"}"));
         for (long now = 0; now < 1000; now += 20) recovering.tick(script, 8, now, null);
         script.outcome = action -> Outcome.SUCCESS;
         recovering.tick(script, 8, 1000, null);
@@ -261,7 +261,7 @@ class BehaviorEngineTest {
         assertNull(recovering.stopReason(), "a polling loop that eventually succeeds finishes normally");
 
         script.outcome = action -> Outcome.FAILURE;
-        var paced = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"cooldownTicks\":40,\"onFailure\":\"a\"}"));
+        var paced = new BehaviorInterpreter(machine("\"a\":{\"action\":\"find_block\",\"arguments\":{\"block\":\"stone\"},\"cooldownTicks\":40,\"onFailure\":\"a\"}"));
         for (long now = 0; now < 400; now += 20) paced.tick(script, 8, now, null);
         assertFalse(paced.finished(), "a cooldown is progress in time, not a zero-progress loop");
     }
@@ -404,7 +404,7 @@ class BehaviorEngineTest {
             TemplateLifecycle.publish(state, template("job", action));
         var events = new ArrayList<String>();
         Runnable apply = new TemplatesHandler().prepare(context(state, events), JsonParser.parseString("{\"rollback\":{\"job\":2}}"));
-        TemplateLifecycle.publish(state, template("job", "equip"));
+        TemplateLifecycle.publish(state, template("job", "unequip_armor"));
         assertThrows(IllegalArgumentException.class, () -> state.templateHistory().version("job", 2));
         apply.run();
         assertEquals("eat", state.templates.get("job").states().get("a").action());
