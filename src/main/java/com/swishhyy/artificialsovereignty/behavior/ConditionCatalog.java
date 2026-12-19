@@ -47,6 +47,18 @@ public final class ConditionCatalog {
             .example("{\"condition\":\"relation\",\"king\":\"king_2\",\"status\":\"hostile\"}"));
         add("emergency", rule().example("{\"condition\":\"emergency\"}"));
         add("has_task", rule().example("{\"condition\":\"has_task\"}"));
+        add("hydrated", rule().together("x,y,z").example("{\"condition\":\"hydrated\",\"x\":\"10\",\"y\":\"63\",\"z\":\"-3\"} (or a remembered place)"));
+        add("mature", rule().together("x,y,z").example("{\"condition\":\"mature\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"}"));
+        add("night", rule().example("{\"condition\":\"night\"}"));
+        add("time_between", rule().range("from", 0, 23999).range("to", 0, 23999)
+            .example("{\"condition\":\"time_between\",\"from\":\"12000\",\"to\":\"23999\"}"));
+        add("alarm", rule().example("{\"condition\":\"alarm\"}"));
+        add("tool_durability_below", rule().range("percent", 1, 100).example("{\"condition\":\"tool_durability_below\",\"percent\":\"10\"}"));
+        add("dark", rule().range("light", 1, 15).example("{\"condition\":\"dark\",\"light\":\"8\"}"));
+        add("block_tag", rule().require("tag").together("x,y,z")
+            .example("{\"condition\":\"block_tag\",\"tag\":\"minecraft:logs\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"}"));
+        add("site_status", rule().require("site").require("status").choice("status", "active", "depleted", "abandoned")
+            .example("{\"condition\":\"site_status\",\"site\":\"north_mine\",\"status\":\"depleted\"}"));
     }
 
     private ConditionCatalog() {}

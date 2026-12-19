@@ -16,12 +16,16 @@ import java.util.Set;
  * whether a sapling has grown into a log) and extraction-site status.
  */
 public final class MiningConditions {
-    private static final Set<String> CONDITIONS = Set.of("tool_durability_below", "dark", "block_tag", "site_status");
+    static final Set<String> CONDITIONS = Set.of("tool_durability_below", "dark", "block_tag", "site_status");
     private static final int DEFAULT_PERCENT = 10;
     private static final int DEFAULT_DARK_BELOW = 8;
     private static final int MAX_LIGHT = 15;
 
     private MiningConditions() {}
+
+    public static Set<String> names() {
+        return CONDITIONS;
+    }
 
     public static boolean handles(Map<String, String> args) {
         return CONDITIONS.contains(args.get("condition"));

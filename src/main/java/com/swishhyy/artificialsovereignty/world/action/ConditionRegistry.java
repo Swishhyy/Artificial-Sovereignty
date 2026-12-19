@@ -29,6 +29,10 @@ public final class ConditionRegistry {
 
     private ConditionRegistry() {}
 
+    public static java.util.Set<String> names() {
+        return java.util.Set.copyOf(CONDITIONS.keySet());
+    }
+
     private static void register(String name, Condition condition) {
         if (CONDITIONS.put(name, condition) != null) throw new IllegalStateException("Duplicate condition " + name);
     }

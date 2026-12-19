@@ -26,6 +26,10 @@ public final class ConditionChecks {
 
     private ConditionChecks() {}
 
+    public static Set<String> names() {
+        return HANDLED;
+    }
+
     public static boolean handles(Map<String, String> condition) {
         return HANDLED.contains(condition.getOrDefault("condition", ConditionCatalog.DEFAULT));
     }

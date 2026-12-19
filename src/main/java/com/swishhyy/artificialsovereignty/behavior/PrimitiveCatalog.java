@@ -52,17 +52,15 @@ public final class PrimitiveCatalog {
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
-        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).\n"
-            + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
-            + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned).\n"
-            + "  Also hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm.");
-        add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32,\n"
             + "  optional name), block (block ID and position), var (name, equals/at_least, scope), time (from,to day ticks 0-23999,\n"
             + "  0=sunrise, wraps), weather (is=clear/rain/thunder), equipped (item, optional slot mainhand/offhand/head/chest/legs/feet),\n"
             + "  storage_has (storage,item,count; last counted contents), project_complete (project), project_progress (project,\n"
             + "  at_least percent at the last survey), citizens_nearby (radius 1-32, count), in_territory (which=own/foreign/none),\n"
-            + "  at_war (optional king: you declared war), relation (king, status=neutral/peaceful/allied/hostile), emergency, has_task.");
+            + "  at_war (optional king: you declared war), relation (king, status=neutral/peaceful/allied/hostile), emergency, has_task.\n"
+            + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
+            + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned),\n"
+            + "  hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm.");
         add("delegate", "citizen UUID and template ID. Only the King, or an officer of that citizen's department, may delegate;\n"
             + "  delegating straight back to whoever just delegated to you is refused, and each actor may delegate 4 times per minute.");
         add("send_message", "text, optionally king=destination; communication can require travel.");

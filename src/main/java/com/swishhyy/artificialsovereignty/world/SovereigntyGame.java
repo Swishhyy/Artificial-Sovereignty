@@ -734,22 +734,22 @@ public final class SovereigntyGame {
                     }
                     citizen.actionTicks++;
                     var produced = com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.before(action, villager);
-                    var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
-                        : citizen == state.kingBehavior ? SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args)
-                        : com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.measure(state, citizen, villager, action,
-                            () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args));
-                    com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
+                    java.util.function.Supplier<BehaviorInterpreter.Outcome> step =
+                        () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
                     BehaviorInterpreter.Outcome result;
                     try {
                         result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
                             : com.swishhyy.artificialsovereignty.world.behavior.ActionStep.run(state, citizen, villager, action, args,
                                 server.getTickCount(), server.overworld().getGameTime() / 24000L,
-                                () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args));
+                                citizen == state.kingBehavior ? step
+                                    : () -> com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.measure(state, citizen, villager, action, step));
                     } catch (IllegalArgumentException invalid) {
                         // The interpreter records the reason in the work report; the event carries it to the King too.
                         citizen.currentAction = null;
                         actionFailed(server, settings, state, citizen, action, args, invalid.getMessage());
                         throw invalid;
+                    } finally {
+                        com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
                     }
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
@@ -796,6 +796,8 @@ public final class SovereigntyGame {
     private int recruitRoom(KingdomState state) {
         return Math.max(0, Math.min(config.limits().maxVillagersPerKing() - 1 - state.workers.size(),
             config.limits().maxTotalVillagers() - population()));
+    }
+
     /** Throttled action_failure event with the failure's reason when one is known. */
     private void actionFailed(MinecraftServer server, ModConfiguration.King settings, KingdomState state, CitizenState citizen,
                               String action, Map<String, String> args, String reason) {
