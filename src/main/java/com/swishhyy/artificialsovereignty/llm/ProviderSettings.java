@@ -14,12 +14,20 @@ import java.util.Set;
  */
 public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, Integer maxBackoffMillis,
                                Integer requestTimeoutSeconds, Integer unhealthyAfterFailures,
-                               Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings)
+                               Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings,
+                               Integer maxConcurrentRequests, Map<String, Integer> providerConcurrency,
+                               Integer maxResponseTokens, Integer maxContextCharacters,
+                               Map<String, ModelPrice> pricing, String currency)
         implements SettingsFile.Validated {
     public static final String FILE_NAME = "providers.json";
     private static final Set<String> PROVIDERS = Set.of("ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli");
     private static final int MAX_KINGS = 256;
     private static final int MAX_CLI_ARGUMENTS = 32;
+    private static final int MAX_CONCURRENCY = 16;
+    private static final int MIN_RESPONSE_TOKENS = 256, MAX_RESPONSE_TOKENS = 65_536;
+    private static final int MIN_CONTEXT_CHARACTERS = 20_000, MAX_CONTEXT_CHARACTERS = 2_000_000;
+    private static final int MAX_PRICED_MODELS = 256;
+    private static final double MAX_PRICE_PER_MILLION = 10_000;
 
     /** Another provider used while the primary is unhealthy. A CLI fallback needs an explicit argv. */
     public record ProviderReference(String provider, String model, String endpoint, String apiKeyEnvironmentVariable,
@@ -46,10 +54,31 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
         }
     }
 
-    /** Daily budgets of zero mean unlimited. */
-    public record KingPolicy(int dailyRequestBudget, long dailyTokenBudget, ProviderReference fallback) {
+    /**
+     * Daily budgets of zero (or a missing cost budget) mean unlimited. Null overrides use the global value;
+     * a null structuredOutput uses the provider default (on, except openai_compatible).
+     */
+    public record KingPolicy(int dailyRequestBudget, long dailyTokenBudget, ProviderReference fallback,
+                             Double dailyCostBudget, Integer maxResponseTokens, Integer maxContextCharacters,
+                             Boolean structuredOutput) {
         static final KingPolicy UNLIMITED = new KingPolicy(0, 0, null);
+
+        public KingPolicy(int dailyRequestBudget, long dailyTokenBudget, ProviderReference fallback) {
+            this(dailyRequestBudget, dailyTokenBudget, fallback, null, null, null, null);
+        }
+
+        public double costBudget() { return dailyCostBudget == null ? 0 : dailyCostBudget; }
     }
+
+    /** Administrator-entered price of a model in {@code currency} per million tokens; never fetched. */
+    public record ModelPrice(double inputPerMillion, double outputPerMillion) {
+        public double cost(long inputTokens, long outputTokens) {
+            return (Math.max(0, inputTokens) * inputPerMillion + Math.max(0, outputTokens) * outputPerMillion) / 1_000_000.0;
+        }
+    }
+
+    /** Per-request transport limits resolved for one King. */
+    public record RequestOptions(int maxResponseTokens, int maxContextCharacters, boolean structuredOutput) {}
 
     public ProviderSettings {
         if (maxRetries == null) maxRetries = 2;
@@ -59,6 +88,20 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
         if (unhealthyAfterFailures == null) unhealthyAfterFailures = 3;
         if (fallbackCooldownSeconds == null) fallbackCooldownSeconds = 300;
         kings = kings == null ? Map.of() : Map.copyOf(kings);
+        if (maxConcurrentRequests == null) maxConcurrentRequests = 2;
+        providerConcurrency = providerConcurrency == null ? Map.of() : Map.copyOf(providerConcurrency);
+        if (maxResponseTokens == null) maxResponseTokens = 4096;
+        if (maxContextCharacters == null) maxContextCharacters = 200_000;
+        pricing = pricing == null ? Map.of() : Map.copyOf(pricing);
+        if (currency == null) currency = "USD";
+    }
+
+    /** The settings shape before concurrency, context and pricing options existed. */
+    public ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, Integer maxBackoffMillis,
+                            Integer requestTimeoutSeconds, Integer unhealthyAfterFailures,
+                            Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings) {
+        this(maxRetries, baseBackoffMillis, maxBackoffMillis, requestTimeoutSeconds, unhealthyAfterFailures,
+            fallbackCooldownSeconds, kings, null, null, null, null, null, null);
     }
 
     public static ProviderSettings defaults() {
@@ -83,10 +126,61 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
             KingPolicy policy = entry.getValue();
             if (entry.getKey().isBlank() || entry.getKey().length() > 64 || policy == null)
                 throw new IllegalArgumentException("Invalid King provider policy");
-            if (policy.dailyRequestBudget() < 0 || policy.dailyTokenBudget() < 0)
+            if (policy.dailyRequestBudget() < 0 || policy.dailyTokenBudget() < 0 || policy.costBudget() < 0
+                    || !Double.isFinite(policy.costBudget()))
                 throw new IllegalArgumentException("Daily budgets must not be negative");
+            if (policy.maxResponseTokens() != null) requireResponseTokens(policy.maxResponseTokens());
+            if (policy.maxContextCharacters() != null) requireContext(policy.maxContextCharacters());
             if (policy.fallback() != null) policy.fallback().validate();
         }
+        if (maxConcurrentRequests < 1 || maxConcurrentRequests > MAX_CONCURRENCY)
+            throw new IllegalArgumentException("maxConcurrentRequests must be 1-" + MAX_CONCURRENCY);
+        for (var entry : providerConcurrency.entrySet())
+            if (!PROVIDERS.contains(entry.getKey()) || entry.getValue() == null || entry.getValue() < 1 || entry.getValue() > MAX_CONCURRENCY)
+                throw new IllegalArgumentException("providerConcurrency needs provider names " + PROVIDERS + " with limits 1-" + MAX_CONCURRENCY);
+        requireResponseTokens(maxResponseTokens);
+        requireContext(maxContextCharacters);
+        if (pricing.size() > MAX_PRICED_MODELS) throw new IllegalArgumentException("Too many priced models");
+        for (var entry : pricing.entrySet()) {
+            ModelPrice price = entry.getValue();
+            if (entry.getKey().isBlank() || entry.getKey().length() > 128 || price == null
+                    || !validPrice(price.inputPerMillion()) || !validPrice(price.outputPerMillion()))
+                throw new IllegalArgumentException("pricing needs model IDs with inputPerMillion/outputPerMillion 0-" + (int) MAX_PRICE_PER_MILLION);
+        }
+        if (!currency.matches("[A-Za-z]{1,8}")) throw new IllegalArgumentException("currency must be a short label such as USD");
+    }
+
+    private static void requireResponseTokens(int tokens) {
+        if (tokens < MIN_RESPONSE_TOKENS || tokens > MAX_RESPONSE_TOKENS)
+            throw new IllegalArgumentException("maxResponseTokens must be " + MIN_RESPONSE_TOKENS + "-" + MAX_RESPONSE_TOKENS);
+    }
+
+    private static void requireContext(int characters) {
+        if (characters < MIN_CONTEXT_CHARACTERS || characters > MAX_CONTEXT_CHARACTERS)
+            throw new IllegalArgumentException("maxContextCharacters must be " + MIN_CONTEXT_CHARACTERS + "-" + MAX_CONTEXT_CHARACTERS);
+    }
+
+    private static boolean validPrice(double value) {
+        return Double.isFinite(value) && value >= 0 && value <= MAX_PRICE_PER_MILLION;
+    }
+
+    /** Concurrent requests allowed to one provider endpoint, or the global limit when none is set for that provider. */
+    public int concurrencyFor(String provider) {
+        return Math.min(maxConcurrentRequests, providerConcurrency.getOrDefault(provider, maxConcurrentRequests));
+    }
+
+    public RequestOptions options(ModConfiguration.King king) {
+        KingPolicy policy = policy(king.id());
+        return new RequestOptions(
+            policy.maxResponseTokens() == null ? maxResponseTokens : policy.maxResponseTokens(),
+            policy.maxContextCharacters() == null ? maxContextCharacters : policy.maxContextCharacters(),
+            policy.structuredOutput() == null ? !king.provider().equals("openai_compatible") : policy.structuredOutput());
+    }
+
+    /** Estimated cost of one exchange, or zero when the administrator has not priced the model. */
+    public double cost(String model, long inputTokens, long outputTokens) {
+        ModelPrice price = pricing.get(model);
+        return price == null ? 0 : price.cost(inputTokens, outputTokens);
     }
 
     public RetryPolicy retryPolicy() {

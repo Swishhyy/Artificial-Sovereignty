@@ -70,6 +70,8 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::relevant);
         register("equipment", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_EQUIPMENT,
             com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::equipment);
+        register("offline work (estimates are not goods)", 900, context -> context.kingdom().simulation == null ? null
+            : context.kingdom().simulation.render());
     }
 
     private ObservationSections() {}

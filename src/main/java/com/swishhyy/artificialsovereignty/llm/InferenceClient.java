@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class InferenceClient {
     private static final int MAX_RESPONSE_BYTES = 2_000_000;
+    private static final int MAX_MODEL_LIST_BYTES = 1_000_000;
     /**
      * Blocking provider work (CLI processes and their stream pumps, retry delays) runs here, never on the
      * common pool: a CLI call blocks in waitFor while its own pumps must still run. Concurrency is bounded
@@ -41,82 +42,98 @@ public final class InferenceClient {
     /** A negative token count means the provider did not report usage. */
     public record Result(String text, long inputTokens, long outputTokens) {}
 
-    public CompletableFuture<Result> request(ModConfiguration.King king, String system, String user, Duration timeout) {
+    public CompletableFuture<Result> request(ModConfiguration.King king, String system, String user, Duration timeout,
+                                             ProviderSettings.RequestOptions options) {
         if (!king.enabled()) return CompletableFuture.failedFuture(
             new IllegalArgumentException("King is disabled"));
-        if (system == null || user == null || system.length() > 100_000 || user.length() > 100_000) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Prompt too large or missing"));
+        if (system == null || user == null || system.length() + user.length() > options.maxContextCharacters()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Prompt missing or above maxContextCharacters"));
         }
         return switch (king.provider()) {
-            case "ollama" -> sendJson(king, "/api/chat", ollamaBody(king, system, user), "ollama", timeout);
+            case "ollama" -> post(king, "/api/chat", ollamaBody(king, system, user, options), "ollama", timeout);
             case "openai", "openai_compatible" ->
-                sendJson(king, "/chat/completions", openAiBody(king, system, user), "openai", timeout);
+                post(king, "/chat/completions", openAiBody(king, system, user, options), "openai", timeout);
             case "anthropic" ->
-                sendJson(king, "/v1/messages", anthropicBody(king, system, user), "anthropic", timeout);
+                post(king, "/v1/messages", anthropicBody(king, system, user, options), "anthropic", timeout);
             case "gemini" ->
-                sendJson(king, "/v1beta/models/" + encodePath(king.model()) + ":generateContent",
-                    geminiBody(system, user), "gemini", timeout);
+                post(king, "/v1beta/models/" + encodePath(king.model()) + ":generateContent",
+                    geminiBody(system, user, options), "gemini", timeout);
             case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user, timeout), -1, -1), BLOCKING_IO);
             default -> CompletableFuture.failedFuture(
                 new IllegalArgumentException("Unsupported provider: " + king.provider()));
         };
     }
 
-    private CompletableFuture<Result> sendJson(ModConfiguration.King king, String suffix,
-                                               JsonObject body, String format, Duration timeout) {
+    /** Lists the models the King's administrator-configured endpoint offers; bounded and filtered by {@link ModelList}. */
+    public CompletableFuture<List<String>> listModels(ModConfiguration.King king, Duration timeout) {
         try {
-            URI base = URI.create(king.endpoint());
-            if (!"http".equals(base.getScheme()) && !"https".equals(base.getScheme())) {
-                throw new IllegalArgumentException("Only HTTP(S) endpoints are allowed");
-            }
-            // Admin-controlled endpoint base. Do not allow model-controlled URLs.
-            String url = king.endpoint().replaceAll("/+$", "") + suffix;
-            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(timeout)
-                .header("Content-Type", "application/json");
-            String secretVariable = king.apiKeyEnvironmentVariable();
-            String secret = secretVariable == null || secretVariable.isBlank()
-                ? null : System.getenv(secretVariable);
-            if (!format.equals("ollama")) {
-                if ((secret == null || secret.isBlank()) && !king.provider().equals("openai_compatible")) {
-                    throw new IllegalArgumentException(
-                        "Missing provider key environment variable for King: " + king.id());
-                }
-                switch (format) {
-                    case "anthropic" -> {
-                        request.header("x-api-key", secret);
-                        request.header("anthropic-version", "2023-06-01");
-                    }
-                    case "gemini" -> request.header("x-goog-api-key", secret);
-                    default -> { if (secret != null && !secret.isBlank()) request.header("Authorization", "Bearer " + secret); }
-                }
-            }
-            return http.sendAsync(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(),
-                HttpResponse.BodyHandlers.ofInputStream())
-                .thenApply(response -> {
-                    try (var stream = response.body()) {
-                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                            throw new ProviderHttpException(response.statusCode());
-                        }
-                        byte[] result = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
-                        if (result.length > MAX_RESPONSE_BYTES) throw new IllegalArgumentException("Provider response too large");
-                        return extract(format, new String(result, StandardCharsets.UTF_8));
-                    } catch (IOException exception) {
-                        throw new CompletionException(exception);
-                    }
-                }).orTimeout(timeout.plus(EXCHANGE_GRACE).toMillis(), TimeUnit.MILLISECONDS);
+            HttpRequest.Builder request = authorized(king, ModelList.path(king.provider()), timeout);
+            return exchange(request.GET().build(), MAX_MODEL_LIST_BYTES, timeout)
+                .thenApply(body -> ModelList.parse(king.provider(), body));
         } catch (RuntimeException exception) {
             return CompletableFuture.failedFuture(exception);
         }
     }
 
-    private static Result extract(String format, String body) {
+    private CompletableFuture<Result> post(ModConfiguration.King king, String suffix,
+                                           JsonObject body, String format, Duration timeout) {
+        try {
+            HttpRequest.Builder request = authorized(king, suffix, timeout).header("Content-Type", "application/json");
+            return exchange(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), MAX_RESPONSE_BYTES, timeout)
+                .thenApply(text -> extract(format, text));
+        } catch (RuntimeException exception) {
+            return CompletableFuture.failedFuture(exception);
+        }
+    }
+
+    /** A request to the administrator-controlled endpoint base with the provider's authentication header. */
+    private static HttpRequest.Builder authorized(ModConfiguration.King king, String suffix, Duration timeout) {
+        URI base = URI.create(king.endpoint());
+        if (!"http".equals(base.getScheme()) && !"https".equals(base.getScheme())) {
+            throw new IllegalArgumentException("Only HTTP(S) endpoints are allowed");
+        }
+        // Admin-controlled endpoint base. Do not allow model-controlled URLs.
+        String url = king.endpoint().replaceAll("/+$", "") + suffix;
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url)).timeout(timeout);
+        if (king.provider().equals("ollama")) return request;
+        String secretVariable = king.apiKeyEnvironmentVariable();
+        String secret = secretVariable == null || secretVariable.isBlank() ? null : System.getenv(secretVariable);
+        if ((secret == null || secret.isBlank()) && !king.provider().equals("openai_compatible")) {
+            throw new IllegalArgumentException("Missing provider key environment variable for King: " + king.id());
+        }
+        switch (king.provider()) {
+            case "anthropic" -> {
+                request.header("x-api-key", secret);
+                request.header("anthropic-version", "2023-06-01");
+            }
+            case "gemini" -> request.header("x-goog-api-key", secret);
+            default -> { if (secret != null && !secret.isBlank()) request.header("Authorization", "Bearer " + secret); }
+        }
+        return request;
+    }
+
+    private CompletableFuture<String> exchange(HttpRequest request, int maxBytes, Duration timeout) {
+        return http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+            .thenApply(response -> {
+                try (var stream = response.body()) {
+                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                        throw new ProviderHttpException(response.statusCode());
+                    }
+                    byte[] result = stream.readNBytes(maxBytes + 1);
+                    if (result.length > maxBytes) throw new IllegalArgumentException("Provider response too large");
+                    return new String(result, StandardCharsets.UTF_8);
+                } catch (IOException exception) {
+                    throw new CompletionException(exception);
+                }
+            }).orTimeout(timeout.plus(EXCHANGE_GRACE).toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    public static Result extract(String format, String body) {
         try {
             JsonObject result = JsonParser.parseString(body).getAsJsonObject();
             String content = switch (format) {
                 case "ollama" -> result.getAsJsonObject("message").get("content").getAsString();
-                case "anthropic" -> result.getAsJsonArray("content").get(0).getAsJsonObject()
-                    .get("text").getAsString();
+                case "anthropic" -> anthropicContent(result.getAsJsonArray("content"));
                 case "gemini" -> result.getAsJsonArray("candidates").get(0).getAsJsonObject()
                     .getAsJsonObject("content").getAsJsonArray("parts").get(0)
                     .getAsJsonObject().get("text").getAsString();
@@ -137,27 +154,62 @@ public final class InferenceClient {
         }
     }
 
+    /** The forced decision tool's input when structured output was requested, otherwise the first text block. */
+    private static String anthropicContent(JsonArray blocks) {
+        for (var block : blocks) {
+            JsonObject item = block.getAsJsonObject();
+            if (item.has("type") && "tool_use".equals(item.get("type").getAsString()) && item.has("input")
+                    && item.get("input").isJsonObject()) return item.getAsJsonObject("input").toString();
+        }
+        for (var block : blocks) {
+            JsonObject item = block.getAsJsonObject();
+            if (item.has("text")) return item.get("text").getAsString();
+        }
+        throw new IllegalArgumentException("Anthropic response has no text or tool input");
+    }
+
     private static long tokens(JsonObject object, String key) {
         if (object == null || !object.has(key)) return -1;
         try { return Math.max(0, object.get(key).getAsLong()); }
         catch (RuntimeException ignored) { return -1; }
     }
 
-    private static final int OLLAMA_CONTEXT_TOKENS = 16384;
+    /** Ollama's default window silently truncates the multi-thousand-token system prompt, so it is never below this. */
+    private static final int OLLAMA_MIN_CONTEXT_TOKENS = 16384;
+    /** Context sizes round up to this step so a growing observation does not reload the model on every request. */
+    private static final int OLLAMA_CONTEXT_STEP = 8192;
+    private static final int OLLAMA_MAX_CONTEXT_TOKENS = 131_072;
 
-    private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user) {
-        JsonObject root = openAiBody(king, system, user);
+    public static int ollamaContextTokens(int promptCharacters, int maxResponseTokens) {
+        long needed = ProviderUsage.estimateTokens(promptCharacters) + maxResponseTokens;
+        long rounded = (needed + OLLAMA_CONTEXT_STEP - 1) / OLLAMA_CONTEXT_STEP * OLLAMA_CONTEXT_STEP;
+        return (int) Math.min(OLLAMA_MAX_CONTEXT_TOKENS, Math.max(OLLAMA_MIN_CONTEXT_TOKENS, rounded));
+    }
+
+    private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user, ProviderSettings.RequestOptions limits) {
+        JsonObject root = messages(king, system, user);
         root.addProperty("stream", false);
-        root.addProperty("format", "json");
+        if (limits.structuredOutput()) root.addProperty("format", "json");
         JsonObject options = new JsonObject();
-        options.addProperty("num_predict", 4096);
-        // Ollama's default window silently truncates the multi-thousand-token system prompt.
-        options.addProperty("num_ctx", OLLAMA_CONTEXT_TOKENS);
+        options.addProperty("num_predict", limits.maxResponseTokens());
+        options.addProperty("num_ctx", ollamaContextTokens(system.length() + user.length(), limits.maxResponseTokens()));
         root.add("options", options);
         return root;
     }
 
-    private static JsonObject openAiBody(ModConfiguration.King king, String system, String user) {
+    public static JsonObject openAiBody(ModConfiguration.King king, String system, String user, ProviderSettings.RequestOptions options) {
+        JsonObject root = messages(king, system, user);
+        // OpenAI's current models take max_completion_tokens; compatible servers (llama.cpp, vLLM, LM Studio) take max_tokens.
+        root.addProperty(king.provider().equals("openai") ? "max_completion_tokens" : "max_tokens", options.maxResponseTokens());
+        if (options.structuredOutput()) {
+            JsonObject format = new JsonObject();
+            format.addProperty("type", "json_object");
+            root.add("response_format", format);
+        }
+        return root;
+    }
+
+    private static JsonObject messages(ModConfiguration.King king, String system, String user) {
         JsonObject root = new JsonObject();
         root.addProperty("model", king.model());
         JsonArray messages = new JsonArray();
@@ -174,18 +226,36 @@ public final class InferenceClient {
         return message;
     }
 
-    private static JsonObject anthropicBody(ModConfiguration.King king, String system, String user) {
+    static final String DECISION_TOOL = "submit_decision";
+
+    public static JsonObject anthropicBody(ModConfiguration.King king, String system, String user, ProviderSettings.RequestOptions options) {
         JsonObject root = new JsonObject();
         root.addProperty("model", king.model());
-        root.addProperty("max_tokens", 4096);
+        root.addProperty("max_tokens", options.maxResponseTokens());
         root.addProperty("system", system);
         JsonArray messages = new JsonArray();
         messages.add(message("user", user));
         root.add("messages", messages);
+        if (options.structuredOutput()) {
+            // A forced tool call returns the decision as a parsed JSON object; its fields stay optional and open.
+            JsonObject schema = new JsonObject();
+            schema.addProperty("type", "object");
+            JsonObject tool = new JsonObject();
+            tool.addProperty("name", DECISION_TOOL);
+            tool.addProperty("description", "Submit your decision as the single JSON object described in the system prompt.");
+            tool.add("input_schema", schema);
+            JsonArray tools = new JsonArray();
+            tools.add(tool);
+            root.add("tools", tools);
+            JsonObject choice = new JsonObject();
+            choice.addProperty("type", "tool");
+            choice.addProperty("name", DECISION_TOOL);
+            root.add("tool_choice", choice);
+        }
         return root;
     }
 
-    private static JsonObject geminiBody(String system, String user) {
+    private static JsonObject geminiBody(String system, String user, ProviderSettings.RequestOptions options) {
         JsonObject root = new JsonObject();
         JsonObject systemContent = new JsonObject();
         JsonArray systemParts = new JsonArray();
@@ -205,8 +275,8 @@ public final class InferenceClient {
         contents.add(content);
         root.add("contents", contents);
         JsonObject generation = new JsonObject();
-        generation.addProperty("maxOutputTokens", 4096);
-        generation.addProperty("responseMimeType", "application/json");
+        generation.addProperty("maxOutputTokens", options.maxResponseTokens());
+        if (options.structuredOutput()) generation.addProperty("responseMimeType", "application/json");
         root.add("generationConfig", generation);
         return root;
     }

@@ -58,6 +58,10 @@ public final class CitizenState {
     public Integer loyalty;
     public String favouriteFood;
     public java.util.List<String> history;
+    /** Game time up to which this citizen's work is measured or estimated; -1 until first seen. */
+    public long lastSimulatedTick = -1;
+    /** Game time of the last loaded step in this session; 0 means none yet, so no work time is measured. */
+    public transient long lastLoadedStepTick;
 
     public void assign(String template) {
         assign(template, null);

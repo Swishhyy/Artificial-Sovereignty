@@ -155,5 +155,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger() {
         if (knowledgeLedger == null) knowledgeLedger = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger();
         return knowledgeLedger;
+    /** Measured production rates, estimated (pending) and settled offline transactions; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation;
+
+    public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation() {
+        if (simulation == null) simulation = new com.swishhyy.artificialsovereignty.simulation.SimulationLedger();
+        return simulation;
     }
 }
