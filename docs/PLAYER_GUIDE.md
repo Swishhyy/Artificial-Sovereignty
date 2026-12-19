@@ -43,7 +43,7 @@ of the King villager, in the same dimension, and not be in spectator mode.
 
 | Command | Effect |
 |---|---|
-| `trade <offer>` | Takes the offer's price from you and gives you its goods, as the offer lists. The King must not be hostile to you. |
+| `trade <offer>` | Takes the offer's price from you and gives you its goods, as the offer lists. The King must not be hostile to you. The goods go only into your 36 main inventory slots, never armor, off-hand or hidden slots; without room there the trade fails and nothing moves. |
 | `deliver <contract>` | Gives the King everything the contract asks for and gives you its whole reward. The King must not be hostile to you. |
 | `donate <item> <count>` | Gives the King exactly that many of the item, for example `@king_1 donate oak_log 32`. At most 2304 at a time. |
 | `donate` | Gives the King the whole plain stack in your main hand, under the same rules as `donate <item> <count>` (spectators cannot donate). |

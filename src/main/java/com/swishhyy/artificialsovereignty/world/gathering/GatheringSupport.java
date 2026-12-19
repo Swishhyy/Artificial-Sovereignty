@@ -30,8 +30,8 @@ public final class GatheringSupport {
     private GatheringSupport() {}
 
     public static Identifier id(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
-        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+        // RegistryIds uses tryParse: a malformed ID must fail one step, not end the citizen's behavior.
+        return com.swishhyy.artificialsovereignty.world.crafting.RegistryIds.id(value);
     }
 
     public static Item item(String value) {

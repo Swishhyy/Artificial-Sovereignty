@@ -6,8 +6,8 @@ Citizens can light and use portals, gather in other dimensions and find strongho
 
 | Action | Arguments / effect |
 |---|---|
-| light_portal | Remembered position or x,y,z (dx/dy/dz offsets allowed): the interior air block, or a frame block next to it. The given block and its six neighbours are tried. Vanilla `PortalShape` detection must find a complete, empty obsidian frame (either axis, any vanilla size). The citizen walks within 3 blocks, then the portal opens. A carried `flint_and_steel` loses one durability (Unbreaking applies, and it can break); otherwise one `fire_charge` is used. |
-| use_portal | Optional x,y,z of a lit portal block, else the nearest loaded portal block within `radius` 1-16 (default 8). The citizen walks in and vanilla moves it to the other dimension. Succeeds once the citizen is found in a different dimension. |
+| light_portal | Remembered position or x,y,z (dx/dy/dz offsets allowed): the interior air block, or a frame block next to it. The given block and its six neighbours are tried. Vanilla `PortalShape` detection must find a complete, empty obsidian frame (either axis, any vanilla size). The citizen walks within 3 blocks, then the portal opens. A carried `flint_and_steel` loses one durability (Unbreaking applies, and it can break); otherwise one `fire_charge` is used. Every block of the opening must be editable by the kingdom (claim, protected areas, other claims), not only the given one; otherwise nothing is lit or spent. |
+| use_portal | Optional x,y,z of a lit portal block, else the nearest loaded portal block within `radius` 1-16 (default 8). The search reads block by block only the chunk sections whose palette can hold a portal block, so a failed search is cheap. The citizen walks in and vanilla moves it to the other dimension. Succeeds once the citizen is found in a different dimension. |
 
 Both refuse a position more than 16 blocks from the citizen before reading it, so coordinates cannot be used to probe distant blocks.
 
@@ -72,7 +72,7 @@ The King sees two new observation sections:
 - `citizens abroad`: each loaded citizen outside the home dimension, with dimension, position, health, carried item count, lava within 4 blocks and the creatures in line of sight within 16 blocks by type (hostile ones marked). At most 1200 characters.
 - `ender eye bearings`: the last 12 throws, newest first.
 
-`travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`.
+`travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`. `collect_items` only picks up items where the kingdom may edit; outside the King's claim that currently means nowhere (see the known limit in [the audit status](development/AUDIT_2026-12-19.md)).
 
 ### dimensions.json
 

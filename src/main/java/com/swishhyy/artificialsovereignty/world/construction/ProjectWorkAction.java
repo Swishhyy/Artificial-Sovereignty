@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BlockItem;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -46,22 +45,25 @@ public final class ProjectWorkAction implements WorldAction {
         boolean surveyed = ProjectSurvey.survey(level, project, StorageAccess.day(context));
         List<Target> targets = project.targets();
         List<Target> open = new ArrayList<>();
+        int forbidden = 0;
         for (Target target : targets) {
             BlockPos pos = ProjectSurvey.pos(target);
             BlockItem item = Sites.projectItem(target.item());
             // Unsupported positions wait for the blocks below or beside them instead of stalling the queue.
-            if (item != null && GatheringSupport.loaded(level, pos) && !ProjectSurvey.isPlaced(level, target)
-                && !ProjectSurvey.isObstructed(level, target) && BlockPlacer.canStand(level, pos, item, target.facing()))
-                open.add(target);
+            if (item == null || !GatheringSupport.loaded(level, pos) || ProjectSurvey.isPlaced(level, target)
+                || ProjectSurvey.isObstructed(level, target) || !BlockPlacer.canStand(level, pos, item, target.facing())) continue;
+            // Positions in a protected area or another claim are skipped, not retried forever.
+            if (context.mayEdit().test(pos)) open.add(target);
+            else forbidden++;
         }
         if (open.isEmpty()) {
             project.reservations().release(holder);
             if (surveyed && project.placed == project.total()) return ScaffoldWork.dismantle(context, project);
-            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported or unloaded."
-                + " prepare_site clears obstructions and fills foundations.");
+            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported or unloaded"
+                + (forbidden > 0 ? ", and " + forbidden + " open positions lie where the kingdom may not build (protected area or another claim)" : "")
+                + ". prepare_site clears obstructions and fills foundations.");
         }
-        // Lowest layer first, so floors and walls go up before what rests on them.
-        open.sort(Comparator.comparingInt(Target::y).thenComparingInt(Target::index));
+        open.sort(BuildOrder.carriedFirst(item -> PhysicalInventory.count(context.actor().getInventory(), Sites.projectItem(item)) > 0));
         int index = project.reservations().reserve(holder, open.stream().map(Target::index).toList(), context.server().overworld().getGameTime());
         // Other builders hold every open position; their leases end within LEASE_TICKS, below the runtime's step cap.
         if (index < 0) return Outcome.RUNNING;

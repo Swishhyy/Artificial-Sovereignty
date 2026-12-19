@@ -61,7 +61,7 @@ Templates test military state with `check_condition`: `condition=alert` succeeds
 - Each shot removes one arrow from the citizen's own inventory. The arrow is spawned with vanilla `ProjectileUtil.getMobArrow`, so tipped and spectral arrows keep their effects. Aim follows the skeleton's trajectory (velocity 1.6, normal-difficulty spread).
 - Arrows can be picked up after landing, since they came from a real inventory.
 - The bow or crossbow loses 1 durability per shot. Infinity does not save arrows, and crossbow multishot and piercing are not modelled.
-- Before releasing, the shooter holds fire if any entity it may not attack crosses the straight line to the target. Arrows fly in an arc and can miss, so a stray arrow can still hit something behind the target. That is vanilla projectile behaviour.
+- Before releasing, the shooter holds fire if any entity it may not attack crosses the straight line to the target. Arrows fly in an arc and can miss. A stray arrow that hits anyone the shooter's kingdom may not attack (a player it is not hostile to, a creative or spectator player, anyone in a protected area, a neutral kingdom's citizen, animals) deals no damage. With `friendlyFire` on, own and allied citizens can still be hit. Limit: an arrow still in flight when its chunk unloads and reloads is no longer tracked and only the friendly-fire rule applies to it.
 
 ## Squads and war: the `military` decision field
 

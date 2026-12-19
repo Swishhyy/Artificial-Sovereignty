@@ -16,6 +16,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -61,8 +64,31 @@ public final class StorageAccess {
 
     /** The container there if its chunk is loaded, without walking or recording anything. */
     public static Container peek(ServerLevel level, StorageSite site) {
-        BlockPos pos = pos(site);
-        return GatheringSupport.loaded(level, pos) && level.getBlockEntity(pos) instanceof Container container ? container : null;
+        return containerAt(level, pos(site));
+    }
+
+    /** True when both positions open the same container: the same block, or the two halves of one double chest. */
+    public static boolean sameContainer(ServerLevel level, BlockPos first, BlockPos second) {
+        if (first.equals(second)) return true;
+        if (!GatheringSupport.loaded(level, first)) return false;
+        BlockState state = level.getBlockState(first);
+        return state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+            && ChestBlock.getConnectedBlockPos(first, state).equals(second);
+    }
+
+    /**
+     * The container at a loaded position, or null. A chest joined to a loaded neighbour is the combined 54-slot
+     * double chest, as a player opening either half sees it; an unloaded other half leaves just this half.
+     */
+    public static Container containerAt(ServerLevel level, BlockPos pos) {
+        if (!GatheringSupport.loaded(level, pos)) return null;
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock chest && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+            && GatheringSupport.loaded(level, ChestBlock.getConnectedBlockPos(pos, state))) {
+            Container combined = ChestBlock.getContainer(chest, state, level, pos, true);
+            if (combined != null) return combined;
+        }
+        return level.getBlockEntity(pos) instanceof Container container ? container : null;
     }
 
     /** Walks within reach of the storage; FAILURE with a report when it is unloaded, too far or not editable. */

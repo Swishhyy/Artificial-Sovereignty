@@ -14,7 +14,7 @@ public final class RegistryIds {
     public static Identifier id(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
         Identifier id = Identifier.tryParse(value.contains(":") ? value : "minecraft:" + value);
-        if (id == null) throw new IllegalArgumentException("Malformed identifier " + value);
+        if (id == null) throw new IllegalArgumentException("malformed item or block ID '" + value + "'; IDs are lowercase, e.g. oak_log or minecraft:stone");
         return id;
     }
 

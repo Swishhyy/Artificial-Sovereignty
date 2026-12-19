@@ -160,6 +160,7 @@ public final class Engagement {
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         Projectile.spawnProjectileUsingShoot(arrow, level, ammo, dx, dy + horizontal * arrow.getTrajectoryCorrectionFactor(), dz,
             SHOT_VELOCITY, SHOT_INACCURACY);
+        FriendlyFireGuard.track(arrow, context.mayAttack());
         weapon.hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
         actor.getInventory().setChanged();
         return Outcome.SUCCESS;

@@ -47,18 +47,22 @@ final class DepartmentBudget {
             || kingdom.construction == null) return false;
         Integer x = number(arguments.get("x")), y = number(arguments.get("y")), z = number(arguments.get("z"));
         if (x == null || y == null || z == null) return remembered(kingdom, citizen, actor);
-        String dimension = Sites.dimension((ServerLevel) actor.level());
-        return kingdom.construction.storage().sites.values().stream()
-            .anyMatch(site -> site.x == x && site.y == y && site.z == z && site.dimension.equals(dimension));
+        return registered(kingdom, actor, new net.minecraft.core.BlockPos(x, y, z));
     }
 
     /** transfer_items at the remembered block (no offsets) withdraws from storage when that block is registered. */
     private static boolean remembered(KingdomState kingdom, CitizenState citizen, Villager actor) {
         if (citizen.targetBlock == null) return false;
-        var target = net.minecraft.core.BlockPos.of(citizen.targetBlock);
-        String dimension = Sites.dimension((ServerLevel) actor.level());
-        return kingdom.construction.storage().sites.values().stream().anyMatch(site -> site.x == target.getX()
-            && site.y == target.getY() && site.z == target.getZ() && site.dimension.equals(dimension));
+        return registered(kingdom, actor, net.minecraft.core.BlockPos.of(citizen.targetBlock));
+    }
+
+    /** Either half of a registered double chest counts, since transfer_items opens the whole chest from both. */
+    private static boolean registered(KingdomState kingdom, Villager actor, net.minecraft.core.BlockPos pos) {
+        ServerLevel level = (ServerLevel) actor.level();
+        String dimension = Sites.dimension(level);
+        return kingdom.construction.storage().sites.values().stream().anyMatch(site -> site.dimension.equals(dimension)
+            && com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.sameContainer(level,
+                com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.pos(site), pos));
     }
 
     private static Integer number(String value) {
