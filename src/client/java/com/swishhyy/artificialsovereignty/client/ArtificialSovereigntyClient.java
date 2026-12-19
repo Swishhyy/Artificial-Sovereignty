@@ -57,6 +57,7 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             AppearanceBook.clear();
             CitizenAppearance.clear();
+            AdminPanelState.clear();
         }));
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(ArtificialSovereignty.id("citizen_skins"),
             (ResourceManagerReloadListener) manager -> CitizenAppearance.clear());

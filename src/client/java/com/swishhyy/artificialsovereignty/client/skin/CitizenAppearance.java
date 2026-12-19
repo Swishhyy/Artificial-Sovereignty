@@ -24,7 +24,13 @@ import java.util.UUID;
  * variants, held in a bounded client-only GPU texture cache. Call only on the client thread.
  */
 public final class CitizenAppearance {
-    private static final int CACHE_LIMIT = 256;
+    /**
+     * One generated skin per tracked citizen the client knows about, so the visible population fits and
+     * textures are not rebuilt every frame. A citizen switching between armed and unarmed, or changing
+     * armor, uses another key; the least recently drawn skins are released first.
+     */
+    // shortcut: fixed at the appearance book's size (about 16 MB of 64x64 RGBA); make it adaptive if more than ~1000 managed villagers are ever in view.
+    private static final int CACHE_LIMIT = AppearanceBook.ENTRY_LIMIT;
     /** How strongly the kingdom's primary color pulls each citizen's own cloth color. */
     private static final double KINGDOM_WEIGHT = 0.65;
     private static final int OPAQUE = 0xff000000;
