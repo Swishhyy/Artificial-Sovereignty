@@ -43,6 +43,10 @@ public final class ActionRegistry {
         register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
         register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
         register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
+        register("build_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(false));
+        register("repair_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(true));
+        register("haul", new com.swishhyy.artificialsovereignty.world.logistics.HaulAction());
+        register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
     }
 
     private ActionRegistry() {}

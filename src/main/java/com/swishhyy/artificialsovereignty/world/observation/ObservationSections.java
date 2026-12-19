@@ -25,6 +25,12 @@ public final class ObservationSections {
         register("food", 600, FoodSection::render);
         register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
+        register("construction", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_PROJECT_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::projects);
+        register("blueprint materials", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_MATERIAL_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::blueprintMaterials);
+        register("storage", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_STORAGE_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::storage);
     }
 
     private ObservationSections() {}

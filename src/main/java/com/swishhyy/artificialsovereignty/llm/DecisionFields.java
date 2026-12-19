@@ -18,6 +18,8 @@ public final class DecisionFields {
         register(new PlacesField());
         register(new com.swishhyy.artificialsovereignty.management.TasksField());
         register(new com.swishhyy.artificialsovereignty.management.DepartmentsField());
+        register(new com.swishhyy.artificialsovereignty.construction.ProjectsField());
+        register(new com.swishhyy.artificialsovereignty.logistics.StorageField());
     }
 
     private DecisionFields() {}

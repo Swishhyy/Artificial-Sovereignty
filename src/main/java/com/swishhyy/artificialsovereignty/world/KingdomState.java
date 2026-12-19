@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Construction projects and registered storage; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction;
+
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction() {
+        if (construction == null) construction = new com.swishhyy.artificialsovereignty.construction.ConstructionRecords();
+        return construction;
+    }
 }

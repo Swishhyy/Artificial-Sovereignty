@@ -2,6 +2,7 @@ package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
+import com.swishhyy.artificialsovereignty.construction.Orientation;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
 import net.minecraft.core.BlockPos;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Map;
@@ -292,6 +294,7 @@ final class WorldActions {
                 return Outcome.FAILURE;
             }
         } else {
+            if (args.containsKey("facing")) state = state.trySetValue(BlockStateProperties.HORIZONTAL_FACING, direction);
             if (!state.canSurvive(level, pos) || !level.setBlock(pos, state, 3)) return Outcome.FAILURE;
         }
         PhysicalInventory.take(actor.getInventory(), item, 1);
@@ -430,7 +433,9 @@ final class WorldActions {
         BlockPos anchor = position(args);
         if (citizen.blueprintIndex >= blueprint.blocks().size()) { citizen.blueprintIndex = 0; return Outcome.SUCCESS; }
         var placement = blueprint.blocks().get(citizen.blueprintIndex);
-        BlockPos pos = anchor.offset(placement.x(), placement.y(), placement.z());
+        Orientation orientation = Orientation.parse(args.get("rotation"), args.get("mirror"));
+        int[] offset = orientation.offset(placement.x(), placement.z());
+        BlockPos pos = anchor.offset(offset[0], placement.y(), offset[1]);
         if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
         Item requested = item(placement.item());
         if (!(requested instanceof BlockItem blockItem)) return Outcome.FAILURE;
@@ -438,8 +443,11 @@ final class WorldActions {
             citizen.blueprintIndex++;
             return Outcome.RUNNING;
         }
-        Outcome result = place(Map.of("x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()),
+        Map<String, String> placeArgs = new HashMap<>(Map.of("x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()),
             "z", Integer.toString(pos.getZ()), "item", placement.item()));
+        if (placement.facing() != null || !orientation.equals(Orientation.NONE))
+            placeArgs.put("facing", orientation.facing(placement.facing() == null ? "north" : placement.facing()));
+        Outcome result = place(placeArgs);
         if (result == Outcome.SUCCESS) {
             citizen.blueprintIndex++;
             citizen.actionTicks = 0;

@@ -44,7 +44,8 @@ public final class PrimitiveCatalog {
         add("equip", "item ID, equips from inventory into empty main hand.");
         add("unequip", "return the main hand item to inventory.");
         add("build", "blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,\n"
-            + "  x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.");
+            + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
+            + "  (clockwise) and mirror=none/x/z turn positions and facings. Builds one physical block per step; no creative resources.");
         add("eat", "consume bread and recover.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; only permitted hostile targets; approaches and attacks in melee.");
@@ -79,6 +80,13 @@ public final class PrimitiveCatalog {
         add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
         add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
             + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
+        add("build_project", "project ID. Places the project's missing blocks one per step from inventory, reserving each position\n"
+            + "  so builders never collide; fetches missing items (up to 16) from the project's storage. Succeeds when complete.\n"
+            + "  Doors and beds are not placed by projects (use place_block).");
+        add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
+        add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64. Walks to the source, takes the items\n"
+            + "  (reserved against other workers), carries them to the target and deposits. Fails if the target is full.");
+        add("inventory_storage", "name=<storage>. Walks to the registered storage and records its contents for the storage section.");
     }
 
     private PrimitiveCatalog() {}
