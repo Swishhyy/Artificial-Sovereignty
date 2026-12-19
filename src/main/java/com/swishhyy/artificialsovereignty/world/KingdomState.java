@@ -19,7 +19,6 @@ public final class KingdomState {
     public String objective = "";
     public String memory = "";
     public Chronicle chronicle = new Chronicle();
-    public String history = "";
     public String knowledgeNotes = "";
     public boolean collapsed;
     public long lastUpkeepDay = -1;

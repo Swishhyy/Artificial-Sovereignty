@@ -17,7 +17,7 @@ final class ProviderCommands {
     private ProviderCommands() {}
 
     static int health(SovereigntyGame game, CommandSourceStack source, String kingId) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         ModConfiguration.King king = find(game, source, kingId);
         if (king == null) return 0;
         source.sendSuccess(() -> Component.literal("King " + kingId + " provider health\n" + game.providers().healthReport(king)), false);
@@ -26,7 +26,7 @@ final class ProviderCommands {
 
     /** Spends one small request on the primary provider; never retried, never counted against daily budgets. */
     static int test(SovereigntyGame game, CommandSourceStack source, String kingId) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         ModConfiguration.King king = find(game, source, kingId);
         if (king == null) return 0;
         source.sendSuccess(() -> Component.literal("Testing " + king.provider() + "/" + king.model() + " for King " + kingId + "..."), false);
@@ -47,7 +47,7 @@ final class ProviderCommands {
      * administrator still confirms the change and its validation.
      */
     static int models(SovereigntyGame game, CommandSourceStack source, String kingId) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         ModConfiguration.King king = find(game, source, kingId);
         if (king == null) return 0;
         game.providers().discoverModels(king).whenComplete((models, failure) ->

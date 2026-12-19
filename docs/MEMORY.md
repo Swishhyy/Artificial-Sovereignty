@@ -21,7 +21,7 @@ Classification is by event category (`memory/EventImportance`):
 
 - **Critical**: `king_death`, `succession`, `starvation`, `state_recovered`, `treaty_broken`, and `war` or any category starting with `war_`.
 - **Routine**: `observation`, `action_failure`, `behavior_notice`, `behavior_finished`, `behavior_stopped`, `decision`, `decision_correction`, `damage`, `territory_activity`, `visitor`, `shortage`, `tax`, `donation`, `llm_error`, `template`, `assignment_skipped`.
-- **Notable**: everything else, for example `citizen_death`, `recruitment`, `recruitment_failed`, `decision_rejected`, `treaty`, `treaty_expired`, `diplomacy`, `trade`, `membership`, `justice`, `template_quarantined`. Categories added by future features are notable by default, so they are never silently reduced to a count.
+- **Notable**: everything else, for example `citizen_death`, `recruitment`, `recruitment_failed`, `decision_rejected`, `treaty`, `treaty_expired`, `diplomacy`, `diplomacy_undelivered`, `trade`, `membership`, `justice`, `template_quarantined`. Categories added by future features are notable by default, so they are never silently reduced to a count.
 
 Treaty breaks are currently written as category `treaty`, so they are notable rather than critical.
 

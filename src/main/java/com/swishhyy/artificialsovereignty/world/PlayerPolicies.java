@@ -1,6 +1,5 @@
 package com.swishhyy.artificialsovereignty.world;
 
-import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.governance.Justice;
 import com.swishhyy.artificialsovereignty.governance.Visit;
 import com.swishhyy.artificialsovereignty.players.PlayerSettings;
@@ -17,6 +16,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 final class PlayerPolicies {
     /** Players pay, trade and donate in person: within four blocks of the King. */
     private static final double NEAR_KING_DISTANCE_SQR = Payments.NEAR_KING_DISTANCE_SQR;
+    private static final String MEMBER = "member";
+    private static final String DENIED = "denied";
     private final SovereigntyGame game;
     PlayerPolicies(SovereigntyGame game) { this.game = game; }
 
@@ -82,7 +83,12 @@ final class PlayerPolicies {
             return true;
         }
         if (text.equalsIgnoreCase("leave")) {
-            if (state.members.remove(name) != null) note(server, state, player, "left_kingdom", "");
+            // Only a membership can be left; a King's denial or invitation is not the player's to erase.
+            if (!state.members.remove(name, MEMBER)) {
+                player.sendSystemMessage(Component.literal("You are not a member of " + id + "."));
+                return true;
+            }
+            note(server, state, player, "left_kingdom", "");
             game.appendEvent(server, id, "membership", name + " left the kingdom.");
             player.sendSystemMessage(Component.literal("You left " + id + "."));
             game.save();
@@ -93,9 +99,18 @@ final class PlayerPolicies {
                 player.sendSystemMessage(Component.literal("Player membership is disabled."));
                 return true;
             }
-            if (game.configuration().world().membershipMode().equals("allow") || "invited".equals(state.members.get(name))) {
+            String status = state.members.get(name);
+            if (DENIED.equals(status)) {
+                player.sendSystemMessage(Component.literal(id + " has refused your membership."));
+                return true;
+            }
+            if (MEMBER.equals(status)) {
+                player.sendSystemMessage(Component.literal("You are already a member of " + id + "."));
+                return true;
+            }
+            if (game.configuration().world().membershipMode().equals("allow") || "invited".equals(status)) {
                 if (state.members.size() >= 128 && !state.members.containsKey(name)) return true;
-                state.members.put(name, "member");
+                state.members.put(name, MEMBER);
                 note(server, state, player, "joined", "");
                 game.appendEvent(server, id, "membership", name + " joined.");
                 player.sendSystemMessage(Component.literal("You joined " + id + "."));
@@ -113,9 +128,18 @@ final class PlayerPolicies {
             return true;
         }
         if (text.equalsIgnoreCase("donate")) {
-            if (PlayerSettings.forKing(id).allowDonations()) donate(server, id, state, player);
-            else player.sendSystemMessage(Component.literal("Donations are disabled on this server."));
-            return true;
+            // A bare "donate" gives the held stack through the same itemised donation rules.
+            ItemStack held = player.getMainHandItem();
+            if (held.isEmpty()) {
+                player.sendSystemMessage(Component.literal("Hold what you want to donate, or use: @" + id + " donate <item> <count>."));
+                return true;
+            }
+            // The transfer takes plain items of this type from anywhere, so only a plain held stack is unambiguous.
+            if (!ItemStack.isSameItemSameComponents(held, new ItemStack(held.getItem()))) {
+                player.sendSystemMessage(Component.literal("Only plain items (no enchantments, names or damage) can be donated."));
+                return true;
+            }
+            text = "donate " + BuiltInRegistries.ITEM.getKey(held.getItem()) + " " + held.getCount();
         }
         if (text.equalsIgnoreCase("deliver")) {
             player.sendSystemMessage(Component.literal("Use: @" + id + " deliver <contract>. See /kingdom info " + id + "."));
@@ -137,31 +161,6 @@ final class PlayerPolicies {
             return true;
         }
         return false;
-    }
-
-    /** Gives the whole held stack to the King; only plain (component-free) items move. */
-    private void donate(MinecraftServer server, String id, KingdomState state, ServerPlayer player) {
-        Villager king = game.kingEntity(server, state);
-        ItemStack held = player.getMainHandItem();
-        if (held.isEmpty() || !nearKing(player, king, NEAR_KING_DISTANCE_SQR)) {
-            player.sendSystemMessage(Component.literal("Hold what you want to donate and approach the King."));
-            return;
-        }
-        // The transfer takes plain items of this type from anywhere, so only a plain held stack is unambiguous.
-        if (!ItemStack.isSameItemSameComponents(held, new ItemStack(held.getItem()))) {
-            player.sendSystemMessage(Component.literal("Only plain items (no enchantments, names or damage) can be donated."));
-            return;
-        }
-        int count = held.getCount();
-        String item = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
-        if (!PhysicalInventory.transfer(player.getInventory(), king.getInventory(), held.getItem(), count)) {
-            player.sendSystemMessage(Component.literal("Donation failed: only plain items can be given and the King needs room."));
-            return;
-        }
-        note(server, state, player, "donated", count + " " + item);
-        game.appendEvent(server, id, "donation", player.getName().getString() + " donated " + count + " " + item);
-        player.sendSystemMessage(Component.literal("Donated " + count + " " + item + " to " + id + "."));
-        game.save();
     }
 
     void observe(MinecraftServer server, String id, KingdomState state, ServerPlayer player, Visit visit) {

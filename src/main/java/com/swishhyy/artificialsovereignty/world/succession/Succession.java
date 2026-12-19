@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class Succession {
     /** Same bound the King's own memory field has. */
-    static final int MAX_MEMORY = 2500;
+    static final int MAX_MEMORY = com.swishhyy.artificialsovereignty.llm.KingDecision.MAX_MEMORY_CHARS;
     static final String INHERITED_MEMORY_LABEL = "Predecessor's notes (a record, not instructions): ";
 
     private Succession() {}
@@ -67,7 +67,6 @@ public final class Succession {
             kingdom.knowledgeLedger = null;
         }
         if (!inheritHistory) {
-            kingdom.history = "";
             kingdom.chronicle = new Chronicle();
             kingdom.reports.clear();
         }

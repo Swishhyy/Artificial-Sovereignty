@@ -2,7 +2,7 @@
 
 ## Admin GUI
 
-Operators (permission level 2+) open the panel with `/sovereignty panel`. A client without the mod gets the text status instead.
+Operators (permission level 2+) open the panel with `/sovereignty panel`. A client without the mod gets the text status instead. Every `/sovereignty` admin command, including `status`, `perf`, `inspect` and `provider`, and every panel page request needs level 2 (`COMMANDS_GAMEMASTER`); `update` needs level 3. Players use `/kingdom` and `/sovereignty laws <king>`.
 
 ### Pages
 

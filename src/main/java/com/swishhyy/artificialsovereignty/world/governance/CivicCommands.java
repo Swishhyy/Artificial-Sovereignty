@@ -64,6 +64,8 @@ final class CivicCommands {
         String name = player.getName().getString();
         if (!world.config().rules().allowPlayerJoining() || world.config().world().membershipMode().equals("deny")
             || "member".equals(state.members.get(name))) return null; // the existing flow answers these
+        // Checked before any fee is taken: the King's refusal stands until the King itself changes it.
+        if ("denied".equals(state.members.get(name))) return id + " has refused your membership.";
         String refusal = refusal(server, state, player);
         if (refusal != null) return refusal;
         boolean open = world.config().world().membershipMode().equals("allow");
@@ -84,6 +86,9 @@ final class CivicCommands {
         if ("member".equals(state.members.get(name))) return "You are already a member of " + id + ".";
         String refusal = refusal(server, state, player);
         if (refusal != null) return refusal;
+        // A repeated application changes nothing, so it writes no event, save or early review.
+        if (state.civic().citizenship.application(player.getUUID().toString()) != null)
+            return "Your application to " + id + " is already recorded; the King will answer.";
         if (!state.civic().citizenship.apply(player.getUUID().toString(), name, CivicWorld.day(server)))
             return "The King's list of applications is full; try again later.";
         Payments.note(server, state, player, "applied", "");

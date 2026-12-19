@@ -324,7 +324,11 @@ public final class InferenceClient {
             if (exception instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new CompletionException(exception);
         } finally {
-            if (process != null && process.isAlive()) process.destroyForcibly();
+            // Wrappers such as claude.cmd start the real model process as a child; snapshot descendants before the parent dies.
+            if (process != null && process.isAlive()) {
+                process.descendants().forEach(ProcessHandle::destroyForcibly);
+                process.destroyForcibly();
+            }
         }
     }
 }

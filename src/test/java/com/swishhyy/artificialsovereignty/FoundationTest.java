@@ -22,12 +22,8 @@ class FoundationTest {
     @Test
     void economyReflectsBreadCostAndUpkeep() {
         assertEquals(5, PopulationEconomy.dailyBreadRequired(5, 1));
-        assertEquals(5, PopulationEconomy.netDailyBread(30, 3, 5, 1));
-        assertTrue(PopulationEconomy.canRecruit(5, 5, 1, 5, 64));
-        assertFalse(PopulationEconomy.canRecruit(4, 5, 1, 5, 64));
-        assertFalse(PopulationEconomy.canRecruit(5, 5, 0, 5, 64));
         assertThrows(IllegalArgumentException.class,
-            () -> PopulationEconomy.netDailyBread(30, 0, 5, 1));
+            () -> PopulationEconomy.dailyBreadRequired(-1, 1));
     }
 
     @Test

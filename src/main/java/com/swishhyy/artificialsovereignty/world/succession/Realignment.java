@@ -112,7 +112,6 @@ public final class Realignment {
         kingdom.memory = "";
         kingdom.knowledgeNotes = "";
         kingdom.objective = "";
-        kingdom.history = "";
         kingdom.chronicle = new Chronicle();
         kingdom.reports.clear();
         kingdom.offers.clear();

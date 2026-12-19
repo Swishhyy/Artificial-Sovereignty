@@ -16,16 +16,18 @@ final class SovereigntyCommands {
         CommandRegistrationCallback.EVENT.register((dispatcher, access, environment) ->
             dispatcher.register(Commands.literal("sovereignty")
                 .then(Commands.literal("status").executes(ctx -> {
+                    // Shows providers, claim coordinates and objectives; players use /kingdom instead.
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     ctx.getSource().sendSuccess(() -> Component.literal(game.status()), false);
                     return 1;
                 }))
                 .then(Commands.literal("perf").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     ctx.getSource().sendSuccess(() -> Component.literal(game.performanceReport(ctx.getSource().getServer())), false);
                     return 1;
                 }))
                 .then(Commands.literal("reload").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     try { game.reloadConfiguration(); }
                     catch (RuntimeException e) {
                         com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.error("Configuration reload failed", e);
@@ -38,11 +40,11 @@ final class SovereigntyCommands {
                     return 1;
                 }))
                 .then(Commands.literal("panel").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR) || ctx.getSource().getPlayer() == null) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER) || ctx.getSource().getPlayer() == null) return 0;
                     return game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
                 }))
                 .then(Commands.literal("addking").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     try {
                         var next = game.configuration().addKing(StringArgumentType.getString(ctx, "king"));
                         game.updateConfiguration(next);
@@ -53,7 +55,7 @@ final class SovereigntyCommands {
                 })))
                 .then(Commands.literal("limit").then(Commands.argument("field", StringArgument.word())
                     .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
-                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                         try {
                             var next = game.configuration().editLimits(StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
                             game.updateConfiguration(next);
@@ -65,7 +67,7 @@ final class SovereigntyCommands {
                     .then(Commands.argument("scope", StringArgument.word())
                     .then(Commands.argument("field", StringArgument.word())
                     .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
-                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                         try {
                             AdminCommands.editSetting(game, StringArgumentType.getString(ctx, "scope"),
                                 StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
@@ -82,7 +84,7 @@ final class SovereigntyCommands {
                     .then(Commands.argument("king", StringArgument.word())
                     .then(Commands.argument("field", StringArgument.word())
                     .then(Commands.argument("value", StringArgument.greedyString()).executes(ctx -> {
-                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                        if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                         try {
                             var next = game.configuration().editKing(StringArgumentType.getString(ctx, "king"),
                                 StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
@@ -102,7 +104,7 @@ final class SovereigntyCommands {
                     return 1;
                 })))
                 .then(Commands.literal("inspect").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     String id = StringArgumentType.getString(ctx, "king");
                     var kingdom = game.kingdom(id);
                     if (kingdom == null) return 0;
@@ -117,14 +119,14 @@ final class SovereigntyCommands {
                     .then(Commands.literal("models").executes(ctx ->
                         ProviderCommands.models(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))))
                 .then(Commands.literal("spawn").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
                             || ctx.getSource().getPlayer() == null) return 0;
                     game.ensureKingsNearPlayer(ctx.getSource().getPlayer());
                     ctx.getSource().sendSuccess(() -> Component.literal(game.status()), false);
                     return 1;
                 }))
                 .then(Commands.literal("review").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     for (var king : game.configuration().kings()) {
                         if (king.enabled()) game.request(ctx.getSource().getServer(), king.id(),
                             "Administrator requested a strategic review.", ctx.getSource().getPlayer());
@@ -133,7 +135,7 @@ final class SovereigntyCommands {
                     return 1;
                 }))
                 .then(Commands.literal("recruit").executes(ctx -> {
-                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     int recruited = 0;
                     for (var king : game.configuration().kings()) {
                         if (king.enabled() && game.recruit(ctx.getSource().getServer(), king.id())) recruited++;
