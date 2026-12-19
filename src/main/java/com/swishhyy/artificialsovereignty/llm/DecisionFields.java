@@ -41,6 +41,7 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.governance.CivicsField());
         register(new com.swishhyy.artificialsovereignty.players.PlayersField());
         register(new com.swishhyy.artificialsovereignty.diplomacy.ForeignField());
+        register(new com.swishhyy.artificialsovereignty.world.settlement.SettleField());
     }
 
     private DecisionFields() {}

@@ -64,6 +64,7 @@ public final class ConditionCatalog {
         add("mob_nearby", rule().require("entity").id("entity", IdKind.ENTITY).range("radius", 1, 32)
             .example("{\"condition\":\"mob_nearby\",\"entity\":\"ghast\",\"radius\":\"16\"}"));
         add("in_dimension", rule().require("dimension").example("{\"condition\":\"in_dimension\",\"dimension\":\"the_nether\"}"));
+        add("hurt_recently", rule().range("seconds", 1, 60).example("{\"condition\":\"hurt_recently\",\"seconds\":\"10\"}"));
         add("site_status", rule().require("site").require("status").choice("status", "active", "depleted", "abandoned")
             .example("{\"condition\":\"site_status\",\"site\":\"north_mine\",\"status\":\"depleted\"}"));
     }

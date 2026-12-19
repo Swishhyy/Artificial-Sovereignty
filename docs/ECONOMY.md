@@ -132,7 +132,7 @@ Every taken offer (citizen or player) and deal delivery is recorded for both sid
 
 ## Housing and population
 
-Recruitment is unchanged: the King pays 5 bread (`rules.recruitmentBread`) from its own inventory, the kingdom must be under its population limits, and with `requireDedicatedBed` or `requireSafeBed` on (the default) there must be a free valid bed within 12 blocks horizontally and 5 vertically of the King, on land the kingdom may edit. The citizen spawns on that bed and owns it.
+Recruitment needs a founded claim (a scouting King cannot recruit yet, see [SETTLEMENT.md](SETTLEMENT.md)); otherwise it is unchanged: the King pays 5 bread (`rules.recruitmentBread`) from its own inventory, the kingdom must be under its population limits, and with `requireDedicatedBed` or `requireSafeBed` on (the default) there must be a free valid bed within 12 blocks horizontally and 5 vertically of the King, on land the kingdom may edit. The citizen spawns on that bed and owns it.
 
 ### Bed rules
 

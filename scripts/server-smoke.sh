@@ -24,6 +24,8 @@ config = {
                "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
+# The scenarios place Kings side by side and use their claims at once: no separation, no scouting.
+(run / "config/artificial-sovereignty/settlement.json").write_text(json.dumps({"minKingdomSeparation": 0, "scoutingDays": 0}))
 calls = []
 class MockModel(http.server.BaseHTTPRequestHandler):
     def do_POST(self):

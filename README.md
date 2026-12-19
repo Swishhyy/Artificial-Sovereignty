@@ -9,7 +9,7 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 1. Install Java 25, Minecraft 26.4, Fabric Loader 0.20.1 and the matching Fabric API.
 2. Install the mod JAR on the server and client. Start once to generate `config/artificial-sovereignty/config.json`.
 3. Configure and enable a King. For Ollama, run `ollama pull llama3.2` and ensure Ollama is running. The default example is disabled to avoid unrequested provider calls.
-4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Status includes claim coordinates.
+4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Kings spawn at least 256 blocks apart and scout for up to a day before founding their claim ([settlement](docs/SETTLEMENT.md)). Status includes claim coordinates, scouting progress and why a King has not been placed yet.
 5. Check local laws with `@king_1 laws` or speak in ordinary chat using `@king_1 Hello, who are you?`.
 
 For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md#two-king-playtest).

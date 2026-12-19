@@ -66,9 +66,6 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.storage.LevelResource;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -211,6 +208,8 @@ public final class SovereigntyGame {
     private final java.util.ArrayDeque<CitizenRemains> pendingRemains = new java.util.ArrayDeque<>();
     private record SpawnSite(ServerLevel level, int x, int z) {}
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
+    private final com.swishhyy.artificialsovereignty.world.settlement.KingFounding founding =
+        new com.swishhyy.artificialsovereignty.world.settlement.KingFounding(foundingHost());
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
     private final PerformanceMonitor performance;
     private final Housing housing;
@@ -251,6 +250,10 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(
             com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(
+            com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(
+            com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory));
         ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()));
     }
 
@@ -287,6 +290,9 @@ public final class SovereigntyGame {
             game.performance.reset();
             game.generatedSites.clear();
             game.pendingRemains.clear();
+            game.founding.clear();
+            com.swishhyy.artificialsovereignty.world.survival.HurtMemory.clear();
+            com.swishhyy.artificialsovereignty.world.survival.SurvivalReflex.clear();
             game.appearance.clear();
             game.adminRequests.clear();
             game.stateFile = null;
@@ -306,13 +312,14 @@ public final class SovereigntyGame {
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level && taken > 0)
                 game.onDamage(level.getServer(), villager, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
+                game.onDamage(level.getServer(), villager, source);
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, block, blockEntity) -> {
             if (level instanceof ServerLevel serverLevel) game.onLocalBreak(serverLevel, player.getName().getString(), pos);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level)
-                game.onDeath(level.getServer(), villager);
+                game.onDeath(level.getServer(), villager, source);
         });
         // Removal without death (lightning turning a villager into a witch, discard). Unloading never counts.
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
@@ -337,6 +344,18 @@ public final class SovereigntyGame {
         SovereigntyCommands.register(game);
         game.civic.register();
         game.interactions.install();
+    }
+
+    /** What King spawning and claim founding may see and do in this game. */
+    private com.swishhyy.artificialsovereignty.world.settlement.KingFounding.Host foundingHost() {
+        return new com.swishhyy.artificialsovereignty.world.settlement.KingFounding.Host() {
+            @Override public ModConfiguration config() { return config; }
+            @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
+            @Override public boolean mayEdit(KingdomState state, ServerLevel level, BlockPos pos) { return SovereigntyGame.this.mayEdit(state, level, pos); }
+            @Override public void registerKing(UUID uuid, String kingId) { managed.put(uuid, kingId); }
+            @Override public void event(MinecraftServer server, String kingId, String category, String summary) { appendEvent(server, kingId, category, summary); }
+            @Override public void save() { SovereigntyGame.this.save(); }
+        };
     }
 
     /** What player-interaction and diplomacy features may see and do in this game. */
@@ -378,6 +397,8 @@ public final class SovereigntyGame {
         var navigationSettings = com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory);
         var governanceSettings = com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory);
         var dimensionSettings = com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.load(configDirectory);
+        var settlementSettings = com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory);
+        var survivalSettings = com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory);
         var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
@@ -392,6 +413,8 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(navigationSettings);
         civic.apply(governanceSettings);
         com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.activate(dimensionSettings);
+        com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
+        com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(survivalSettings);
         ConfigurationLayers.activateExtras(extras);
         invalidatePendingDecisions();
     }
@@ -543,6 +566,7 @@ public final class SovereigntyGame {
                 .append(" king=").append(state == null ? "not started" :
                     state.collapsed ? "collapsed" : state.kingUuid == null ? "not spawned" : "spawned")
                 .append(state == null || !state.claimEstablished ? "" : " at " + state.centerX + "," + state.centerZ + " " + state.kingDimension)
+                .append(state == null ? "" : founding.status(settings.id(), state))
                 .append(" workers=").append(state == null ? 0 : state.workers.size())
                 .append(" objective=").append(state == null ? "" : safe(state.objective, 80));
         }
@@ -571,7 +595,7 @@ public final class SovereigntyGame {
             int x = player.blockPosition().getX() + offset;
             int z = player.blockPosition().getZ() + 4;
             if (!level.hasChunkAt(new BlockPos(x, player.blockPosition().getY(), z))) continue;
-            spawnKing(server, settings, state, level, x, z);
+            founding.spawn(server, settings, state, level, x, z);
 
         }
     }
@@ -661,7 +685,7 @@ public final class SovereigntyGame {
                 var state = kingdoms.computeIfAbsent(settings.id(), unused -> new KingdomState());
                 if (!settings.enabled() || state.kingUuid != null || state.collapsed || state.successionPending
                     || population() >= config.limits().maxTotalVillagers()) continue;
-                if (spawnKing(server, settings, state, site.level, site.x, site.z)) break;
+                if (founding.spawn(server, settings, state, site.level, site.x, site.z)) break;
             }
         }
     }
@@ -711,10 +735,14 @@ public final class SovereigntyGame {
                 state.kingDimension = dimension((ServerLevel) king.level());
                 state.claimEstablished = true;
             }
+                king.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+            if (!state.claimEstablished) founding.tickUnfounded(server, settings, state, king);
             reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
             if (!king.isAlive() || state.kingUuid == null) continue;
             if (housing.due(server.getTickCount())) {
                 checkHousing(server, settings.id(), state, king);
+                com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck.update(state, recruitBlocker(state, king),
+                    server.getTickCount(), (category, summary) -> appendEvent(server, settings.id(), category, summary));
                 com.swishhyy.artificialsovereignty.world.farming.FieldSurvey.run(server, state, (category, summary) -> {
                     appendEvent(server, settings.id(), category, summary);
                     state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
@@ -922,11 +950,15 @@ public final class SovereigntyGame {
         return level.dimension().identifier().toString();
     }
 
-    private void onDamage(MinecraftServer server, Villager entity, Entity attacker) {
+    private void onDamage(MinecraftServer server, Villager entity, net.minecraft.world.damagesource.DamageSource source) {
+        Entity attacker = source.getEntity();
         String id = managed.get(entity.getUUID());
         if (id == null) return;
         var state = kingdoms.get(id);
         if (state == null || state.collapsed || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return;
+        com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.hurt(state, entity, source, server.getTickCount(),
+            server.overworld().getGameTime() / 24000L);
+        dirty.mark(id);
         if (attacker instanceof ServerPlayer player) {
             Visit visit = visits.computeIfAbsent(id + ":" + player.getUUID(), ignored -> new Visit());
             if (!visit.allow("harm", server.getTickCount())) return;
@@ -985,14 +1017,19 @@ public final class SovereigntyGame {
 
     /** Ends a King's reign or a citizen's service; the roster never keeps an entity that no longer exists. */
     private void forgetEntity(MinecraftServer server, Villager entity, String kingSummary, String citizenDetail) {
+    private void onDeath(MinecraftServer server, Villager entity, net.minecraft.world.damagesource.DamageSource source) {
         String uuid = entity.getUUID().toString();
+        long day = server.overworld().getGameTime() / 24000L;
         managed.remove(entity.getUUID());
         entityLevels.remove(entity.getUUID());
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
+            if (uuid.equals(state.kingUuid)) com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.died(state, entity, source, day, true);
             if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
                 appendEvent(server, entry.getKey(), "king_death", kingSummary);
+                appendEvent(server, entry.getKey(), "king_death", "The sovereign died (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source)
+                    + " at " + entity.blockPosition().toShortString() + ").");
                 save();
                 return;
             }
@@ -1000,6 +1037,9 @@ public final class SovereigntyGame {
                 .ifPresent(c -> com.swishhyy.artificialsovereignty.world.management.WorkerLoss.record(state, c));
             if (state.workers.removeIf(c -> uuid.equals(c.uuid))) {
                 appendEvent(server, entry.getKey(), "citizen_death", uuid + citizenDetail);
+                com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.died(state, entity, source, day, false);
+                appendEvent(server, entry.getKey(), "citizen_death", uuid + " (" + com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.cause(source)
+                    + " at " + entity.blockPosition().toShortString() + ")");
                 save();
                 return;
             }
@@ -1208,7 +1248,7 @@ public final class SovereigntyGame {
         KingdomState state = kingdoms.get(kingId);
         if (state == null || state.collapsed) return false;
         Villager king = kingEntity(server, state);
-        if (king == null) return false;
+        if (king == null || !state.claimEstablished) return false;
         if (state.workers.size() >= config.limits().maxVillagersPerKing() - 1) return false;
         int total = population();
         if (total >= config.limits().maxTotalVillagers()) return false;
@@ -1238,6 +1278,25 @@ public final class SovereigntyGame {
         appendEvent(server, kingId, "recruitment", "Recruited a citizen at bed " + bed);
         save();
         return true;
+    }
+
+    /** What would stop recruiting now, "" when nothing; the King must be loaded. Mirrors {@link #recruit}'s checks. */
+    private String recruitBlocker(KingdomState state, Villager king) {
+        boolean bedRequired = config.rules().requireDedicatedBed() || config.rules().requireSafeBed();
+        return com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck.blocker(
+            new com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck.Facts(state.claimEstablished,
+                PhysicalInventory.count(king.getInventory(), Items.BREAD), config.rules().recruitmentBread(),
+                state.workers.size() < config.limits().maxVillagersPerKing() - 1, population() < config.limits().maxTotalVillagers(),
+                bedRequired, bedRequired && state.claimEstablished && availableBed(king, state) != null));
+    }
+
+    /** Why a recruitment the King ordered failed, for its journal. */
+    String recruitFailure(MinecraftServer server, String kingId) {
+        KingdomState state = kingdoms.get(kingId);
+        Villager king = state == null ? null : kingEntity(server, state);
+        if (king == null) return "the King is not loaded";
+        String blocker = recruitBlocker(state, king);
+        return blocker.isEmpty() ? "the new citizen could not be spawned" : blocker;
     }
 
     private BlockPos availableBed(Villager king, KingdomState state) {

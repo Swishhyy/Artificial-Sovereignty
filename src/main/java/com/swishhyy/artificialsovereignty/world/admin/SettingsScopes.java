@@ -46,7 +46,13 @@ public final class SettingsScopes {
         new Scope<>("players", PlayerSettings.FILE_NAME, PlayerSettings.class, PlayerSettings::defaults),
         new Scope<>("housing", HousingSettings.FILE_NAME, HousingSettings.class, HousingSettings::defaults),
         new Scope<>("succession", SuccessionSettings.FILE_NAME, SuccessionSettings.class, SuccessionSettings::defaults),
-        new Scope<>("governance", GovernanceSettings.FILE, GovernanceSettings.class, GovernanceSettings::defaults));
+        new Scope<>("governance", GovernanceSettings.FILE, GovernanceSettings.class, GovernanceSettings::defaults),
+        new Scope<>("settlement", com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.FILE_NAME,
+            com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.class,
+            com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings::defaults),
+        new Scope<>("survival", com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.FILE_NAME,
+            com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.class,
+            com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings::defaults));
     /** Field shown instead of a scope's values when its file cannot be loaded. */
     public static final String ERROR = "load error";
     private static final Gson GSON = new Gson();

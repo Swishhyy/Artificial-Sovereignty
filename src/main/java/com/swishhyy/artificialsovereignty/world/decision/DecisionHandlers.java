@@ -43,6 +43,7 @@ public final class DecisionHandlers {
         register(com.swishhyy.artificialsovereignty.governance.CivicsField.NAME, new com.swishhyy.artificialsovereignty.world.governance.CivicsHandler());
         register(com.swishhyy.artificialsovereignty.players.PlayersField.NAME, new com.swishhyy.artificialsovereignty.world.players.PlayersHandler());
         register(com.swishhyy.artificialsovereignty.diplomacy.ForeignField.NAME, new com.swishhyy.artificialsovereignty.world.diplomacy.ForeignHandler());
+        register(com.swishhyy.artificialsovereignty.world.settlement.SettleField.NAME, new com.swishhyy.artificialsovereignty.world.settlement.SettleHandler());
     }
 
     private DecisionHandlers() {}
