@@ -73,8 +73,8 @@ final class SovereigntyCommands {
                             if (ctx.getSource().getPlayer() != null) game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
                             return 1;
                         } catch (Exception e) {
-                            ctx.getSource().sendFailure(Component.literal("Invalid setting: " + safe(
-                                com.swishhyy.artificialsovereignty.config.SettingsFile.reason(e), 160)));
+                            ctx.getSource().sendFailure(Component.literal("Invalid setting: " + safe(e.getMessage() == null
+                                ? com.swishhyy.artificialsovereignty.config.SettingsFile.reason(e) : e.getMessage(), 240)));
                             return 0;
                         }
                     })))))

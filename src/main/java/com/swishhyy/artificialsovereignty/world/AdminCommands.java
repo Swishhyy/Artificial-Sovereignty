@@ -57,7 +57,12 @@ final class AdminCommands {
             return;
         }
         file.get().edit(game.configDirectory(), field, value);
-        game.reloadConfiguration();
+        try {
+            game.reloadConfiguration();
+        } catch (RuntimeException otherFileInvalid) {
+            throw new IllegalStateException("Saved " + file.get().fileName() + " but not applied: "
+                + ConfigurationLayers.describe(otherFileInvalid), otherFileInvalid);
+        }
     }
 
     private static int review(SovereigntyGame game, CommandSourceStack source, String kingId) {
