@@ -77,6 +77,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | fill_end_portal | x,y,z, remembered=true or nearest empty end_portal_frame within radius 1–8; sets one carried ender_eye through vanilla |
 | use_bucket | operation=fill (empty bucket from a fluid source) or empty (item water_bucket/lava_bucket) at a position; vanilla bucket rules |
 | barter_piglin | optional radius 1–16; tosses one carried gold_ingot to the nearest visible adult piglin; loot drops nearby |
+| loom_banner | at a loom, adds one layer (pattern+color, or the next layer of the identity banner) to a carried banner using one carried dye; see [APPEARANCE.md](APPEARANCE.md#banners) |
+| place_banner | x,y,z or remembered; places one carried banner (the finished identity banner unless any=true) on a floor or wall; needs edit rights |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 
