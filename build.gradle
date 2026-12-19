@@ -20,6 +20,15 @@ loom {
             }
         }
     }
+    if (project.hasProperty("sovereigntyClientSmoke")) {
+        runs {
+            client {
+                // -PsovereigntyClientSmoke=<dir> picks the disposable client run directory (default client-smoke-run).
+                runDir(project.findProperty("sovereigntyClientSmoke") ?: "client-smoke-run")
+                programArgs("--username", "SmokeTester")
+            }
+        }
+    }
 	splitEnvironmentSourceSets()
 
 	mods {

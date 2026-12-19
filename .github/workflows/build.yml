@@ -63,3 +63,37 @@ jobs:
           name: Server-smoke-wave2-log
           path: smoke-run-wave2/smoke.log
           if-no-files-found: ignore
+
+  client-smoke:
+    # Separate from the server smoke steps: starts the real client headless (Xvfb + Mesa software GL)
+    # and waits for the title screen, catching client-only crashes such as mixin class-load errors.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: cache gradle dependencies
+        uses: gradle/actions/setup-gradle@v6
+      - name: install headless display and software graphics
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: client startup smoke test
+        run: bash scripts/client-smoke.sh
+        timeout-minutes: 12
+      - name: upload client smoke logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Client-smoke-logs
+          path: |
+            client-smoke-run/client-smoke.log
+            client-smoke-run/logs/
+            client-smoke-run/crash-reports/
+            client-smoke-run/hs_err_*.log
+          if-no-files-found: ignore

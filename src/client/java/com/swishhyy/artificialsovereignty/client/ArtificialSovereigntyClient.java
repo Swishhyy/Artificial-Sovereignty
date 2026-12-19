@@ -12,12 +12,17 @@ import com.swishhyy.artificialsovereignty.network.AppearancePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 public class ArtificialSovereigntyClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
+    /** scripts/client-smoke.sh waits for this exact line; keep them in sync. */
+    public static final String READY_LOG_LINE = "Artificial Sovereignty client ready (title screen shown)";
+    private static boolean readyLogged;
 
     @Override public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(AdminSnapshot.TYPE, (payload, context) -> {
@@ -42,5 +47,11 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
         }));
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(ArtificialSovereignty.id("citizen_skins"),
             (ResourceManagerReloadListener) manager -> CitizenAppearance.clear());
+        // The title screen opens only after the initial resource reload, so this proves a full client start.
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (readyLogged || !(screen instanceof TitleScreen)) return;
+            readyLogged = true;
+            ArtificialSovereignty.LOGGER.info(READY_LOG_LINE);
+        });
     }
 }
