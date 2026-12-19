@@ -1,40 +1,30 @@
-# gradle
-
+# Gradle and IDEs
 .gradle/
 build/
 out/
 classes/
-
-# eclipse
-
-*.launch
-
-# idea
-
 .idea/
 *.iml
 *.ipr
 *.iws
-
-# vscode
-
-.settings/
 .vscode/
-bin/
+.settings/
+*.launch
 .classpath
 .project
+bin/
 
-# macos
-
-*.DS_Store
-
-# fabric
-
+# Fabric runtime and generated user settings
 run/
-
-# java
-
+config/artificial-sovereignty/
+*.log
 hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
+*.DS_Store
+
+# Local credentials
+.env
+.env.*
+!.env.example
