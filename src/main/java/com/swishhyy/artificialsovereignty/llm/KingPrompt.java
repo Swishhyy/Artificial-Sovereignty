@@ -33,10 +33,12 @@ public final class KingPrompt {
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure
             may name another state or STOP; STOP stops a citizen until reassigned. Cycles are allowed.
             Arguments are string values. No arbitrary code or commands. All actions may fail.
+            Remembered block positions support optional relative dx,dy,dz offsets from -16 to 16.
             Primitives:
             - observe: scan nearby blocks and inventory, report facts.
             - find_block: block ID, radius 1–16, optional mature=true for crops; remembers position.
             - move_to: target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.
+              hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.
             - furnace: remembered furnace or x,y,z, item ID and operation input, fuel or collect.
               Each step moves one item. Collect waits for the named output. Vanilla furnace time applies.
             - harvest: remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,
@@ -51,7 +53,9 @@ public final class KingPrompt {
               Advanced recipes: grid as comma-separated item IDs row-major, "-" for empty, size=2 or 3,
               with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.
               Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.
-            - interact: operation=till or plant_wheat, remembered position or x,y,z.
+            - interact: operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.
+              Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors.
+              Doors and beds use two blocks. place_block supports facing north/south/east/west.
             - transfer_items: item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.
             - equip: item ID, equips from inventory into empty main hand. unequip: return to inventory.
             - build: blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,
@@ -64,12 +68,12 @@ public final class KingPrompt {
             taxBread (0–64) is a daily opt-in member payment using chat "pay tax" near the King.
             - eat: consume bread and recover; sleep: travel to assigned safe bed.
             - attack: optional target name; only permitted hostile targets; approaches and attacks in melee.
-            - check_condition: condition=inventory (item,count), hungry, has_bed, or block (block ID and position).
+            - check_condition: condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).
             - delegate: citizen UUID and template ID; only citizens in your own kingdom.
             - send_message: text, optionally king=destination; communication can require travel.
             - wait: ticks 20–2400.
             Recruitment: %d bread; available safe dedicated bed in local area, block light >= %d.
-            Daily upkeep: %d bread per citizen; three unpaid loaded days means starvation.
+            Daily upkeep: %d bread per citizen; three unpaid days means starvation.
             Wheat plot yield 30 wheat/day is a planning estimate, not a guarantee. Three wheat makes one bread.
             Actual growth and drops use Minecraft mechanics. Claims are bounded and other kingdoms/protected areas are off-limits for world edits.
             Relationships: neutral, peaceful, allied, hostile. Laws are in-world policies, not server permissions.

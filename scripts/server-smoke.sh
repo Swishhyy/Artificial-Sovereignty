@@ -17,7 +17,7 @@ config = {
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
-               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1,"raw_iron":1,"coal":1}, "starterBeds":1},
+               "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession", "startingItems":{"oak_log":1,"raw_iron":1,"coal":1,"oak_door":1,"carrot":1}, "starterBeds":1},
               {"id":"rival", "enabled":True, "provider":"ollama", "model":"test-rival",
                "endpoint":"http://127.0.0.1:25577", "apiKeyEnvironmentVariable":"", "cliCommand":[],
                "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
@@ -39,7 +39,11 @@ class MockModel(http.server.BaseHTTPRequestHandler):
                         "oven":{"action":"find_block","arguments":{"block":"furnace"},"onSuccess":"load","onFailure":"oven"},
                         "load":{"action":"furnace","arguments":{"operation":"input","item":"raw_iron"},"onSuccess":"fuel"},
                         "fuel":{"action":"furnace","arguments":{"operation":"fuel","item":"coal"},"onSuccess":"collect"},
-                        "collect":{"action":"furnace","arguments":{"operation":"collect","item":"iron_ingot"},"onSuccess":"STOP"}}},
+                        "collect":{"action":"furnace","arguments":{"operation":"collect","item":"iron_ingot"},"onSuccess":"plant"},
+                        "plant":{"action":"interact","arguments":{"operation":"plant_carrot","dx":"-1","dy":"-1"},"onSuccess":"door"},
+                        "door":{"action":"place_block","arguments":{"item":"oak_door","dx":"1"},"onSuccess":"open"},
+                        "open":{"action":"interact","arguments":{"operation":"open","dx":"1"},"onSuccess":"verify"},
+                        "verify":{"action":"check_condition","arguments":{"condition":"block","block":"carrots","dx":"-1"},"onSuccess":"STOP"}}},
                     "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
         if request.get("model") == "test-rival":
             decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized",
@@ -120,14 +124,16 @@ try:
     # Bring the parties together in the test fixture and provide one real mature crop.
     king="@e[tag=as_smoke,tag=artificial_sovereignty_king,limit=1]"
     rival="@e[tag=as_rival,tag=artificial_sovereignty_king,limit=1]"
-    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~ ~ ~-2 furnace", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
+    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~ ~ ~-2 furnace", "setblock ~-1 ~-1 ~-2 farmland[moisture=7]", "setblock ~-1 ~-1 ~-3 water", "setblock ~1 ~ ~-2 air", "setblock ~1 ~1 ~-2 air", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
         print(command("execute at "+king+" run "+action))
     for _ in range(45):
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
-            print("Physical harvest, barter and smelting passed",buyer,seller)
+        if "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+            check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run say housing-and-crops-ok")
+            if "housing-and-crops-ok" not in check: continue
+            print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
             break
     else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
     command("stop")
@@ -150,7 +156,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+        if "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
             break
     else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
     command("stop")
