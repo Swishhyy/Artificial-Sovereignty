@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
+import com.swishhyy.artificialsovereignty.navigation.Journey;
 
 /** Persistent identity, assignment and housing; transient action execution state. */
 public final class CitizenState {
@@ -22,6 +23,8 @@ public final class CitizenState {
     public transient String currentAction;
     public transient long lastObservation;
     public transient long lastOutcomeTick = -10000;
+    /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
+    public transient Journey journey;
 
     public void assign(String template) {
         this.template = template;

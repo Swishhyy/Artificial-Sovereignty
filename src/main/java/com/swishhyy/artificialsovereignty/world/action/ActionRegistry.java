@@ -1,6 +1,9 @@
 package com.swishhyy.artificialsovereignty.world.action;
 
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
+import com.swishhyy.artificialsovereignty.world.navigation.ExploreAction;
+import com.swishhyy.artificialsovereignty.world.navigation.RetreatAction;
+import com.swishhyy.artificialsovereignty.world.navigation.TravelAction;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -12,6 +15,9 @@ public final class ActionRegistry {
     private static final Map<String, WorldAction> ACTIONS = new HashMap<>();
 
     static {
+        register("travel", new TravelAction());
+        register("explore", new ExploreAction());
+        register("retreat", new RetreatAction());
     }
 
     private ActionRegistry() {}

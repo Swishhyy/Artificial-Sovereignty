@@ -50,6 +50,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
+| travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
+| explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
+| retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 
@@ -98,3 +101,21 @@ Guards can branch on `check_condition` with health_below (health threshold) or h
 The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
 
 A proposed government is validated against a copy of the existing laws before changes take effect. A rule referencing a missing law invalidates the proposal. A blank office description removes that office. Tax rates and claim radii must be whole numbers.
+
+## Travel, exploration and geography
+
+`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop's spot is checked: the column must be loaded with entities ticking, and the spot must not be lava, fire, cactus, magma or similar, or above a drop of more than 3 blocks. The destination gets the same check once its chunk is loaded. Travel ends at the surface of the target column; use `move_to x,y,z` for the last few blocks into a building or cave.
+
+Limit: villagers do not load chunks, and the mod never force-loads them. A citizen can only travel through areas that players or spawn chunks keep loaded. At the edge of that area travel fails with a report that says so.
+
+`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records when the explorer stands inside another kingdom's claim. Remembered features in that box that are gone, such as mined ore, are forgotten.
+
+Each kingdom's geography memory holds up to 96 features, merged when the same kind is seen nearby again. When it is full, the oldest and least-seen feature is evicted. Entries not seen for over 7 days are marked stale. The King names places separately, up to 32, and discoveries never evict them:
+
+```json
+{"places":{"granary":{"x":120,"y":64,"z":-40,"note":"wheat store"},"old_camp":""}}
+```
+
+`""` forgets a place, and forgetting an unknown name rejects the whole decision. The King sees named places and features, with their age, in the `geography` section of its observation. That section is capped at 1500 characters, with places first and then the freshest features.
+
+`retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.

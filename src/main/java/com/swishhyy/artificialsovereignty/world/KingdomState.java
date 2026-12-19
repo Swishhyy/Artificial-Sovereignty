@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,8 @@ public final class KingdomState {
     public Map<String, BehaviorMachine> templates = new HashMap<>();
     public Map<String, WorkReport> reports = new HashMap<>();
     public List<CitizenState> workers = new ArrayList<>();
+    /** Null in saves from before geography existed; use {@link GeographyMemory#of}. */
+    public GeographyMemory geography = new GeographyMemory();
     public CitizenState kingBehavior = new CitizenState();
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;

@@ -1,6 +1,8 @@
 package com.swishhyy.artificialsovereignty.world.decision;
 
 import com.swishhyy.artificialsovereignty.llm.DecisionFields;
+import com.swishhyy.artificialsovereignty.navigation.PlacesField;
+import com.swishhyy.artificialsovereignty.world.navigation.PlacesHandler;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -9,6 +11,7 @@ public final class DecisionHandlers {
     private static final Map<String, DecisionHandler> HANDLERS = new HashMap<>();
 
     static {
+        register(PlacesField.NAME, new PlacesHandler());
     }
 
     private DecisionHandlers() {}

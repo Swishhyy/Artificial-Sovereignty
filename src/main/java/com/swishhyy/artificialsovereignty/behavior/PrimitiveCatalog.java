@@ -47,6 +47,12 @@ public final class PrimitiveCatalog {
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
+        add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops.\n"
+            + "  Only through chunks that are already loaded; detours around obstacles; refuses lava, fire, cactus and drops over 3 blocks.");
+        add("explore", "direction=north/south/east/west/northeast/... or spiral (default), distance 16–256 (default 64).\n"
+            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards and foreign claims it sees (see geography).");
+        add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
+            + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
     }
 
     private PrimitiveCatalog() {}

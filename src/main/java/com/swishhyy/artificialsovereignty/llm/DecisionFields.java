@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.llm;
 
+import com.swishhyy.artificialsovereignty.navigation.PlacesField;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -10,6 +11,7 @@ public final class DecisionFields {
     private static final Map<String, DecisionField> FIELDS = new LinkedHashMap<>();
 
     static {
+        register(new PlacesField());
     }
 
     private DecisionFields() {}
