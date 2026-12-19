@@ -39,6 +39,7 @@ public final class DecisionHandlers {
         register(com.swishhyy.artificialsovereignty.world.housing.AlarmField.NAME, new com.swishhyy.artificialsovereignty.world.housing.AlarmHandler());
         register(com.swishhyy.artificialsovereignty.simulation.OfflineRecruitsField.NAME, new com.swishhyy.artificialsovereignty.world.simulation.OfflineRecruitsHandler());
         register(com.swishhyy.artificialsovereignty.management.EmergencyField.NAME, new com.swishhyy.artificialsovereignty.world.management.EmergencyDecision());
+        register(com.swishhyy.artificialsovereignty.governance.CivicsField.NAME, new com.swishhyy.artificialsovereignty.world.governance.CivicsHandler());
     }
 
     private DecisionHandlers() {}

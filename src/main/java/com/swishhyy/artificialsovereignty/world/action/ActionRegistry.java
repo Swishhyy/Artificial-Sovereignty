@@ -104,6 +104,8 @@ public final class ActionRegistry {
         register("raise_shield", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.RAISE_SHIELD);
         register("call", new com.swishhyy.artificialsovereignty.world.behavior.CallAction());
         register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
+        register("arrest", new com.swishhyy.artificialsovereignty.world.governance.ArrestAction());
+        register("escort", new com.swishhyy.artificialsovereignty.world.governance.EscortAction());
     }
 
     private ActionRegistry() {}

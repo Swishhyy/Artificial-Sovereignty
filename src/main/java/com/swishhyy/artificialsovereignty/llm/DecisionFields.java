@@ -37,6 +37,7 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.world.housing.AlarmField());
         register(new com.swishhyy.artificialsovereignty.simulation.OfflineRecruitsField());
         register(new com.swishhyy.artificialsovereignty.management.EmergencyField());
+        register(new com.swishhyy.artificialsovereignty.governance.CivicsField());
     }
 
     private DecisionFields() {}

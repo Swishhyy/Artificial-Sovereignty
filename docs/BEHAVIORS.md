@@ -108,6 +108,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | mine_tunnel / mine_staircase / branch_mine | direction, length/depth (branch_mine: spacing, branch), height; optional light, ores, seal, site (see [MINING.md](MINING.md)) |
 | explore_cave | hops 1–32; walks open underground space it can see and records caves and ores |
 | survey_site | site; counts visible resource blocks and marks the site depleted when none remain |
+| arrest | optional name, radius 4–24; walks up to a visible wanted, exiled or accused player in the claim and arrests them (a record and a summons, never force); needs `allowArrests` (see [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life)) |
+| escort | optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both stand inside |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Blueprints may also declare params and include other blueprints as parts (see [CONSTRUCTION.md](CONSTRUCTION.md#parameters-parts-scale-and-substitution)). Example:
 
@@ -228,7 +230,7 @@ Use `@king_1 laws` or `@king_1 status` for laws, membership and diplomatic stand
 {"government":{"laws":{"peace":"Sheathe weapons within town."},"enforcement":{"peace":{"event":"armed","response":"warn","membersExempt":true}}}}
 ```
 
-Supported events include entry, exit, block_break, harm, sprint, armed and blocking. Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
+Supported events include entry, exit, block_break, harm, sprint, armed and blocking, plus the structured events, exceptions, escalation and sentences described in [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life). Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
 
 ## Justice, reputation and treaties
 
@@ -239,12 +241,12 @@ Each kingdom keeps three bounded records, shown to its King at review (`reputati
   - `"response":"fine","fineBread":1-64` demands bread. By default the player chooses whether to pay with `@king_1 pay fine` within four blocks of the King. If `governance.json` sets `allowForcedFines` to true, the whole owed fine moves from the player's inventory to the King's when the King is loaded within 16 blocks and the player has enough bread; otherwise it stays a demand. Owed fines accumulate up to 256 bread.
   - `"response":"wanted","wantedDays":1-30` marks the player as wanted until that day. It is a record only: it grants no attack rights (hostility still needs a `hostile` stance and server permission).
   - Optional `"severity":1-5` (default 1) is stored with each offense.
-  - `{"justice":{"pardon":["Name or UUID"],"clear":["Name or UUID"]}}`: pardon lifts wanted status and owed fines; clear erases the criminal record. Reputation facts are never erased.
+  - `{"justice":{"pardon":["Name or UUID"],"clear":["Name or UUID"]}}`: pardon lifts wanted status, fines, restitution, exile, arrest and detention; clear erases the criminal record. Reputation facts are never erased.
 - **Treaties**: `{"treaties":{"propose":[{"id":"pact_1","with":"king_2","terms":"...","expiresDay":40}],"accept":["king_1:pact_1"],"reject":[...],"break":[...]}}`. Treaty keys are `proposer:id`. A proposal reaches the other King as correspondence and becomes active only when that King accepts. Unanswered proposals lapse after seven days; active treaties end after `expiresDay` (checked once per game day). Either party may break an active treaty, which is recorded in both kingdoms' history. The mod never enforces terms. In `messenger` mode, proposals and answers need the two Kings within four blocks of each other; a break is always recorded. Each book holds 32 treaties (ended ones are dropped first) and at most three unanswered proposals per pair of Kings.
 
 Players can also `@king_1 donate` near the King to give the plain (component-free) item stack in their main hand.
 
-Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides, and a `hostile` law response writes the UUID entry. Records are kept across succession even when `inheritHistory` is false. Treaty summaries repeat only the first 160 characters of terms; the full text arrives once as correspondence. Limits: wanted status does not change citizen behaviour by itself; records hold only what this world observed, and names are last-known display names.
+Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides, and a `hostile` law response writes the UUID entry. Records are kept across succession even when `inheritHistory` is false. Treaty summaries repeat only the first 160 characters of terms; the full text arrives once as correspondence. Limits: wanted status does not change citizen behaviour by itself (it makes a player arrestable where the server allows arrests; see [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life)); records hold only what this world observed, and names are last-known display names.
 
 ## Reviewing work
 

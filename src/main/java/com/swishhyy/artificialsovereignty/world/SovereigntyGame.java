@@ -173,6 +173,7 @@ public final class SovereigntyGame {
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
     private final PerformanceMonitor performance;
     private final Housing housing;
+    private final com.swishhyy.artificialsovereignty.world.governance.CivicAuthority civic;
     private final com.swishhyy.artificialsovereignty.world.identity.AppearanceSync appearance =
         new com.swishhyy.artificialsovereignty.world.identity.AppearanceSync(() -> kingdoms, this::villagerEntity);
     private final AdminRequestLimiter adminRequests = new AdminRequestLimiter();
@@ -194,6 +195,8 @@ public final class SovereigntyGame {
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
         this.housing = new Housing(HousingSettings.load(configDirectory));
+        this.civic = new com.swishhyy.artificialsovereignty.world.governance.CivicAuthority(new CivicBridge(this),
+            com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory));
@@ -272,6 +275,7 @@ public final class SovereigntyGame {
             }
         });
         SovereigntyCommands.register(game);
+        game.civic.register();
     }
 
     ModConfiguration configuration() { return config; }
@@ -281,6 +285,8 @@ public final class SovereigntyGame {
     com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus integrity() { return integrity; }
 
     ProviderGateway providers() { return providers; }
+
+    com.swishhyy.artificialsovereignty.world.governance.CivicAuthority civic() { return civic; }
 
     void reloadConfiguration() {
         // Load every file before applying any, so one invalid file leaves all settings unchanged.
@@ -293,6 +299,7 @@ public final class SovereigntyGame {
         var farmingSettings = com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory);
         var constructionSettings = com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory);
         var navigationSettings = com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory);
+        var governanceSettings = com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
@@ -303,6 +310,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(farmingSettings);
         com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(constructionSettings);
         com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(navigationSettings);
+        civic.apply(governanceSettings);
         invalidatePendingDecisions();
     }
 
@@ -711,7 +719,8 @@ public final class SovereigntyGame {
         if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
             villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid)));
         villager.setCustomNameVisible(true);
-        tickCitizen(server, settings, scheduled.state(), worker, villager);
+        if (!civic.holdsCitizen(server, scheduled.state(), worker, villager))
+            tickCitizen(server, settings, scheduled.state(), worker, villager);
         return SimulationTier.classify(true, nearestPlayerDistanceSq(villager), performance.settings().nearDistance());
     }
 
@@ -850,6 +859,7 @@ public final class SovereigntyGame {
         if (attacker instanceof ServerPlayer player) {
             playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
             playerPolicies.enforceLaw(server, id, state, player, "harm");
+            civic.harmed(server, id, state, player, entity.getUUID().toString().equals(state.kingUuid));
         }
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
     }
@@ -956,6 +966,7 @@ public final class SovereigntyGame {
     private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         if (state.claimEstablished && state.kingDimension.equals(dimension(level))
             && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ())) return true;
+    boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
     }
@@ -1009,6 +1020,7 @@ public final class SovereigntyGame {
                 player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
                 playerPolicies.note(server, state, player, "entered", "");
                 playerPolicies.enforceLaw(server, id, state, player, "entry");
+                civic.entered(server, id, state, player);
                 appendEvent(server, id, "visitor", player.getName().getString() + " entered territory");
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             }
@@ -1269,7 +1281,7 @@ public final class SovereigntyGame {
             + "; memory: " + safe(state.memory, 1500)
             + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
-            + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
+            + "; government: " + safe(state.government.observation(), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
             + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
                 .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)

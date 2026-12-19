@@ -75,6 +75,8 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::equipment);
         register("offline work (estimates are not goods)", 900, context -> context.kingdom().simulation == null ? null
             : context.kingdom().simulation.render());
+        register("civic affairs", com.swishhyy.artificialsovereignty.world.governance.CivicObservation.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.governance.CivicObservation::render);
     }
 
     private ObservationSections() {}

@@ -41,6 +41,9 @@ final class DecisionExecutor {
             var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
             BehaviorMachine machine = response.has("behavior") ? com.swishhyy.artificialsovereignty.world.behavior.TemplateComposition.prepare(
                 state, BehaviorMachine.parse(response.get("behavior").toString())) : null;
+            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius(),
+                server.overworld().getGameTime() / 24000L);
+            BehaviorMachine machine = response.has("behavior") ? BehaviorMachine.parse(response.get("behavior").toString()) : null;
             Blueprint blueprint = response.has("blueprint") ? GSON.fromJson(response.get("blueprint"), Blueprint.class) : null;
             if (blueprint != null && state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
                 throw new IllegalArgumentException("blueprint: the kingdom already keeps 64 blueprints; reuse an existing id to replace one");

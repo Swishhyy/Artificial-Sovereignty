@@ -63,7 +63,22 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 - `elevatedMspt` (40) / `severeMspt` (48), `elevatedSlowdown` (2) / `severeSlowdown` (4): when the server's 100-tick average MSPT crosses a threshold, worker intervals are multiplied. It recovers one level at a time once the average drops below 85% of that level's threshold.
 
 Limits: actions are paced in steps of one worker update, so a far or throttled worker's `wait`, walking and the 130-step action timeout take proportionally longer in real time. A hungry worker steps a third as often, as before. The throttle only slows this mod; vanilla villager AI is unaffected. `/sovereignty perf` reports measured numbers and a headroom estimate, never a guaranteed population.
-`config/artificial-sovereignty/governance.json` holds `allowForcedFines` (default `false`). When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. The file is read once per server start; an invalid file is logged and forced fines stay disabled.
+`config/artificial-sovereignty/governance.json` holds the server's switches for law and civic mechanics. It is created with defaults, re-read by `/sovereignty reload`, and an invalid file stops loading instead of being reset (the error names the field). Missing fields take their defaults, so older files keep working.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `allowForcedFines` | `false` | When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. |
+| `disabledEvents` | `[]` | Law events that never fire on this server, e.g. `["sprint","curfew"]`. |
+| `disabledResponses` | `[]` | Law responses that are skipped, e.g. `["exile","detain"]`. |
+| `playerDetention` | `record` | `off`: players are never detained. `record`: detention is a recorded sentence the player is asked to serve in the King's prison; leaving it is an `escape` law event. `effects`: additionally, a detained player outside the prison but inside the claim gets brief Slowness II (not in creative). Players are never teleported, enclosed or held. |
+| `allowArrests` | `false` | Citizens (`arrest`/`escort` primitives) and player officers with the `arrest` power may arrest players. Arrests also need `playerDetention` other than `off` and the `trial` response enabled. |
+| `allowBounties` | `false` | Kings may post bounties. Also needs `allowPlayerHostility` in config.json. |
+| `allowRebellion` | `false` | Disloyal citizens may go on strike. |
+| `allowLeadershipChallenge` | `false` | A long majority rebellion may crown a rebel leader in place of the King (needs `allowRebellion`). |
+| `rebellionLoyalty` | `25` | Loyalty (0–100) below which a citizen joins a rebellion. |
+| `rebellionSharePercent` | `50` | Share of citizens that must be disloyal for a rebellion to start. |
+| `challengeAfterDays` | `3` | Days a majority rebellion lasts before its leader challenges. |
+| `fineExpiryDays` | `0` | Unpaid fines lapse after this many days; 0 keeps them. |
 
 ## Two-King playtest
 
