@@ -32,6 +32,7 @@ public final class LocalSettingsDraft {
     private static final String KINGS = "kings";
     private static final String KING_ID = "id";
     private static final String KEY_VARIABLE = "apiKeyEnvironmentVariable";
+    private static final String ENDPOINT = "endpoint";
     private static final Pattern KING_ID_PATTERN = Pattern.compile("[a-zA-Z0-9_-]{1,40}");
     /** Same rule as fallback providers: a variable name, so a pasted key is rejected instead of saved. */
     private static final Pattern ENVIRONMENT_VARIABLE = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,127}");
@@ -66,12 +67,25 @@ public final class LocalSettingsDraft {
             FileDraft file;
             try {
                 file = new FileDraft(scope, GSON.toJsonTree(scope.load(directory)).getAsJsonObject(), null);
-            } catch (IllegalStateException invalid) {
+            } catch (RuntimeException invalid) { // any load failure (including a validate() bug) leaves the file read-only
                 file = new FileDraft(scope, null, invalid.getMessage() == null ? SettingsFile.reason(invalid) : invalid.getMessage());
             }
             draft.files.put(scope.name(), file);
         }
+        draft.fillOptionalKingFields();
         return draft;
+    }
+
+    /**
+     * Gson leaves out null fields, so a hand-written King without a key variable or a CLI King without an
+     * endpoint would show no such field. They read as empty text, which the record treats the same way.
+     */
+    private void fillOptionalKingFields() {
+        JsonArray kings = kings(false);
+        if (kings == null) return;
+        for (JsonElement king : kings)
+            for (String field : List.of(KEY_VARIABLE, ENDPOINT))
+                if (!king.getAsJsonObject().has(field)) king.getAsJsonObject().addProperty(field, "");
     }
 
     /** The file of a scope, such as providers.json. */

@@ -135,6 +135,23 @@ class LocalSettingsDraftTest {
         assertEquals(5, ModConfiguration.load(directory).limits().maxRequestsPerMinute());
     }
 
+    @Test void kingFieldsMissingFromTheFileCanStillBeSet() throws IOException {
+        Files.writeString(directory.resolve(ModConfiguration.FILE_NAME), "{\"rules\":{\"recruitmentBread\":5,\"dailyUpkeepBread\":1,"
+            + "\"minimumBedLight\":5,\"requireDedicatedBed\":true,\"requireSafeBed\":true,\"allowPlayerHostility\":true,"
+            + "\"allowKingWarfare\":true,\"allowPlayerJoining\":true},\"limits\":{\"maxTotalVillagers\":128,"
+            + "\"maxVillagersPerKing\":64,\"maxRequestsPerMinute\":3,\"reviewIntervalDays\":1,\"maxBehaviorStepsPerTick\":8},"
+            + "\"kings\":[{\"id\":\"cli_king\",\"enabled\":false,\"provider\":\"cli\",\"model\":\"m\",\"cliCommand\":[\"tool\"],"
+            + "\"startingVillagers\":1,\"startingBread\":10,\"deathPolicy\":\"succession\"}]}", StandardCharsets.UTF_8);
+        var draft = LocalSettingsDraft.load(directory);
+        assertNull(draft.loadError(SettingsCategory.CONFIG_SCOPE));
+        var values = draft.kingValues("cli_king", SettingsCategory.AI_PROVIDERS.kingFields());
+        assertEquals("", values.get("apiKeyEnvironmentVariable"));
+        assertEquals("", values.get("endpoint"));
+        assertFalse(draft.changed());
+        draft.setKing("cli_king", "apiKeyEnvironmentVariable", "TOOL_KEY");
+        assertNull(draft.problem(SettingsCategory.CONFIG_SCOPE));
+    }
+
     private static SettingsCategory.Section section(SettingsCategory category, String label) {
         return category.sections().stream().filter(section -> section.label().equals(label)).findFirst().orElseThrow();
     }
