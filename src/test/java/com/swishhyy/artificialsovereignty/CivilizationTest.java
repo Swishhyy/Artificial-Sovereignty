@@ -5,6 +5,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
@@ -101,5 +102,17 @@ class CivilizationTest {
         assertEquals("v1 success=1 failure=1 most failed=cut=1", report.summary());
         report.revise();
         assertEquals("v2 success=0 failure=0 prior v1 success=1 failure=1", report.summary());
+    }
+
+    @Test void diplomaticMessagesAreAcknowledgedByPosition() {
+        var inbox = new java.util.ArrayList<String>();
+        for (int i = 0; i < 8; i++) inbox.add("a".repeat(300));
+        var sent = Correspondence.batch(inbox);
+        assertEquals(6, sent.size());
+        inbox.add(inbox.getFirst());
+        Correspondence.acknowledge(inbox, sent);
+        assertEquals(3, inbox.size());
+        Correspondence.acknowledge(inbox, List.of("different"));
+        assertEquals(3, inbox.size());
     }
 }

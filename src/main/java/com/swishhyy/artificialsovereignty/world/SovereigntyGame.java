@@ -11,6 +11,7 @@ import com.swishhyy.artificialsovereignty.llm.InferenceClient;
 import com.swishhyy.artificialsovereignty.memory.EventJournal;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingPrompt;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -857,6 +858,7 @@ public final class SovereigntyGame {
         state.nextReviewTick = server.getTickCount() +
             Math.max(1200L, config.limits().reviewIntervalDays() * 24000L);
         String prompt = KingPrompt.system(config);
+        List<String> sentInbox = Correspondence.batch(state.inbox);
         String observation = "King ID: " + id + "; model: " + settings.model()
             + "; location: " + king.blockPosition()
             + "; day: " + king.level().getGameTime() / 24000L
@@ -871,13 +873,12 @@ public final class SovereigntyGame {
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
             + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
                 .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)
-            + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + safe(state.inbox.toString(), 2000)
+            + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox
             + "; trigger: " + safe(reason, 500);
         state.requests++;
         state.promptCharacters += prompt.length() + observation.length();
         long expectedSession = session;
         String expectedKing = state.kingUuid;
-        List<String> sentInbox = List.copyOf(state.inbox);
         INFERENCE.request(settings, prompt, observation).whenComplete((response, failure) ->
             server.execute(() -> {
                 if (session == expectedSession) budget.release();
@@ -893,14 +894,13 @@ public final class SovereigntyGame {
                         id, safe(failure.getMessage(), 200));
                     return;
                 }
-                state.inbox.removeAll(sentInbox);
                 state.responseCharacters += response.text().length();
                 if (response.inputTokens() >= 0 && response.outputTokens() >= 0) {
                     state.inputTokens += response.inputTokens();
                     state.outputTokens += response.outputTokens();
                     state.tokenReportedRequests++;
                 }
-                decisions.apply(server, settings, state, response.text(), replyTo);
+                decisions.apply(server, settings, state, response.text(), replyTo, sentInbox);
             }));
     }
 

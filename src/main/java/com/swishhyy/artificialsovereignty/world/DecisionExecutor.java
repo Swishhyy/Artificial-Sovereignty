@@ -8,6 +8,7 @@ import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -23,7 +24,7 @@ final class DecisionExecutor {
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
     void apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
-                       String raw, ServerPlayer replyTo) {
+                       String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
         try {
             JsonObject response = KingDecision.parse(raw);
             if (response.has("offers")) {
@@ -123,6 +124,8 @@ final class DecisionExecutor {
                     else game.broadcast(server, "[King " + settings.id() + "] " + speech);
                 }
             }
+            Correspondence.acknowledge(state.inbox, sentInbox);
+            if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
         } catch (RuntimeException exception) {
