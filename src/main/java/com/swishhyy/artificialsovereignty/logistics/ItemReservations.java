@@ -5,7 +5,8 @@ import java.util.List;
 
 /**
  * Items in a storage that a hauler or builder has claimed but not yet taken, so two workers never
- * walk to the same chest for the same items. Holds expire so a lost worker frees its claim.
+ * walk to the same chest for the same items. Holds expire so a lost worker frees its claim. Ticks are
+ * world game time, which survives restarts, so holds are saved and a hauler mid-walk keeps its claim.
  */
 public final class ItemReservations {
     public static final long LEASE_TICKS = 2400;
@@ -33,5 +34,12 @@ public final class ItemReservations {
 
     public void release(String holder) {
         holds.removeIf(hold -> hold.holder().equals(holder));
+    }
+
+    /** Drops claims of holders that are no longer citizens (died, or removed at load); returns how many. */
+    public int retainHolders(java.util.Set<String> holders) {
+        int before = holds.size();
+        holds.removeIf(hold -> !holders.contains(hold.holder()));
+        return before - holds.size();
     }
 }

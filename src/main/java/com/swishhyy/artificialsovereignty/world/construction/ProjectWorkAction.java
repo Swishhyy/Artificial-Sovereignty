@@ -59,7 +59,7 @@ public final class ProjectWorkAction implements WorldAction {
             return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported, unloaded"
                 + " or not a single placeable block.");
         }
-        int index = project.reservations().reserve(holder, open, context.server().getTickCount());
+        int index = project.reservations().reserve(holder, open, context.server().overworld().getGameTime());
         // Other builders hold every open position; their leases end within LEASE_TICKS, below the runtime's step cap.
         if (index < 0) return Outcome.RUNNING;
         Target target = targets.get(index);

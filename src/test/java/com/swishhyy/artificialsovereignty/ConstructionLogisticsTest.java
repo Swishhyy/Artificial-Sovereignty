@@ -178,7 +178,7 @@ class ConstructionLogisticsTest {
         var project = loaded.projects.get("p");
         assertEquals(new Orientation(270, "x"), project.orientation());
         assertEquals("south", project.blueprint.blocks().get(2).facing());
-        assertEquals(0, project.reservations().reserve("b", List.of(0), 0), "reservations are not saved");
+        assertEquals(-1, project.reservations().reserve("b", List.of(0), 0), "leases are saved (in game time) across a reload");
         assertTrue(loaded.storage().sites.containsKey("site"));
         Files.writeString(file, "{\"formatVersion\":2,\"kingdoms\":{\"king_1\":{\"objective\":\"old\"}}}");
         var old = WorldStateStore.load(file, 3_000).kingdoms().get("king_1");

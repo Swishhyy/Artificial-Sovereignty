@@ -29,7 +29,8 @@ public final class StorageRegistry {
     }
 
     public Map<String, StorageSite> sites = new LinkedHashMap<>();
-    private transient ItemReservations reservations;
+    /** Saved since reservations use game time; null in older saves. */
+    private ItemReservations reservations;
 
     public ItemReservations reservations() {
         if (reservations == null) reservations = new ItemReservations();
