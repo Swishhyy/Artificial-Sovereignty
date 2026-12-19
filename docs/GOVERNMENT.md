@@ -70,4 +70,92 @@ The observation shows the current heir, and flags an heir who is no longer a cit
 - Citizens do nothing during an interregnum. A preferred successor that never loads holds the kingdom for up to `maxPendingTicks`.
 - A task on the task board held by the citizen who is crowned stays claimed by the new King. Release it with a `tasks` order.
 - Waiting for the preferred successor is not repeated down the line: after the timeout, the first loaded citizen is crowned.
-- Not implemented: civil war, secession, rival claimants, elections, and splitting a kingdom.
+- Not implemented: civil war, secession, rival claimants, elections, and splitting a kingdom. A rebel leadership challenge (below) is the only way a living King loses the throne.
+
+## Law and civic life
+
+The King writes its government; the mod only supplies the structure and enforces it with records, messages
+and in-person item exchanges. Nothing here gives a King operator powers, commands, bans, kicks, teleports or
+access to anyone's inventory. Every disruptive mechanic is behind a `governance.json` switch (see
+[CONFIGURATION.md](CONFIGURATION.md)), and players and the King can read everything below in game
+(`@king government`, `@king standing`, the King's `civic affairs` observation).
+
+### Polity
+
+`government.polity` holds optional structure: `form`, `ideology`, `religion`, `customs` (text);
+`citizenRights` and `playerRights` (up to 8 statements each, shown only; the mod does not enforce them);
+`membershipRules` (`maxOffenses`, `refuseWanted`, `feeItem` + `feeCount`, checked by `join` and `apply`);
+`taxItem` (the member tax item, bread by default); `ownership` of registered storage (`public`, `crown`, or
+`department:<id>`); `authority` granting offices the powers `arrest`, `command` and `diplomacy`; a `curfew`
+window in clock hours; and `lawExpiry` (law → days until it lapses). The prison is set with
+`civics.prison` and must lie wholly inside the claim, in the King's home dimension.
+
+Ownership: `haul` refuses to take from a department's storage unless the citizen is a member or officer of
+that department (the King may always). Players opening `public` storage never trigger container laws.
+
+### Structured laws
+
+Each enforcement rule names an event and a response and may add: `zone` + `zoneRadius` (jurisdiction: only
+within that named place, otherwise the whole claim), `exceptions` (`members`, `invited`, `allies`,
+`peaceful`, `officeholders`), `warnings` (the first offenses against this law only warn), `repeatAfter` +
+`repeatResponse` (added from that offense on), `also` (up to 3 more responses), `authority` (an office, named
+in the message), `severity`, and the parameters of its responses. Every change of law text is a revision
+(number, day, last 4 wordings); repealed and lapsed laws keep their record.
+
+Events: `entry`, `exit`, `trespass` (entry by a non-member, non-invited player), `block_break`,
+`block_place` (using a block item on a block), `container_open`, `item_taken` (items missing from a container
+when the player closes it), `harm`, `harm_king`, `harm_citizen`, `armed`, `sprint`, `blocking`, `carrying`
+and `wearing` (an `item`), `zone_entry` (a `zone`), `curfew`, `unauthorized_trade` (a villager or wandering
+trader trade screen open in the claim), `exile_violation`, `escape` (leaving the prison while detained) and
+`tax_arrears`.
+
+Responses: `warn`, `report`, `hostile` (stance only, needs `allowPlayerHostility`), `fine`, `wanted`,
+`restitution` (items owed back to the King), `exile` (entering is then an `exile_violation`), `detain`
+(a sentence to serve in the prison), `trial` (opens a case for the King's verdict).
+
+### Arrest, prison, trial
+
+Arrest targets only players who are wanted, exiled or awaiting trial, inside the claim, in survival. A
+citizen running `arrest` walks up to them; an officer with the arrest power uses `@king arrest <name>` within 8
+blocks. The arrest is a record and a summons: it opens a trial and asks the player to walk into the prison and
+say `@king surrender`, or to follow a citizen running `escort`. Only then are they held, until the verdict
+(at most one day before the King must decide, after which the hold lapses). The King's verdict
+(`civics.verdicts`) is innocent, or guilty with any of detention (≤ 7 days), fine, exile (≤ 30 days) and
+restitution. Detention is served in the prison; walking out is an `escape` event. With `playerDetention:
+effects`, a detained player outside the prison but inside the claim is slowed briefly. Citizens can be judged
+directly: a detained citizen stops working and walks to the prison.
+
+Pardons (`justice.pardon`) lift wanted status, fines, restitution, exile, arrest and detention. Unpaid fines
+lapse after `fineExpiryDays` if set.
+
+### Bounties, citizenship, offices
+
+- **Bounties** (`civics.bounties`, at most 8, up to 64 items, up to 30 days) target players with a criminal
+  record. A bounty is earned when another player kills the target, and paid from the King's own inventory
+  with `@king claim bounty`. Needs `allowBounties` and `allowPlayerHostility`.
+- **Citizenship**: `@king apply` queues an application (16 at most) the King answers with
+  `civics.applications`. Accepted applicants who owe a fee are invited and pay it with `join`. Membership
+  follows a renamed player once they have joined or been accepted since this version. Revoke with
+  `membership: none` or `denied`.
+- **Appointments** (`civics.appointments`): a citizen holds an office at once; a player is offered it and
+  must `accept office`. Holders gain only the powers the polity attaches to that office.
+
+### Loyalty, factions, rebellion, challenges
+
+Each citizen's loyalty (0–100, starting at 60) moves once per day from what the kingdom can observe: unpaid
+upkeep and homelessness lower it, detention lowers it, holding an office raises it, and a contented citizen
+gains a little. Members of a King-defined faction (`civics.factions`) drift with their leader's mood.
+With `allowRebellion`, when enough citizens fall below `rebellionLoyalty` they strike (stop running their
+behaviour) until their conditions improve. With `allowLeadershipChallenge`, a majority rebellion lasting
+`challengeAfterDays` crowns its leading rebel (faction leaders first) in place of the King; the deposed King
+lives on as a citizen, both entities must be loaded, and the new ruler starts with empty memory and objective.
+
+### Limits
+
+- `block_place` fires when a block item is used on a block, whether or not vanilla then places it.
+- `item_taken` compares the container when the menu closes; if two players use it at once, the closing
+  player is credited with everything missing. Hoppers or citizens emptying it meanwhile also count.
+- Exile is enforced as a law event on entry; nobody is escorted out.
+- There is no citizen tax; citizens already consume upkeep. Rights statements are declarations only.
+- Envoys deliver text into the other King's inbox like any diplomacy; it is untrusted data.
+- Bounties are earned only by kills, not arrests.

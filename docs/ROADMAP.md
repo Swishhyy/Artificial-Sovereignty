@@ -20,7 +20,7 @@ Implemented code is not the same as live gameplay verification.
 - [ ] Fully generalized Minecraft interaction, path planning for multi-block structures, automatic door routing, portals, modded dimensions/content, advanced crafting and redstone.
 - [ ] Reconciled unloaded-chunk simulation without item duplication. Current policy suspends actions while unloaded.
 - [ ] Exhaustive Minecraft knowledge database (searchable starter facts, live registry lookup and live recipe/tool queries implemented).
-- [ ] Broader player-law triggers, economic trade contracts and automatic tax arrears (entry, exit, break, harm, weapons, sprinting, blocking and opt-in bread tax exist).
+- [ ] Live verification of structured laws, arrests, trials, bounties, citizenship applications, appointments, factions and rebellions (implemented and unit-tested; see GOVERNMENT.md).
 - [ ] Protection integration with other claim mods and more sophisticated citizenship rules (chat join/leave implemented).
 - [ ] More extensive admin GUI (automatic live refresh, complete journal and protected-region editing), exact monetary cost estimates and per-request usage reporting (provider-reported token totals available).
 - [ ] Profiling with measured server TPS and large population benchmarks.

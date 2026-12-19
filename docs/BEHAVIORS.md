@@ -73,6 +73,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
+| arrest | optional name, radius 4–24; walks up to a visible wanted, exiled or accused player in the claim and arrests them (a record and a summons, never force); needs `allowArrests` (see [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life)) |
+| escort | optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both stand inside |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 
@@ -145,7 +147,7 @@ Use `@king_1 laws` or `@king_1 status` for laws, membership and diplomatic stand
 {"government":{"laws":{"peace":"Sheathe weapons within town."},"enforcement":{"peace":{"event":"armed","response":"warn","membersExempt":true}}}}
 ```
 
-Supported events include entry, exit, block_break, harm, sprint, armed and blocking. Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
+Supported events include entry, exit, block_break, harm, sprint, armed and blocking, plus the structured events, exceptions, escalation and sentences described in [GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life). Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
 
 ## Justice, reputation and treaties
 

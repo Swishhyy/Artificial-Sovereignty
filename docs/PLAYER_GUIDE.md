@@ -31,7 +31,24 @@ same dimension, and not be in spectator mode.
 | `donate <item> <count>` | Gives the King exactly that many of the item, for example `@king_1 donate oak_log 32`. At most 2304 at a time. |
 | `donate` | Gives the King the whole stack in your main hand (an older command, still supported). |
 
-The existing `join`, `leave`, `laws`, `status`, `offers`, `pay tax` and `pay fine` commands are unchanged.
+The existing `join`, `leave`, `laws`, `status`, `offers` and `pay fine` commands are unchanged. `join` also checks the King's
+membership rules and takes any membership fee in person; where joining needs an invitation it records an application.
+
+| Command | Effect |
+|---|---|
+| `apply` | Records a membership application the King sees and answers (accept or deny). |
+| `pay tax` | Pays today's member tax plus any days of arrears, in the King's tax item (bread unless the King chose another). |
+| `pay restitution` | Pays each owed restitution item you carry in full. |
+| `claim bounty` | Collects bounties you earned from the King's own inventory; the King must have the items. |
+| `accept office <office>` / `resign office <office>` | Takes or leaves an office the King offered you. |
+| `surrender` | Ends an arrest: you are held, by your own choice, in the prison (stand inside it first) until the King's verdict. |
+| `standing` | Your record with this kingdom: membership, offenses, fines, restitution, exile, arrest, detention, trial, arrears, offices. |
+| `government` | The King's declared form, ideology, religion, rights, membership rules, office powers, curfew and law history. |
+
+Officers whose office carries a power may also use, anywhere in the territory: `arrest <player>` (arrest power, within 8 blocks
+of a wanted, exiled or accused player; the server must allow arrests), `envoy <king> <message>` (diplomacy power; in person when the
+server uses messengers) and `rally <squad>` (command power; sets that squad's rally point where you stand). See
+[GOVERNMENT.md](GOVERNMENT.md#law-and-civic-life).
 
 Every exchange is all or nothing: if either side lacks an item or has no room, both inventories are left
 exactly as they were and you get a message saying why. Only plain items count, meaning no enchantments,
