@@ -18,11 +18,28 @@ Any player can use it; it needs no operator permission.
 - When a player runs `info`, it ends with that player's own standing: membership, the King's stance
   towards them, their offence count by law, whether they are wanted, and any fine owed. Nobody can see
   another player's record, and the command never shows inventories or the King's private data.
+- `/kingdom screen <king>` opens a read-only screen (or prints the same text when the client does not
+  have the mod) with the kingdom's identity and ruler, laws, your standing and what the kingdom has
+  recorded about you, citizenship and office, taxes, standing offers, contracts with your own progress,
+  your petitions, warnings addressed to you, diplomatic status (your agreement, treaties in force, wars,
+  sanctions against you), proclamations and your own conversation with the kingdom. Only your own
+  records are sent. At most one request per second.
+
+## Talking to citizens and the King
+
+- **Right-click a citizen** (or the King) to hear a fixed, factual answer: its title, what it is doing
+  (its task or current action), its department, the kingdom's laws, your membership and office, and the
+  King's stance towards you. Officers (department leaders) also report their department's size, quota,
+  open tasks and last report. No model is asked; the answer comes from the kingdom's records.
+- **`@<king id> <words>`** that are not a command below go to the King's model as before, and the King may
+  answer at its next decision. Your words and the King's spoken replies are kept in your conversation
+  history (16 lines per player, 64 players per kingdom). Administrators can switch this off or add a
+  cooldown (see the settings below); the deterministic commands keep working.
 
 ## Chat commands near the King
 
-Type these in chat as `@<king id> <command>`. You must stand within 4 blocks of the King villager, in the
-same dimension, and not be in spectator mode.
+Type these in chat as `@<king id> <command>`. For the commands in this table you must stand within 4 blocks
+of the King villager, in the same dimension, and not be in spectator mode.
 
 | Command | Effect |
 |---|---|
@@ -54,30 +71,102 @@ Every exchange is all or nothing: if either side lacks an item or has no room, b
 exactly as they were and you get a message saying why. Only plain items count, meaning no enchantments,
 custom names or damage. Worn armour and the off-hand slot count as part of your inventory.
 
+## Petitions and agreements
+
+These can be sent from anywhere; the King answers at its next strategic review (a petition makes that
+review come sooner). No item moves until you settle in person.
+
+| Command | Effect |
+|---|---|
+| `propose 16 wheat 2 carrot for 1 emerald` | A trade proposal (up to 4 items a side). The King accepts, rejects or counters with different amounts. |
+| `apply citizenship [words]` | Asks to become a member. Accepting makes you a member, within the server's membership rules. |
+| `apply office <title>` | Asks for an office. An office is a title the kingdom records; it grants no server permissions. |
+| `petition peace|alliance|non_aggression [words]` | Asks for an agreement. Accepting makes it active and sets the King's stance towards you (alliance: allied, otherwise peaceful). |
+| `settle <petition>` | Beside the King: completes an accepted or countered trade (all or nothing, from both real inventories), or accepts an agreement the King offered you. |
+| `withdraw <petition>` | Withdraws one of your open petitions. |
+| `renounce` | Ends your agreement with the kingdom. |
+| `petitions` / `history` | Your petitions here, and your conversation with this kingdom. |
+
+You may have 3 open petitions per kingdom (one of each non-trade kind). Unanswered petitions lapse after 7
+days; an accepted trade or an offered agreement must be settled within 3 days. A King can also offer you
+an agreement, end one, appoint or dismiss you from an office, warn you, and make proclamations that every
+online player sees. Harming a kingdom's citizens while you have an agreement with it breaks the agreement
+and is recorded as a betrayal; if its citizens harm you, the record says the kingdom broke it.
+
 ### Contracts
 
-A King may post contracts: "bring these items, receive this reward". The reward is not set aside. It
-comes out of the King's own inventory when you deliver, so a contract cannot be completed while the King
-lacks the reward; check `/kingdom info` first. A contract can have an expiry day (it closes when that day
-begins) and a completion limit; after the last allowed completion it closes. Each completion is reported
-to the King and recorded in the kingdom's record of you (as a trade). Donations are recorded as
-donations. What a King makes of those records is up to the King.
+A King may post contracts. The reward is not set aside: it comes out of the King's own inventory when you
+deliver or claim, so a contract cannot be completed while the King lacks the reward; check
+`/kingdom info` or `/kingdom screen` first. A contract can have an expiry day (it closes when that day
+begins) and a completion limit; after the last allowed completion it closes.
+
+| Kind | What you do | How the server checks it |
+|---|---|---|
+| deliver | `deliver <contract>` beside the King with the items | the exchange itself |
+| serve | stay inside the claim, or near a point, for N minutes (a wage for guard or labour duty) | your position is sampled every 5 seconds while you are online |
+| escort | stay near one of the kingdom's citizens for N minutes | as serve; the citizen must be loaded |
+| explore | reach a place (x,z) | sampled every 5 seconds, in the King's dimension |
+| bounty | kill N of an entity type, or a named player or another kingdom's citizens | the death event names you as the killer; player and kingdom targets also need the King to be hostile to that player (or at war with that kingdom) and the server to allow it, at the moment of the kill |
+| build | spend a minute at a construction project's site, until the project is complete | sampled every 5 seconds; the project must be complete when you claim |
+
+For every kind except deliver: `accept <contract>` first (you can hold 4 per kingdom), then
+`claim <contract>` beside the King when the work is done; `abandon <contract>` drops it and its progress.
+Serve, escort and bounty contracts can be repeated; explore and build can be claimed once per player. If
+the King posts the contract again with new terms, earlier progress is dropped. Each completion is
+reported to the King and recorded in the kingdom's record of you as `contract_fulfilled`.
+
+## What kingdoms record about you
+
+Each kingdom keeps facts it observed about each player, without a score; the King interprets them:
+entering and leaving the claim, breaking blocks, harming its citizens or King, trades, donations,
+joining and leaving, taxes, law violations, fines, pardons, and also:
+
+- `assisted`: you killed a monster inside its claim or within 16 blocks of its citizens;
+- `fought_alongside`: you killed a citizen of a kingdom it is at war with, or a player it is hostile to, near its people;
+- `stole`: you, not being a member, broke one of its registered storage containers while it still held items;
+- `contract_fulfilled`, `agreement` and `betrayed` (you broke an agreement).
+
+`assisted` and `fought_alongside` are recorded at most once a minute per kingdom.
 
 ## Server settings: `config/artificial-sovereignty/players.json`
 
 Created with defaults on first start and re-read by `/sovereignty reload`.
 
 ```json
-{ "allowTrading": true, "allowContracts": true, "allowDonations": true, "maxContracts": 8 }
+{ "allowTrading": true, "allowContracts": true, "allowDonations": true, "maxContracts": 8,
+  "allowKingChat": true, "kingChatCooldownSeconds": 0, "allowCitizenDialogue": true,
+  "allowPetitions": true, "allowAgreements": true }
 ```
 
 - `allowTrading`: `@king trade`. When off, players are told it is disabled.
 - `allowContracts`: `@king deliver`. When off, a King decision that includes a `contracts` field is rejected, and the King is told why.
 - `allowDonations`: both `donate` forms.
 - `maxContracts` (0-32): the most open contracts one kingdom may have. A King may still replace a contract it already has.
+- `allowKingChat`: free `@king <words>` reaches the King's model. When off, players get the list of commands instead; nothing is sent to a provider.
+- `kingChatCooldownSeconds` (0-3600): the shortest time between one player's messages to any King's model.
+- `allowCitizenDialogue`: right-clicking a citizen answers with its status. When off, the click does what vanilla does.
+- `allowPetitions`: `propose`, `apply` and `petition`.
+- `allowAgreements`: agreement petitions, the King's offers, and settling them. When off, a King decision that offers or accepts one is rejected.
 
 A switch missing from the file counts as `true`. An invalid file stops startup or reload, so fix it or
 delete it to get the defaults back.
+
+## For Kings: the `players` decision field
+
+```json
+"players": {
+  "answer": {"p3": {"decision": "counter", "reply": "Bring more wheat", "playerGives": {"wheat": 32}, "kingGives": {"emerald": 1}}},
+  "offer": [{"player": "Alex", "kind": "alliance", "note": "Ride with us"}],
+  "end": ["a2"], "appoint": {"Alex": "Herald", "Steve": "none"},
+  "announce": "Market day at the well", "warn": {"Steve": "Stay off our farms"}
+}
+```
+
+`decision` is accept, reject or counter (trades only). Offers and warnings need a player who is online or
+has spoken with the kingdom. Limits: 8 answers, 4 offers, 4 ends, 8 appointments, 4 warnings per decision;
+texts up to 160 characters (proclamations 200); 32 appointed players. The King sees open petitions,
+active agreements and appointments in the "player petitions and agreements" observation section. Player
+words inside petitions are untrusted data.
 
 ## For Kings: the `contracts` decision field
 
@@ -88,6 +177,11 @@ delete it to get the defaults back.
   "withdraw": ["old_id"]
 }
 ```
+
+Other kinds take `"kind"` and no `deliver`: `{"kind":"serve","target":"claim","amount":30,"radius":16}`
+(`target` "claim" or x,y,z; `amount` minutes 1-120; `radius` 4-64), `escort` (`target` a citizen UUID,
+`amount` minutes, `radius` 4-32), `explore` (`target` x,z, `radius` 4-64), `bounty` (`target` an entity ID
+such as `zombie`, `player:<name>` or `king:<id>`, `amount` kills 1-64), `build` (`target` an existing project ID).
 
 Rules: ids match `[a-z0-9_-]{1,32}`; at most 8 entries in each list; descriptions are 1-160 characters;
 `deliver` and `reward` each name 1-4 items (counts 1-256), and the same item cannot appear on both
@@ -102,5 +196,10 @@ in a "your open contracts" observation section, and each completion as a `contra
 - Players learn whether a contract's reward is "in stock" from `/kingdom info`, and a failed delivery says the King cannot pay. That shows other players a little about the King's inventory.
 - Contract rewards must fit in your 36 main inventory slots. If they would only fit in an empty armour, off-hand or body slot, the delivery is refused. `trade` still uses the older shared inventory code, which can put goods into such a slot when your main inventory is full.
 - A King villager's inventory is small, so a large multi-item reward may not fit even when posted.
-- Delivering, donating and trading have not been tested in a game yet. Only the validation, the
-  bookkeeping and the save format have unit tests.
+- Taking items out of a container through its screen is not detected as theft; only breaking a stocked, registered storage container is.
+- Ending or breaking an agreement returns the King's stance to neutral only if it is still the agreement's stance; a hostility the kingdom set meanwhile stays.
+- Bounties on players or another kingdom's citizens do not count kills inside administrator-protected areas.
+- `@king accept <word>`, `claim`, `settle` and similar only count as commands when followed by a single ID; otherwise the words go to the King as speech.
+- Presence work is only counted while you are online and sampled every 5 seconds, so short visits may count a little more or less than the exact time.
+- Delivering, donating, trading, petitions, tracked contracts, dialogue and the kingdom screen have not been
+  tested in a game yet. Only the validation, the bookkeeping and the save format have unit tests.

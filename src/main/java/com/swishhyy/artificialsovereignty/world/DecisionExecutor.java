@@ -149,6 +149,7 @@ final class DecisionExecutor {
                 if (!speech.isBlank()) {
                     if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
                         "[King " + settings.id() + "] " + speech));
+                    if (replyTo != null) game.interactions.recordReply(settings.id(), replyTo, speech);
                     else game.broadcast(server, "[King " + settings.id() + "] " + speech);
                 }
             });

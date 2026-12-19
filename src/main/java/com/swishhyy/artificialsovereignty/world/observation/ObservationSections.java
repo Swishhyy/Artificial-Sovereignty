@@ -77,6 +77,13 @@ public final class ObservationSections {
             : context.kingdom().simulation.render());
         register("civic affairs", com.swishhyy.artificialsovereignty.world.governance.CivicObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.governance.CivicObservation::render);
+        register("player petitions and agreements", 1500, context -> context.kingdom().relations == null ? null
+            : context.kingdom().relations().players().render(context.day()));
+        register("foreign affairs", 1800, context -> context.kingdom().relations == null ? null
+            : context.kingdom().relations().foreign().render(context.kingId(), context.day(),
+                king -> context.kingdoms().get(king) == null ? null : context.kingdoms().get(king).relations().foreign()));
+        register("reconnaissance", 1000, context -> context.kingdom().relations == null ? null
+            : context.kingdom().relations().foreign().reconnaissance(context.day()));
     }
 
     private ObservationSections() {}

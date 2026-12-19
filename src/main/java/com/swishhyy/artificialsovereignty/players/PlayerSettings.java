@@ -4,15 +4,24 @@ import com.swishhyy.artificialsovereignty.config.SettingsFile;
 import java.nio.file.Path;
 
 /**
- * Server-owned switches for player commerce with Kings, stored in
+ * Server-owned switches for player interaction with Kings, stored in
  * config/artificial-sovereignty/players.json. Missing switches stay enabled so older files keep
  * the behaviour they had.
+ *
+ * @param allowKingChat            free "@king" chat reaches the King's provider; off keeps only the deterministic commands
+ * @param kingChatCooldownSeconds  0 = none; minimum seconds between one player's provider-bound messages
+ * @param allowCitizenDialogue     right-clicking a citizen answers with its deterministic status
+ * @param allowPetitions           players may file trade proposals, applications and agreement petitions
+ * @param allowAgreements          Kings and players may make peace, alliance and non-aggression agreements
  */
-public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boolean allowDonations, Integer maxContracts)
+public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boolean allowDonations, Integer maxContracts,
+                             Boolean allowKingChat, Integer kingChatCooldownSeconds, Boolean allowCitizenDialogue,
+                             Boolean allowPetitions, Boolean allowAgreements)
     implements SettingsFile.Validated {
     public static final String FILE_NAME = "players.json";
     public static final int DEFAULT_MAX_CONTRACTS = 8;
     public static final int LIMIT_MAX_CONTRACTS = 32;
+    public static final int MAX_CHAT_COOLDOWN_SECONDS = 3600;
 
     // shortcut: one process-wide value set by the game on load/reload; decision handlers have no game access.
     private static volatile PlayerSettings active = defaults();
@@ -22,10 +31,15 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
         if (allowContracts == null) allowContracts = true;
         if (allowDonations == null) allowDonations = true;
         if (maxContracts == null) maxContracts = DEFAULT_MAX_CONTRACTS;
+        if (allowKingChat == null) allowKingChat = true;
+        if (kingChatCooldownSeconds == null) kingChatCooldownSeconds = 0;
+        if (allowCitizenDialogue == null) allowCitizenDialogue = true;
+        if (allowPetitions == null) allowPetitions = true;
+        if (allowAgreements == null) allowAgreements = true;
     }
 
     public static PlayerSettings defaults() {
-        return new PlayerSettings(null, null, null, null);
+        return new PlayerSettings(null, null, null, null, null, null, null, null, null);
     }
 
     public static PlayerSettings load(Path directory) {
@@ -45,5 +59,7 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
     public void validate() {
         if (maxContracts < 0 || maxContracts > LIMIT_MAX_CONTRACTS)
             throw new IllegalArgumentException("maxContracts must be 0-" + LIMIT_MAX_CONTRACTS);
+        if (kingChatCooldownSeconds < 0 || kingChatCooldownSeconds > MAX_CHAT_COOLDOWN_SECONDS)
+            throw new IllegalArgumentException("kingChatCooldownSeconds must be 0-" + MAX_CHAT_COOLDOWN_SECONDS);
     }
 }

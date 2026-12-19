@@ -21,6 +21,7 @@ public final class PlayerLedger {
         "traded", "donated", "joined", "left_kingdom", "paid_tax", "law_violation", "fine_paid", "pardoned",
         "restitution_paid", "exiled", "detained", "acquitted", "convicted", "bounty_claimed", "appointed", "applied",
         "took_items", "arrested", "surrendered");
+        "assisted", "stole", "betrayed", "contract_fulfilled", "fought_alongside", "agreement");
 
     public record Fact(long day, String kind, String detail) {
         @Override public String toString() {

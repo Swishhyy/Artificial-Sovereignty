@@ -219,6 +219,10 @@ public final class PrimitiveCatalog {
         add("arrest", "optional name, radius 4-24 (default 16); walks up to a visible wanted, exiled or accused survival player in your claim\n"
             + "  and arrests them (a record and a summons to trial; never force). Server must allow arrests; offices with the arrest power restrict who may.");
         add("escort_prisoner", "optional name; leads an arrested player within 16 blocks to the prison on foot, waiting while they lag; succeeds when both are inside.");
+        add("scout", "optional radius 8-24 (default 24). Counts foreign citizens, armed ones and players in line of sight, notes a foreign\n"
+            + "  King in sight and, inside a foreign claim, containers and beds within 8 blocks. Dated reports appear under reconnaissance.");
+        add("pay_tribute", "treaty=<proposer>:<id>. Beside the recipient King, hands over this period's items your kingdom owes under\n"
+            + "  that treaty's typed terms from the actor's own inventory; records the payment. Succeeds if already paid this period.");
     }
 
     private PrimitiveCatalog() {}

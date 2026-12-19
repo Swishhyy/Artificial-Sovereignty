@@ -18,7 +18,8 @@ public record ContractOrders(List<Contract> post, List<String> withdraw) {
     private static final long MAX_DAY = 10_000_000L;
     private static final String ID_PATTERN = "[a-z0-9_-]{1,32}";
     private static final Set<String> FIELD_KEYS = Set.of("post", "withdraw");
-    private static final Set<String> CONTRACT_KEYS = Set.of("id", "description", "deliver", "reward", "expiresDay", "maxCompletions");
+    private static final Set<String> CONTRACT_KEYS = Set.of("id", "description", "deliver", "reward", "expiresDay", "maxCompletions",
+        "kind", "target", "amount", "radius");
 
     public static ContractOrders parse(JsonElement value) {
         JsonObject field = object(value, "contracts");
@@ -46,9 +47,7 @@ public record ContractOrders(List<Contract> post, List<String> withdraw) {
     /** Withdrawals first, then posts. A failure can leave the board half-changed, so try it on a copy first. */
     public void apply(ContractBoard board, long day, int maxContracts) {
         for (String id : withdraw) board.withdraw(id);
-        for (Contract contract : post)
-            board.post(new Contract(contract.id(), contract.description(), contract.deliver(), contract.reward(),
-                contract.expiresDay(), contract.maxCompletions(), 0, day), day, maxContracts);
+        for (Contract contract : post) board.post(contract.posted(day), day, maxContracts);
     }
 
     private static Contract contract(JsonElement element) {
@@ -58,13 +57,21 @@ public record ContractOrders(List<Contract> post, List<String> withdraw) {
         for (String key : fields.keySet())
             if (!CONTRACT_KEYS.contains(key)) throw new IllegalArgumentException(where + " has unknown key " + key + "; allowed " + CONTRACT_KEYS);
         String description = text(fields.get("description"), where + " description");
-        Map<String, Integer> deliver = items(fields.get("deliver"), where + " deliver");
+        ContractKind kind = fields.has("kind") ? ContractKind.parse(text(fields.get("kind"), where + " kind")) : ContractKind.DELIVER;
+        if (kind != ContractKind.DELIVER && fields.has("deliver"))
+            throw new IllegalArgumentException(where + ": only deliver contracts take deliver items");
+        Map<String, Integer> deliver = kind == ContractKind.DELIVER ? items(fields.get("deliver"), where + " deliver") : Map.of();
         Map<String, Integer> reward = items(fields.get("reward"), where + " reward");
         new Exchange(deliver, reward); // rejects an item asked for and paid at once
         Long expiresDay = fields.has("expiresDay") ? whole(fields.get("expiresDay"), 1, MAX_DAY, where + " expiresDay") : null;
         Integer maxCompletions = fields.has("maxCompletions")
             ? (int) whole(fields.get("maxCompletions"), 1, MAX_COMPLETIONS, where + " maxCompletions") : null;
-        return new Contract(id, description, deliver, reward, expiresDay, maxCompletions, 0, 0);
+        String target = fields.has("target") ? text(fields.get("target"), where + " target") : null;
+        Integer amount = fields.has("amount") ? (int) whole(fields.get("amount"), 1, ContractKind.MAX_MINUTES, where + " amount") : null;
+        Integer radius = fields.has("radius") ? (int) whole(fields.get("radius"), 1, 64, where + " radius") : null;
+        target = kind.validate(target, amount, radius, where);
+        return new Contract(id, description, deliver, reward, expiresDay, maxCompletions, 0, 0,
+            kind == ContractKind.DELIVER ? null : kind.id(), target, amount, radius);
     }
 
     private static Map<String, Integer> items(JsonElement element, String field) {

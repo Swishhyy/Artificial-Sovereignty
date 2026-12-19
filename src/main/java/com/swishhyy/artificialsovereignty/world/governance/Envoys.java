@@ -19,7 +19,8 @@ public final class Envoys {
         Entity sender = loaded(server, from.kingUuid);
         Entity recipient = loaded(server, to.kingUuid);
         return sender != null && recipient != null && sender.level() == recipient.level()
-            && sender.distanceToSqr(recipient) <= MESSENGER_DISTANCE_SQR;
+            && sender.distanceToSqr(recipient) <= MESSENGER_DISTANCE_SQR
+            || com.swishhyy.artificialsovereignty.world.diplomacy.Embassies.present(server, from, to);
     }
 
     private static Entity loaded(MinecraftServer server, String uuid) {

@@ -166,5 +166,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation() {
         if (simulation == null) simulation = new com.swishhyy.artificialsovereignty.simulation.SimulationLedger();
         return simulation;
+    /** Player petitions, agreements, contract progress and foreign affairs; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations;
+
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations() {
+        if (relations == null) relations = new com.swishhyy.artificialsovereignty.diplomacy.Relations();
+        return relations;
     }
 }
