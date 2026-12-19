@@ -91,6 +91,8 @@ public final class ActionRegistry {
         register("equip_offhand", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.EQUIP);
         register("unequip_offhand", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.UNEQUIP);
         register("raise_shield", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.RAISE_SHIELD);
+        register("call", new com.swishhyy.artificialsovereignty.world.behavior.CallAction());
+        register("delegate", new com.swishhyy.artificialsovereignty.world.management.DelegateAction());
     }
 
     private ActionRegistry() {}

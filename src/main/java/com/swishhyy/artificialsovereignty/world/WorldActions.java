@@ -65,9 +65,9 @@ final class WorldActions {
         this.blueprints = blueprints;
     }
 
+    /** Throws IllegalArgumentException with the reason for bad arguments; the interpreter records it as a failure. */
     Outcome perform(String action, Map<String, String> args) {
-        try {
-            return switch (action) {
+        return switch (action) {
                 case "find_block" -> find(args);
                 case "move_to" -> move(args);
                 case "observe" -> observe();
@@ -84,33 +84,30 @@ final class WorldActions {
                 case "sleep" -> sleep();
                 case "interact" -> interact(args);
                 case "check_condition" -> check(args);
-                default -> Outcome.FAILURE;
-            };
-        } catch (IllegalArgumentException exception) {
-            return Outcome.FAILURE;
-        }
+                default -> throw new IllegalArgumentException("no core implementation of primitive " + action);
+        };
     }
 
     private static Identifier id(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("missing item or block ID argument, e.g. \"item\":\"oak_log\"");
         return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
     }
 
     private static Item item(String value) {
         Item item = BuiltInRegistries.ITEM.getValue(id(value));
-        if (item == null || item == Items.AIR) throw new IllegalArgumentException("Unknown item");
+        if (item == null || item == Items.AIR) throw new IllegalArgumentException("unknown item '" + value + "'; use an item ID like oak_planks");
         return item;
     }
 
     private static Block block(String value) {
         Block block = BuiltInRegistries.BLOCK.getValue(id(value));
-        if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("Unknown block");
+        if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("unknown block '" + value + "'; use a block ID like oak_log");
         return block;
     }
 
     private int number(Map<String, String> args, String key, int fallback, int min, int max) {
         int result = args.containsKey(key) ? Integer.parseInt(args.get(key)) : fallback;
-        if (result < min || result > max) throw new IllegalArgumentException("Out of range");
+        if (result < min || result > max) throw new IllegalArgumentException(key + " must be " + min + "-" + max + ", got " + result);
         return result;
     }
 
@@ -122,7 +119,7 @@ final class WorldActions {
         if (args.containsKey("x") && args.containsKey("y") && args.containsKey("z")) {
             return new BlockPos(Integer.parseInt(args.get("x")), Integer.parseInt(args.get("y")), Integer.parseInt(args.get("z")));
         }
-        if (citizen.targetBlock == null) throw new IllegalArgumentException("No remembered target");
+        if (citizen.targetBlock == null) throw new IllegalArgumentException("no remembered target; run find_block first or pass x,y,z");
         return BlockPos.of(citizen.targetBlock).offset(number(args, "dx", 0, -16, 16),
             number(args, "dy", 0, -16, 16), number(args, "dz", 0, -16, 16));
     }
@@ -542,7 +539,7 @@ final class WorldActions {
                     && (!args.containsKey("name") || args.get("name").equals(e.getName().getString()))).isEmpty();
             case "hungry" -> citizen.hungerDays > 0;
             case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
-            default -> false;
+            default -> throw new IllegalArgumentException("unknown condition '" + args.get("condition") + "'");
         };
         return result ? Outcome.SUCCESS : Outcome.FAILURE;
     }

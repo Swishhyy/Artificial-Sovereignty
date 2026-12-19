@@ -76,6 +76,9 @@ public record Blueprint(String id, List<Placement> blocks, Map<String, String> p
             throw new IllegalArgumentException("Blueprint '" + blueprint.id + "' needs 1-" + MAX_BLOCKS + " blocks and/or 1-"
                 + MAX_PARTS + " parts");
         validateParams(blueprint);
+        if (blueprint == null || blueprint.id == null || !blueprint.id.matches("[a-zA-Z0-9_-]{1,64}")
+                || blueprint.blocks == null || blueprint.blocks.isEmpty() || blueprint.blocks.size() > 256)
+            throw new IllegalArgumentException("blueprint needs an id of 1-64 letters, digits, '_' or '-' and 1-256 blocks; e.g. {\"id\":\"wall\",\"blocks\":[{\"x\":0,\"y\":0,\"z\":0,\"item\":\"oak_planks\"}]}");
         var positions = new HashSet<String>();
         for (int index = 0; index < blockCount; index++) {
             Placement p = blueprint.blocks.get(index);

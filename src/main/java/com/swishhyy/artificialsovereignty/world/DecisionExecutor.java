@@ -39,19 +39,20 @@ final class DecisionExecutor {
         try {
             JsonObject response = KingDecision.parse(raw);
             var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
-            BehaviorMachine machine = response.has("behavior") ? BehaviorMachine.parse(response.get("behavior").toString()) : null;
+            BehaviorMachine machine = response.has("behavior") ? com.swishhyy.artificialsovereignty.world.behavior.TemplateComposition.prepare(
+                state, BehaviorMachine.parse(response.get("behavior").toString())) : null;
             Blueprint blueprint = response.has("blueprint") ? GSON.fromJson(response.get("blueprint"), Blueprint.class) : null;
-            if (machine != null && state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
-                throw new IllegalArgumentException("Template limit reached");
             if (blueprint != null && state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
-                throw new IllegalArgumentException("Blueprint limit reached");
+                throw new IllegalArgumentException("blueprint: the kingdom already keeps 64 blueprints; reuse an existing id to replace one");
             java.util.Map<String, Barter> validatedOffers = null;
             if (response.has("offers")) {
                 var offers = response.getAsJsonObject("offers");
-                if (offers.size() > 12) throw new IllegalArgumentException("Too many offers");
+                if (offers.size() > 12)
+                    throw new IllegalArgumentException("offers allows at most 12 entries, got " + offers.size() + "; e.g. {\"lunch\":{\"give\":\"bread\",\"quantity\":1,\"receive\":\"wheat\",\"price\":3}}");
                 validatedOffers = new java.util.LinkedHashMap<>();
                 for (var entry : offers.entrySet()) {
-                    if (!entry.getKey().matches("[a-z0-9_-]{1,32}")) throw new IllegalArgumentException("Invalid offer ID");
+                    if (!entry.getKey().matches("[a-z0-9_-]{1,32}"))
+                        throw new IllegalArgumentException("offers key '" + entry.getKey() + "' must be 1-32 lowercase letters, digits, '_' or '-'; e.g. \"lunch\"");
                     Barter offer = GSON.fromJson(entry.getValue(), Barter.class);
                     offer.validate();
                     validatedOffers.put(entry.getKey(), offer);

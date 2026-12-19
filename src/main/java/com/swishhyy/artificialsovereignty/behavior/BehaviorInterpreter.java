@@ -29,6 +29,11 @@ public final class BehaviorInterpreter {
         default boolean check(Map<String, String> condition) {
             return perform("check_condition", condition) == Outcome.SUCCESS;
         }
+
+        /** A shared value: scope dept or kingdom (variables) or task (the held task's id and args); null when unset. */
+        default String shared(String scope, String name) {
+            return null;
+        }
     }
 
     /** Game ticks between scheduler calls; assumed by the clock-less {@link #tick(ActionAdapter, int)}. */
@@ -47,6 +52,7 @@ public final class BehaviorInterpreter {
     private final List<String> notices = new ArrayList<>();
     private String stateName;
     private boolean finished;
+    private boolean endedInSuccess;
     private String stopReason;
     private long lastTick = UNSET;
     private long lastInterruptCheck = UNSET;
@@ -95,6 +101,8 @@ public final class BehaviorInterpreter {
     public boolean finished() { return finished; }
     /** Why the engine stopped the worker, or null when it finished normally. */
     public String stopReason() { return stopReason; }
+    /** True when the worker reached STOP through a success, as a subroutine reports to its caller. */
+    public boolean endedInSuccess() { return finished && stopReason == null && endedInSuccess; }
     /** Increments on every state entry, including retries and self-transitions. */
     public long entries() { return entries; }
 
@@ -146,7 +154,7 @@ public final class BehaviorInterpreter {
                 continue;
             }
             boolean firstAttempt = attempts == 0;
-            Outcome outcome = performState(adapter, state);
+            Outcome outcome = performState(adapter, state, report);
             steps++;
             attempts++;
             if (report != null) report.record(stateName, outcome);
@@ -187,14 +195,15 @@ public final class BehaviorInterpreter {
         return steps;
     }
 
-    private Outcome performState(ActionAdapter adapter, State state) {
+    private Outcome performState(ActionAdapter adapter, State state, WorkReport report) {
         try {
-            Map<String, String> arguments = substitute(state.arguments());
+            Map<String, String> arguments = substitute(state.arguments(), adapter);
             if ("check_condition".equals(state.action()) && isVariableCondition(arguments))
-                return variableHolds(arguments) ? Outcome.SUCCESS : Outcome.FAILURE;
+                return variableHolds(arguments, adapter) ? Outcome.SUCCESS : Outcome.FAILURE;
             return Objects.requireNonNull(adapter.perform(state.action(), arguments), "outcome");
         } catch (IllegalArgumentException invalid) {
             notice("State '" + stateName + "': " + invalid.getMessage());
+            if (report != null) report.recordFailureReason(stateName, invalid.getMessage());
             return Outcome.FAILURE;
         }
     }
@@ -243,8 +252,8 @@ public final class BehaviorInterpreter {
 
     private boolean holds(ActionAdapter adapter, Map<String, String> condition) {
         try {
-            Map<String, String> arguments = substitute(condition);
-            return isVariableCondition(arguments) ? variableHolds(arguments) : adapter.check(arguments);
+            Map<String, String> arguments = substitute(condition, adapter);
+            return isVariableCondition(arguments) ? variableHolds(arguments, adapter) : adapter.check(arguments);
         } catch (IllegalArgumentException invalid) {
             notice("Condition in state '" + stateName + "': " + invalid.getMessage());
             return false;
@@ -255,9 +264,18 @@ public final class BehaviorInterpreter {
         return "var".equals(condition.get("condition"));
     }
 
-    /** condition=var: name plus equals (text) or at_least (integer); with neither it tests that the name has a value. */
-    private boolean variableHolds(Map<String, String> condition) {
-        String value = lookup(condition.get("name"));
+    /**
+     * condition=var: name plus equals (text) or at_least (integer); with neither it tests that the name has a value.
+     * scope=department or kingdom reads the shared variables instead of the worker's own.
+     */
+    private boolean variableHolds(Map<String, String> condition, ActionAdapter adapter) {
+        String scope = condition.getOrDefault("scope", "self");
+        String value = switch (scope) {
+            case "self" -> lookup(condition.get("name"));
+            case "department" -> adapter.shared("dept", condition.get("name"));
+            case "kingdom" -> adapter.shared("kingdom", condition.get("name"));
+            default -> throw new IllegalArgumentException("condition var scope must be self, department or kingdom, got '" + scope + "'");
+        };
         if (condition.containsKey("equals")) return condition.get("equals").equals(value);
         if (condition.containsKey("at_least")) {
             long actual = Blackboard.number(value, Long.MIN_VALUE);
@@ -272,14 +290,18 @@ public final class BehaviorInterpreter {
         return value != null ? value : bindings.get(name);
     }
 
-    private Map<String, String> substitute(Map<String, String> arguments) {
+    private Map<String, String> substitute(Map<String, String> arguments, ActionAdapter adapter) {
         if (arguments == null || arguments.isEmpty()) return Map.of();
         Map<String, String> result = new LinkedHashMap<>();
         for (var argument : arguments.entrySet()) {
             String value = BehaviorMachine.REFERENCE.matcher(argument.getValue()).replaceAll(reference -> {
-                String resolved = lookup(reference.group(1));
+                String scope = reference.group(1);
+                String resolved = scope == null ? lookup(reference.group(2)) : adapter.shared(scope, reference.group(2));
                 if (resolved == null)
-                    throw new IllegalArgumentException("${" + reference.group(1) + "} has no value; set it with set_var or pass it in assign args");
+                    throw new IllegalArgumentException(reference.group() + " has no value; " + (scope == null
+                        ? "set it with set_var or pass it in assign args"
+                        : scope.equals("task") ? "claim a task first (task.id or one of its args)"
+                        : "set it with set_var scope=" + (scope.equals("dept") ? "department" : scope)));
                 return Matcher.quoteReplacement(resolved);
             });
             if (value.length() > BehaviorMachine.MAX_ARGUMENT_LENGTH)
@@ -296,12 +318,14 @@ public final class BehaviorInterpreter {
             lapStartedAt = now;
         }
         enter(next, now);
+        endedInSuccess = true;
     }
 
     private void enter(String next, long now) {
         int cooldown = machine.states().get(stateName).cooldown();
         if (cooldown > 0) cooldownUntil.put(stateName, now + cooldown);
         retries = 0;
+        endedInSuccess = false;
         restartState();
         if (next == null || next.equals(BehaviorMachine.STOP)) finished = true;
         else stateName = next;

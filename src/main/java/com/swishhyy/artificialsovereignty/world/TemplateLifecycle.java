@@ -28,9 +28,17 @@ public final class TemplateLifecycle {
         int version = history.publish(machine);
         if (previous != null && !previous.equals(machine)) {
             WorkReport report = state.reports.get(machine.id());
-            if (report != null) report.revise(version);
+            if (report != null) {
+                history.summarize(machine.id(), report.revision(), report.totals());
+                report.revise(version);
+            }
             for (CitizenState actor : actors(state))
-                if (machine.id().equals(actor.template)) actor.assign(machine.id(), declaredOnly(machine, actor.arguments));
+                if (machine.id().equals(actor.template)) {
+                    // A subroutine that is republished mid-call still returns to its caller.
+                    var callers = actor.callStack;
+                    actor.assign(machine.id(), declaredOnly(machine, actor.arguments));
+                    actor.callStack = callers;
+                }
         }
         return version;
     }
@@ -43,6 +51,8 @@ public final class TemplateLifecycle {
         List<String> idled = new ArrayList<>();
         for (CitizenState actor : actors(state)) {
             if (!id.equals(actor.template)) continue;
+            // A retired subroutine fails back to its caller instead of idling the citizen.
+            if (com.swishhyy.artificialsovereignty.world.behavior.CallStack.returnToCaller(actor, false)) continue;
             actor.assign(null);
             idled.add(actor.uuid == null ? "king" : actor.uuid);
         }

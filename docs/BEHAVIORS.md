@@ -57,6 +57,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also tool_durability_below, dark, block_tag, site_status (see [MINING.md](MINING.md)) |
 | check_condition | condition=inventory/hungry/has_bed/health_below/hostile_nearby/block, or hydrated/mature (position), night, time_between (from,to), alarm |
 | delegate | citizen UUID and template ID |
+| check_condition | condition plus its arguments; see [Conditions](#conditions) |
+| delegate | citizen UUID and template ID; only the King or an officer of that citizen's department (see [Delegation](#delegation)) |
+| call | template ID plus values for the callee's declared parameters; runs it as a subroutine (see [Subroutines](#subroutines)) |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
@@ -74,6 +77,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | collect_wages | optional storage; takes the actor's owed department wages from treasury storage (see [ECONOMY.md](ECONOMY.md#money-wages-and-budgets)) |
 | deliver_to_king | deal; makes one physical delivery of an accepted deal at the other King (see [ECONOMY.md](ECONOMY.md#deals-between-kings)) |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
+| set_var | name plus value (text) or add (integer -1000..1000); optional scope=self (default), department or kingdom |
 | travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
 | retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
@@ -115,17 +119,54 @@ Every field below is optional, so older templates still work. Times are game tic
 | transitions | state | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in order after a success. The first that holds wins; if none holds, onSuccess applies. |
 | interrupts, interruptEveryTicks (20-2400, default 100) | behavior | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in list order at most once per interval. The first that holds wins. If its target is already the current state, the worker stays there and lower interrupts are not checked. |
 | parameters | behavior | Up to 16 `{"name":"default"}` entries, used as `${name}` in arguments and conditions. |
+| extends | behavior | Another template's id. The new graph inherits that template's states, parameters and interrupts; its own states and parameters override same-named ones and its interrupts come first (8 at most). Omitted options (initialState, interruptEveryTicks) come from the parent. The merged graph is validated and published as a normal version; later changes to the parent do not flow into it. |
 
-A condition takes the same arguments as `check_condition`. `{"condition":"var","name":"n","equals":"x"}` or `"at_least":"3"` tests the worker's own variables without a world check. `set_var` writes those variables: at most 16 per worker, 128 characters each. In `${name}`, a variable takes precedence over a parameter of the same name. A `${name}` is accepted only when it names a declared parameter or a literal `set_var` target. A reference with no value at runtime fails the state, and the King sees a notice.
+A condition takes the same arguments as `check_condition`. `{"condition":"var","name":"n","equals":"x"}` or `"at_least":"3"` tests the worker's own variables without a world check; add `"scope":"department"` or `"kingdom"` to test shared ones. `set_var` writes those variables: at most 16 per worker, 128 characters each. In `${name}`, a variable takes precedence over a parameter of the same name. A `${name}` is accepted only when it names a declared parameter or a literal `set_var` target. A reference with no value at runtime fails the state, and the King sees a notice.
+
+Shared memory: `set_var` with `scope=department` writes variables shared by the citizen's department (32 per department) and `scope=kingdom` writes the kingdom's (32). Read them as `${dept.name}` and `${kingdom.name}`. A claimed task is readable as `${task.id}`, `${task.description}` and `${task.<arg>}` for each of the task's args. Shared variables are saved with the world and listed in the King's "tasks and departments" observation. A citizen outside any department cannot use `scope=department`.
+
+### Subroutines
+
+`call` with `{"template":"fetch_bread","item":"bread"}` suspends the current template and runs the named one with fresh variables; the remaining arguments fill the callee's declared parameters. When the callee reaches STOP, the caller resumes the same `call` state, which succeeds if the callee ended on a success and fails otherwise, so `onSuccess`/`onFailure` branch on the result. The caller's state, arguments and variables are saved with the citizen, so calls survive restarts. Calls nest at most 4 deep and a template already on the chain cannot be called again. Publishing rejects a literal `call` or `delegate` target that does not exist and any call cycle (`a -> b -> a`); a `${...}` target is checked when it runs. Retiring a callee returns its callers with a failure, republishing it keeps the chain, and an `assignments` change abandons the chain.
+
+### Conditions
+
+| condition | Arguments | True when |
+|---|---|---|
+| inventory | item, count (default 1) | the citizen carries that many |
+| hungry, has_bed | none | the citizen missed bread upkeep / has an assigned bed |
+| health_below | health | health is below the value |
+| hostile_nearby | radius 1-32, optional name | a permitted target is within radius |
+| block | block, position | the remembered block or x,y,z is that block |
+| var | name, equals or at_least, optional scope | see above |
+| time | from, to (day ticks 0-23999, 0 = sunrise) | the overworld day time is in [from, to), wrapping past midnight when to < from |
+| weather | is=clear, rain or thunder | the citizen's dimension has that weather |
+| equipped | item, optional slot mainhand/offhand/head/chest/legs/feet | the item is held or worn (in that slot) |
+| storage_has | storage, item, count | the storage's last counted contents hold that many (inventory_storage and haul recount it) |
+| project_complete | project | the project was complete at a survey |
+| project_progress | project, at_least 0-100 | that percentage was placed at the last survey (0 before the first) |
+| citizens_nearby | radius 1-32 (default 8), count (default 1) | that many other loaded citizens of the kingdom are within radius |
+| in_territory | which=own, foreign or none | the citizen stands in its own claim, another kingdom's, or neither |
+| at_war | optional king | your kingdom declared war (on that King) |
+| relation | king, status=neutral/peaceful/allied/hostile | your stance toward that King is that status |
+| emergency | none | the kingdom, or the citizen's department, is in an emergency |
+| has_task | none | the citizen holds a claimed task |
+
+Publishing checks each primitive's and condition's arguments: required keys, whole-number ranges, closed choices, coordinates given together, and that literal item, block and entity IDs exist in the running game. Values containing `${...}` are checked when they run. A rejected template is reported with the state, the field, the broken rule and a corrected example. Templates already saved are only re-checked for structure at load, so rules added later never remove them.
 
 Each action and each world condition check costs one step of the per-tick budget (maximum eight). Transition checks cut short by the budget resume on the next tick without repeating the action. A cycle of states that fail on their first attempt makes no progress. When the engine detects one, it slows the cycle to one attempt per scheduler tick. If the cycle lasts 6000 game ticks (5 minutes), the engine stops the citizen and records a `behavior_stopped` event. A cooldown, a wait, a timeout, or any successful or running action resets the detection. Polling loops from older templates, such as `trade` with onFailure set to the same state, therefore run more slowly than before, and stop if they never succeed.
 
 Decision fields:
 
 - `"assign":{"<citizen uuid>":{"template":"id","args":{"param":"value"}}}`: args must be declared parameters. The template must exist before this decision; a template created in the same decision can be assigned with `assignments` instead.
-- `"templates":{"rollback":{"id":2},"retire":["id"]}`: the last 5 versions of each template are kept. A rollback republishes the chosen version as a new revision with fresh metrics. Retiring deletes the template, its report and its history. Its workers, and the King if assigned, become idle, and a `template_retired` event lists them.
+- `"templates":{"rollback":{"id":2},"retire":["id"]}`: the last 5 versions of each template are kept. A rollback republishes the chosen version as a new revision with fresh metrics. Retiring deletes the template, its report and its history. Its workers, and the King if assigned, become idle, and a `template_retired` event lists them. A worker running a retired template as a subroutine returns to its caller with a failure instead.
+- `"templates":{"copy":{"new_id":"source_id"}}` publishes a duplicate under a new id (the id must be free).
+- `"templates":{"share":{"king":"king_2","templates":["id"]}}` offers designs to another standing kingdom. The receiver gets a letter and sees the offers (8 at most, oldest dropped first) in its observation; nothing runs until it adopts one with `"templates":{"adopt":{"king_1:id":"local_id"}}`, which re-checks the design against its own templates and the game's registries. In `messenger` communication mode the two Kings must stand side by side to share.
+- `"templates":{"compare":["id","id@2"]}` writes each template's live report, or a kept version's final totals, into the King's knowledge notes (up to 4 entries).
 
-A republished template that differs from the live one restarts its actors. They keep any per-assignment args that are still declared, and their variables are cleared. Work reports add `done` (successes that reach STOP or return to the initial state), `avg` (ticks per completion), `timeouts` and `waited` (ticks in cooldowns or `wait`) when these are nonzero.
+A republished template that differs from the live one restarts its actors. They keep any per-assignment args that are still declared, and their variables are cleared. Work reports add `done` (successes that reach STOP or return to the initial state), `avg` (ticks per completion), `timeouts` and `waited` (ticks in cooldowns or `wait`) when these are nonzero. They also add `idle` (ticks an actor stayed assigned after its template finished), `navFailures` (failed `move_to` and `travel` steps), `deaths` (citizens who died while assigned to it), `produced` and `consumed` (net carried, held and worn item changes of each action, 12 items tracked then summed as `other`) and `last error`, the newest failure reason. When a changed graph replaces a version, that version keeps its final totals in history for `compare`.
+
+Failure reasons: an action that rejects its arguments or situation (an unknown item, no remembered target, a block another worker holds, an exhausted budget) fails with a reason. The reason appears in the `action_failure` event and the work report, so the King can correct the template. Actions that simply do not succeed (no path, nothing found) still fail without one.
 
 Limits: an interrupt handler that spans several states is re-entered at its first state each interval while its condition holds, unless the interrupt targets the current state. When the step budget is smaller than the number of world-check interrupts, the last interrupts in the list are never checked. Timeout, retry, cooldown and loop counters are not saved, so after a restart a worker resumes its saved state with fresh counters. Variables and args are saved. A template that disappears while still assigned is unassigned on its next tick, and an event is recorded.
 
@@ -252,20 +293,40 @@ The King's observation includes a `food` section. It lists bread and other food 
 The King may keep a task board and define departments, or ignore both. Nothing is created by default.
 
 - `"tasks"` decision field: a list of up to 32 orders. An upsert `{id, description, department?, priority 0-9 (default 5), requires?, dependsOn?, deadlineDay?, assignee?, template?, args?}` replaces the task with that id (a closed task reopens; a claimed one stays claimed unless reassigned to someone else). `{"op":"cancel","id":..}` and `{"op":"release","id":..}` cancel or unclaim. At most 128 open/claimed tasks; the 64 most recent closed tasks are kept unless an active task depends on them. Unknown dependencies and dependency cycles reject the whole decision. Statuses: open, claimed, done, failed, cancelled.
-- `"departments"` decision field: `{name: {members, officers?, permissions?, workerQuota?, defaultTemplate?}}`, or `null` to dissolve. Members must be living citizens (never the King), a citizen belongs to at most one department, officers must be members. Permissions are a closed set: `assign_idle`, `release_missing`, `report`. They gate only `manage_department` and grant no server or operator power.
+- Tasks also accept `slots` (1-8, default 1): that many citizens may hold the task at once, each finishing their own share; it closes when the last holder finishes and fails only if every holder failed. `reserve` names a registered storage: the task's `requires` items are held there for the claimant (renewed every kingdom pass, minus what the claimant already carries), so other workers' `haul` and build fetches leave them alone. Shortfalls are shown as the task's unmet items. A claimed task is readable in templates as `${task.id}`, `${task.description}` and `${task.<arg>}`.
+- `"departments"` decision field: `{name: {members, officers?, permissions?, workerQuota?, defaultTemplate?, roles?, roleOf?, shifts?, budget?, emergencyTemplate?}}`, or `null` to dissolve. Members must be living citizens (never the King), a citizen belongs to at most one department, officers must be members. Permissions are a closed set: `assign_idle`, `release_missing`, `report`, `assign_tasks`, `distribute`, `request_assistance`, `respond_emergency`. They gate only `manage_department` and grant no server or operator power.
+  - `roles`: up to 8 `{"name":{"permissions":[...],"template":"id"}}`; `roleOf` maps members to roles. A role's permissions are granted to its members for `manage_department`, as for officers; its template is what `distribute` assigns.
+  - `shifts`: up to 4 `{"from":0,"to":12000,"template":"id"}` day-time windows (0 = sunrise, wrapping past midnight when to < from). The active shift's template replaces `defaultTemplate` for `assign_idle`, which also moves members still on another shift's template.
+  - `budget`: up to 8 `{"item":count}` daily withdrawal limits. A member's `haul` from a registered storage, or `transfer_items direction=take` at a registered storage's position, fails with a reason once the department has taken that many of the item today. Only items actually gained count. Other ways of emptying a chest are not limited.
+  - `emergencyTemplate`: what members switch to during an emergency (see below).
 
 | Action | Arguments / effect |
 |---|---|
 | claim_task | Claims the highest-priority open task the actor may take: task department is the actor's or none, assignee is the actor or none, every dependency is done, and the named template exists. Ties go to the earlier deadline, then the lower id. Keeps a task already held (one per citizen). If the task names a different template, the actor switches to it and starts at its initial state on the next tick. Fails when nothing is claimable. |
 | finish_task | outcome=done/failed, optional note (120 chars); closes the actor's task. Failures go to a short recent-failures list. |
-| manage_department | The actor must be an officer, and acts only on its own department. `assign_idle` assigns the default template to idle members (no template, or stopped), never the officer itself, until `workerQuota` members are running it (no quota means all idle members). `release_missing` reopens claimed tasks of the department or its members whose claimant is no longer in the kingdom. `report` stores open, claimed, failed, overdue and idle counts, plus the items the department's active tasks require that the officer is not carrying. |
+| manage_department | The actor must be an officer (or hold a role granting the permission), and acts only on its own department. `operation` is `round` (default), `distribute`, `request_assistance`, `respond_emergency` or `stand_down`. A round runs each part its permissions allow: `assign_tasks` hands open department tasks to idle members (switching them to the task's template); `assign_idle` assigns the active shift's or default template to idle members (no template, or stopped), never the officer itself, until `workerQuota` members are running it; `release_missing` frees claimed tasks whose holder is no longer in the kingdom; `report` stores open, claimed, failed, overdue and idle counts, the items active tasks require that neither the officer nor the department's storage holds, and members with problems (hungry, homeless, stuck, failed, stopped). `distribute` gives each member its role's template. `request_assistance` (optional `department`, `note`) leaves a note in the King's inbox and that department's request list and brings the King's review forward; one request per department per 1200 ticks. `respond_emergency`/`stand_down` set the department's emergency. |
 
-The King's observation gets a "tasks and departments" section: status counts, overdue tasks, tasks blocked by unfinished dependencies, tasks naming unknown templates, recent failures, and members, idle count, quota and last report for each department.
+The King's observation gets a "tasks and departments" section: status counts, overdue tasks, tasks blocked by unfinished dependencies, tasks naming unknown templates, task holders and unmet reservations, recent failures, kingdom variables, emergencies, shared-template offers, and for each department its members, roles, idle count, quota, budget use, variables, assistance requests and last report.
+
+### Emergencies
+
+`"emergency":{"active":true,"reason":"raid"}` declares a kingdom-wide emergency and `{"active":false}` ends it. `{"auto":true}` lets the server start one by itself when a citizen is hurt by an attacker inside the claim; an automatic emergency ends after 2400 quiet ticks, a declared one only when the King or an officer ends it. An officer with `respond_emergency` can raise or stand down its own department's emergency with `manage_department`. While either applies, members of departments with an `emergencyTemplate` switch to it, and their previous template and arguments are restored when it ends, unless the King or an officer reassigned them meanwhile. Departments without one keep working; templates can still react with `check_condition condition=emergency`. Each switch and each start or end is logged as an `emergency` event.
+
+### Delegation
+
+`delegate` is accepted only from the King or from an officer of the target citizen's department, and the target must be a living citizen of the kingdom with a different template. A citizen delegated within the last 1200 ticks cannot delegate onward (loop guard), and an actor may delegate at most 4 times per 1200 ticks. Rejections fail the state with a reason starting `delegate rejected:`.
+
+### Shared work targets
+
+`mine_block`, `harvest`, `harvest_plant`, `fell_tree` and `furnace` claim their target block for 1200 ticks (renewed while working). Another worker aiming at a claimed block fails with a reason naming the holder, so templates can `find_block` again. Claims are released when the action finishes or the worker dies, and are not saved.
 
 Limits:
 - `requires` and `args` are planning notes. Nothing consumes them, and they are not substituted into template arguments.
 - A failed or cancelled dependency blocks its dependents until the King replaces or cancels them.
 - "Missing" means dead, that is, removed from the kingdom roster. An unloaded citizen keeps its claim.
+- Reservations only stop other workers' `haul` and build fetches inside this mod. Players, hoppers and `transfer_items` can still take reserved items, and holds are kept in memory, so they are rebuilt on the first kingdom pass after a restart.
+- Department budgets count withdrawals by `haul` and `transfer_items` only, and reset at the start of each in-game day.
+- `at_war` reflects only this kingdom's own war declarations, and `storage_has` uses the last count, not a live scan.
 - Reassigning a worker with `assignments` does not release its task; use the `release` op.
 - Templates and departments are resolved when a task is claimed, so one decision can create a template, a department and tasks together.
 - `claim_task` records the task id on the citizen (`taskId`) as a convenience mirror. The board's claimant is authoritative, and a King or officer release can leave the mirror stale.

@@ -37,6 +37,10 @@ class ManagementTest {
         return activity;
     }
 
+    private static Management.RoundInput input(Map<String, String> activity, Map<String, Integer> carried) {
+        return new Management.RoundInput(activity, Map.of(), carried, Map.of(), 0);
+    }
+
     @Test void claimIsExclusiveAndOneTaskPerWorker() {
         var board = new Management();
         tasks(board, "[{\"id\":\"a\",\"description\":\"dig\",\"priority\":3},{\"id\":\"b\",\"description\":\"farm\",\"priority\":7}]", 0);
@@ -136,16 +140,16 @@ class ManagementTest {
         board.claim(B, template -> true);
         board.claim(D, template -> true);
         Map<String, String> activity = idle(A, C, D);
-        var round = board.manage(A, activity, Map.of("minecraft:wheat_seeds", 1), template -> true, 1);
-        assertEquals(java.util.List.of(C), round.assign(), "only own idle members, never the officer, up to quota");
+        var round = board.manage(A, input(activity, Map.of("minecraft:wheat_seeds", 1)), template -> true, 1);
+        assertEquals(Map.of(C, "farm_v1"), round.assign(), "only own idle members, never the officer, up to quota");
         assertEquals(java.util.List.of("f"), round.released(), "dead member's task reopens; other department untouched");
         assertEquals(TaskStatus.CLAIMED, board.tasks.get("m").status);
         assertTrue(board.summary(1, idle(A, C), template -> true).contains("claimed by dead citizens [m]"));
-        assertTrue(round.report().contains("officer lacks {minecraft:wheat_seeds=3}"), round.report());
+        assertTrue(round.report().contains("officer and storage lack {minecraft:wheat_seeds=3}"), round.report());
         activity.put(C, "farm_v1");
-        assertTrue(board.manage(A, activity, Map.of(), template -> true, 1).assign().isEmpty(), "quota already filled");
-        assertThrows(IllegalArgumentException.class, () -> board.manage(C, activity, Map.of(), template -> true, 1), "members are not officers");
-        assertThrows(IllegalArgumentException.class, () -> board.manage(D, activity, Map.of(), template -> true, 1));
+        assertTrue(board.manage(A, input(activity, Map.of()), template -> true, 1).assign().isEmpty(), "quota already filled");
+        assertThrows(IllegalArgumentException.class, () -> board.manage(C, input(activity, Map.of()), template -> true, 1), "members are not officers");
+        assertThrows(IllegalArgumentException.class, () -> board.manage(D, input(activity, Map.of()), template -> true, 1));
     }
 
     @Test void permissionsGateEachOfficerOperation() {
@@ -153,13 +157,13 @@ class ManagementTest {
         departments(board, "{\"farm\":{\"members\":[\"" + A + "\",\"" + B + "\"],\"officers\":[\"" + A + "\"],\"permissions\":[\"report\"],\"defaultTemplate\":\"farm_v1\"}}");
         tasks(board, "[{\"id\":\"f\",\"description\":\"x\",\"department\":\"farm\"}]", 0);
         board.claim(B, template -> true);
-        var round = board.manage(A, idle(A), Map.of(), template -> true, 1);
+        var round = board.manage(A, input(idle(A), Map.of()), template -> true, 1);
         assertTrue(round.assign().isEmpty());
         assertTrue(round.released().isEmpty());
         assertNotNull(board.departments.get("farm").lastReport);
         departments(board, "{\"farm\":{\"members\":[\"" + A + "\"],\"officers\":[\"" + A + "\"]}}");
         assertNotNull(board.departments.get("farm").lastReport, "redefining a department keeps its last report");
-        assertThrows(IllegalArgumentException.class, () -> board.manage(A, idle(A), Map.of(), template -> true, 1));
+        assertThrows(IllegalArgumentException.class, () -> board.manage(A, input(idle(A), Map.of()), template -> true, 1));
     }
 
     @Test void decisionFieldsAreRegisteredAndValidated() {
