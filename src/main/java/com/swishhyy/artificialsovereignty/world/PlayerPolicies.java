@@ -49,6 +49,7 @@ final class PlayerPolicies {
 
     /** Ends due treaties once per day and reports them to the kingdom. */
     void dailyRecords(MinecraftServer server, String id, KingdomState state) {
+        settings(); // create governance.json at startup so administrators can find the opt-in
         for (Treaty treaty : state.civic().treaties.expire(day(server)))
             game.appendEvent(server, id, "treaty_expired", treaty.toString());
     }
@@ -161,6 +162,11 @@ final class PlayerPolicies {
             player.sendSystemMessage(Component.literal("Hold what you want to donate and approach the King."));
             return;
         }
+        // The transfer takes plain items of this type from anywhere, so only a plain held stack is unambiguous.
+        if (!ItemStack.isSameItemSameComponents(held, new ItemStack(held.getItem()))) {
+            player.sendSystemMessage(Component.literal("Only plain items (no enchantments, names or damage) can be donated."));
+            return;
+        }
         int count = held.getCount();
         String item = BuiltInRegistries.ITEM.getKey(held.getItem()).toString();
         if (!PhysicalInventory.transfer(player.getInventory(), king.getInventory(), held.getItem(), count)) {
@@ -216,7 +222,8 @@ final class PlayerPolicies {
             if (law == null) continue;
             if (!rule.response().equals("report")) player.sendSystemMessage(Component.literal("[" + id + "] Law: " + law));
             if (rule.response().equals("hostile") && game.configuration().rules().allowPlayerHostility()) {
-                try { state.government.setRelationship("player:" + player.getName().getString(), "hostile"); }
+                // The UUID entry decides a player's stance, so a name-keyed write could be shadowed.
+                try { state.government.setRelationship("player:" + player.getUUID(), "hostile"); }
                 catch (IllegalArgumentException ignored) { }
             }
             punish(server, id, state, player, entry.getKey(), rule);

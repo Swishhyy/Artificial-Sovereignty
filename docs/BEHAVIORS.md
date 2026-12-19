@@ -95,7 +95,7 @@ Each kingdom keeps three bounded records, shown to its King at review (`reputati
 
 Players can also `@king_1 donate` near the King to give the plain (component-free) item stack in their main hand.
 
-Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides. Records survive succession. Limits: wanted status does not change citizen behaviour by itself; records hold only what this world observed, and names are last-known display names.
+Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides, and a `hostile` law response writes the UUID entry. Records are kept across succession even when `inheritHistory` is false. Treaty summaries repeat only the first 160 characters of terms; the full text arrives once as correspondence. Limits: wanted status does not change citizen behaviour by itself; records hold only what this world observed, and names are last-known display names.
 
 ## Reviewing work
 

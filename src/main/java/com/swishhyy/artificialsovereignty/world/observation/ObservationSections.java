@@ -14,7 +14,7 @@ public final class ObservationSections {
     private static final List<Section> SECTIONS = new ArrayList<>();
 
     static {
-        register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(8, 3));
+        register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(6, 2));
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
     }

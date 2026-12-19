@@ -6,6 +6,8 @@ package com.swishhyy.artificialsovereignty.governance;
  */
 public final class Treaty {
     public enum Status { PROPOSED, ACTIVE, REJECTED, BROKEN, EXPIRED }
+    /** Full terms arrive once as correspondence; summaries repeat only the start. */
+    public static final int SUMMARY_TERMS = 160;
 
     public String id;
     public String proposer;
@@ -100,6 +102,6 @@ public final class Treaty {
     @Override public String toString() {
         return key() + " " + proposer + "<->" + partner + " " + status.name().toLowerCase(java.util.Locale.ROOT)
             + " since day " + changedDay + (expiresDay == null ? "" : " expires day " + expiresDay)
-            + (brokenBy == null ? "" : " broken by " + brokenBy) + " terms (written by " + proposer + "): \"" + terms + "\"";
+            + (brokenBy == null ? "" : " broken by " + brokenBy) + " terms (written by " + proposer + "): \"" + (terms.length() > SUMMARY_TERMS ? terms.substring(0, SUMMARY_TERMS) + "..." : terms) + "\"";
     }
 }

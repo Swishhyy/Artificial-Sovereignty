@@ -179,6 +179,8 @@ class GovernanceRecordsTest {
         government.setRelationship("player:" + ALICE, "peaceful");
         assertFalse(government.hostileToPlayer("Alice", ALICE));
         assertEquals("peaceful", government.playerStance("Renamed", ALICE));
+        government.setRelationship("player:" + ALICE, "hostile");
+        assertTrue(government.hostileToPlayer("Renamed", ALICE));
     }
 
     @Test void civicRecordsSurviveSaveAndOldSavesStartEmpty() {
