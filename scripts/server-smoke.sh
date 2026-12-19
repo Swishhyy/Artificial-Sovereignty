@@ -4,7 +4,7 @@ set -euo pipefail
 if [ -e smoke-run ]; then echo "Refusing to overwrite smoke-run; remove or rename the previous disposable test directory."; exit 1; fi
 mkdir -p smoke-run/config/artificial-sovereignty
 printf 'eula=true\n' > smoke-run/eula.txt
-printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\n' > smoke-run/server.properties
+printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains","structure_overrides":[],"features":false,"lakes":false}\n' > smoke-run/server.properties
 python3 - <<'PY'
 import http.server, json, pathlib, queue, socket, struct, subprocess, threading, time
 

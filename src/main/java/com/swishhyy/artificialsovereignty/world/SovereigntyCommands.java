@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.StringArgument;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -30,7 +31,7 @@ final class SovereigntyCommands {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR) || ctx.getSource().getPlayer() == null) return 0;
                     return game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
                 }))
-                .then(Commands.literal("addking").then(Commands.argument("king", StringArgumentType.word()).executes(ctx -> {
+                .then(Commands.literal("addking").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                     try {
                         var next = game.configuration().addKing(StringArgumentType.getString(ctx, "king"));
@@ -40,8 +41,8 @@ final class SovereigntyCommands {
                         return 1;
                     } catch (Exception e) { ctx.getSource().sendFailure(Component.literal("Cannot add King: " + safe(e.getMessage(), 150))); return 0; }
                 })))
-                .then(Commands.literal("limit").then(Commands.argument("field", StringArgumentType.word())
-                    .then(Commands.argument("value", StringArgumentType.word()).executes(ctx -> {
+                .then(Commands.literal("limit").then(Commands.argument("field", StringArgument.word())
+                    .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
                         if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                         try {
                             var next = game.configuration().editLimits(StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
@@ -51,9 +52,9 @@ final class SovereigntyCommands {
                         } catch (Exception e) { ctx.getSource().sendFailure(Component.literal("Invalid limit: " + safe(e.getMessage(), 150))); return 0; }
                     }))))
                 .then(Commands.literal("configure")
-                    .then(Commands.argument("king", StringArgumentType.word())
-                    .then(Commands.argument("field", StringArgumentType.word())
-                    .then(Commands.argument("value", StringArgumentType.greedyString()).executes(ctx -> {
+                    .then(Commands.argument("king", StringArgument.word())
+                    .then(Commands.argument("field", StringArgument.word())
+                    .then(Commands.argument("value", StringArgument.greedyString()).executes(ctx -> {
                         if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                         try {
                             var next = game.configuration().editKing(StringArgumentType.getString(ctx, "king"),
@@ -67,13 +68,13 @@ final class SovereigntyCommands {
                             return 0;
                         }
                     })))))
-                .then(Commands.literal("laws").then(Commands.argument("king", StringArgumentType.word()).executes(ctx -> {
+                .then(Commands.literal("laws").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
                     var kingdom = game.kingdom(StringArgumentType.getString(ctx, "king"));
                     if (kingdom == null) return 0;
                     ctx.getSource().sendSuccess(() -> Component.literal(game.laws(kingdom)), false);
                     return 1;
                 })))
-                .then(Commands.literal("inspect").then(Commands.argument("king", StringArgumentType.word()).executes(ctx -> {
+                .then(Commands.literal("inspect").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                     String id = StringArgumentType.getString(ctx, "king");
                     var kingdom = game.kingdom(id);
