@@ -64,6 +64,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | breed | species entity ID, optional radius 1–16; feeds two adults real breeding food |
 | shear | optional radius 1–16; held shears, nearest woolly sheep |
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
+| light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
+| use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 

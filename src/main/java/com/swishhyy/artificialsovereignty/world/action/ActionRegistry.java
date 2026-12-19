@@ -43,6 +43,8 @@ public final class ActionRegistry {
         register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
         register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
         register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
+        register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
+        register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
     }
 
     private ActionRegistry() {}

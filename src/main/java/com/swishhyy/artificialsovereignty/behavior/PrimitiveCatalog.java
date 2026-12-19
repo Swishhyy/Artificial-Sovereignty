@@ -79,6 +79,10 @@ public final class PrimitiveCatalog {
         add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
         add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
             + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
+        add("light_portal", "remembered position or x,y,z inside (or a frame block of) a complete empty obsidian frame, overworld or nether.\n"
+            + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
+        add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
+            + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
     }
 
     private PrimitiveCatalog() {}

@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
+
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals() {
+        if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
+        return portals;
+    }
 }

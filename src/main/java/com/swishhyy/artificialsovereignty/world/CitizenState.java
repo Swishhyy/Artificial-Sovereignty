@@ -37,6 +37,9 @@ public final class CitizenState {
     public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
     /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
     public String taskId;
+    /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
+    public transient String portalDeparture;
+    public transient Long portalBlock;
 
     public void assign(String template) {
         assign(template, null);
