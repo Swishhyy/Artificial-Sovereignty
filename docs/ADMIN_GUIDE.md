@@ -4,6 +4,8 @@
 
 Operators (permission level 2+) open the panel with `/sovereignty panel`. A client without the mod gets the text status instead.
 
+With Mod Menu installed, the mod's Configure button inside a world offers the same panel (it sends `/sovereignty panel`); from the title screen it edits the local config files instead ([CONFIGURATION.md](CONFIGURATION.md#mod-menu-configuration-screen)).
+
 ### Pages
 
 | Page | Shows | Actions |
