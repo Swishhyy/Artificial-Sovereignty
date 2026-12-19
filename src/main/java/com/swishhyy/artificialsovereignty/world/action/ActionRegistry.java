@@ -4,6 +4,13 @@ import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
 import com.swishhyy.artificialsovereignty.world.navigation.ExploreAction;
 import com.swishhyy.artificialsovereignty.world.navigation.RetreatAction;
 import com.swishhyy.artificialsovereignty.world.navigation.TravelAction;
+import com.swishhyy.artificialsovereignty.world.farming.BreedAction;
+import com.swishhyy.artificialsovereignty.world.farming.HarvestPlantAction;
+import com.swishhyy.artificialsovereignty.world.farming.MilkAction;
+import com.swishhyy.artificialsovereignty.world.farming.ShearAction;
+import com.swishhyy.artificialsovereignty.world.gathering.FellTreeAction;
+import com.swishhyy.artificialsovereignty.world.gathering.PlantSaplingAction;
+import com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,6 +26,13 @@ public final class ActionRegistry {
         register("travel", new TravelAction());
         register("explore", new ExploreAction());
         register("retreat", new RetreatAction());
+        register("fell_tree", new FellTreeAction());
+        register("plant_sapling", new PlantSaplingAction());
+        register("select_tool", new SelectToolAction());
+        register("harvest_plant", new HarvestPlantAction());
+        register("breed", new BreedAction());
+        register("shear", new ShearAction());
+        register("milk", new MilkAction());
     }
 
     private ActionRegistry() {}

@@ -54,6 +54,13 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
 | retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
+| fell_tree | explicit x,y,z log, else remembered log, else nearest log (radius 1–16); optional replant=true |
+| plant_sapling | item (sapling ID), remembered position or x,y,z; plants on top of soil |
+| select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool |
+| harvest_plant | remembered position or x,y,z; berries, cocoa, nether wart, sugar cane, bamboo, cactus, melon, pumpkin |
+| breed | species entity ID, optional radius 1–16; feeds two adults real breeding food |
+| shear | optional radius 1–16; held shears, nearest woolly sheep |
+| milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 
@@ -166,3 +173,16 @@ Each kingdom's geography memory holds up to 96 features, merged when the same ki
 `""` forgets a place, and forgetting an unknown name rejects the whole decision. The King sees named places and features, with their age, in the `geography` section of its observation. That section is capped at 1500 characters, with places first and then the freshest features.
 
 `retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
+## Gathering, farming and livestock
+
+- `fell_tree` walks to the base of a tree and fells up to 64 connected logs of the same block (8 blocks sideways, 32 up), farthest first and the base last. Each log takes as long as survival breaking with the held tool (hardness and tool speed, one attempt per second) and wears the tool. Real drops go into the inventory and overflow falls at the actor. Logs must touch natural (non-persistent) leaves or wart blocks, so log buildings are refused. The actor works from the base and does not climb, which is a simplification for tall trees. With `replant=true` it plants the matching sapling from inventory on the base block; the action fails if no sapling is carried or the ground is unsuitable. Crimson and warped stems are felled but not replanted. One sapling does not regrow 2x2 trees such as dark oak. Trees with more than 64 logs are felled only up to the 64 nearest the base, leaving the rest standing. Without coordinates the nearest log is used even if it belongs to a building or a bare stump, in which case the action fails; pass x,y,z or a remembered log to choose the tree.
+- `plant_sapling` plants any item in the saplings tag (including azalea and mangrove propagule) where it can survive.
+- `select_tool` compares the held item with every inventory stack for one block and holds the fastest one that can harvest it, or that is faster than a hand for blocks that need no tool. It fails if nothing is suitable or the held item cannot be put away. Efficiency enchantments are not considered.
+- `harvest_plant` picks sweet berries at age 2 or above using the vanilla harvest loot table and leaves the bush at age 1. It replants cocoa and nether wart from their own drops. It cuts sugar cane, bamboo or cactus one paced segment per step from the top down, keeping the bottom block, and breaks melons and pumpkins (the stem stays). Wheat, carrots, potatoes and beetroot still use `harvest`.
+- `breed` feeds the nearest adults of a species that are ready to breed, consuming one real food item each from inventory (any item the animal accepts; the held item is not used), and succeeds once two are in love. Love lasts 30 seconds, so a slow second approach can let the first animal cool down. Vanilla AI then spawns the baby. It fails without enough food or two ready adults.
+- `shear` needs shears in the main hand, shears one woolly sheep and wears the shears. Wool drops beside the sheep; follow with `collect_items item=white_wool` (or the colour).
+- `milk` turns one empty bucket from inventory into a milk bucket at an adult cow or mooshroom. Goats are not supported.
+- Eggs: chickens lay egg items on the ground, so use `collect_items` with `item=egg`, `blue_egg` or `brown_egg` (chicken variants). Leading animals with a lead is not supported.
+- Livestock primitives only work on animals standing where the kingdom may edit.
+
+The King's observation includes a `food` section. It lists bread and other food (any item with food properties) carried by the King and loaded citizens, the daily bread upkeep for the whole population, and how many days the known bread would last if it were all shared. Upkeep is paid from each citizen's own bread or a nearby King, so the runway figure is an estimate. Unloaded citizens are counted as unknown, not as having no food.

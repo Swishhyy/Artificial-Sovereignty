@@ -31,6 +31,7 @@ public final class CitizenState {
     public Blackboard variables;
     /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
     public transient Journey journey;
+    public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
 
     public void assign(String template) {
         assign(template, null);
@@ -47,6 +48,7 @@ public final class CitizenState {
         targetBlock = null;
         blueprintIndex = 0;
         savedState = null;
+        felling = null;
     }
 
     public Blackboard blackboard() {

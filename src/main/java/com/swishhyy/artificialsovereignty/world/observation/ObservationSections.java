@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.observation;
 
 import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
+import com.swishhyy.artificialsovereignty.world.farming.FoodSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -21,6 +22,7 @@ public final class ObservationSections {
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
         register("geography", 1500, context -> GeographyMemory.of(context.kingdom()).render(context.day()));
+        register("food", 600, FoodSection::render);
     }
 
     private ObservationSections() {}
