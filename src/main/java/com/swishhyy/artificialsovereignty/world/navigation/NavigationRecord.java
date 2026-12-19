@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Per-citizen navigation state. Saved: temporary blocks it placed and the vehicle it placed, so it can
- * take them down after a restart. Not saved: progress of the running bridge and the current pursuit.
+ * take them down after a restart. Not saved: progress of the running bridge, minecart ride and pursuit.
  */
 public final class NavigationRecord {
     /** Most temporary bridge/scaffold blocks remembered per citizen; older ones become ordinary terrain. */
@@ -35,6 +35,8 @@ public final class NavigationRecord {
     public transient UUID pursuit;
     public transient BlockPos bridgeTarget;
     public transient int bridgeSteps;
+    public transient int cartStillSteps;
+    public transient boolean cartMoved;
 
     static NavigationRecord of(CitizenState citizen) {
         if (citizen.navigation == null) citizen.navigation = new NavigationRecord();

@@ -37,6 +37,9 @@ public final class ActionRegistry {
         register("bridge", new com.swishhyy.artificialsovereignty.world.navigation.BridgeAction());
         register("scaffold", new com.swishhyy.artificialsovereignty.world.navigation.ScaffoldAction());
         register("dismantle", new com.swishhyy.artificialsovereignty.world.navigation.DismantleAction());
+        register("mount", new com.swishhyy.artificialsovereignty.world.navigation.MountAction());
+        register("dismount", new com.swishhyy.artificialsovereignty.world.navigation.DismountAction());
+        register("ride", new com.swishhyy.artificialsovereignty.world.navigation.RideAction());
         register("fell_tree", new FellTreeAction());
         register("plant_sapling", new PlantSaplingAction());
         register("select_tool", new SelectToolAction());

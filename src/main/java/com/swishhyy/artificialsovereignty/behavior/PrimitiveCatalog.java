@@ -82,6 +82,12 @@ public final class PrimitiveCatalog {
         add("dismantle", "takes down this citizen's own bridge/scaffold blocks within reach, paced like mining, real drops (hold a\n"
             + "  tool that harvests stone-like blocks). On its scaffold it breaks the block underfoot one at a time. Succeeds when\n"
             + "  nothing more is reachable; blocks out of reach stay remembered.");
+        add("mount", "vehicle=boat, minecart or horse (tamed and saddled), radius 1-16 (default 8): gets into the nearest free one\n"
+            + "  standing where you may edit (or that this citizen placed). Or item=<boat/raft or minecart item> with x,y,z or the\n"
+            + "  remembered position (water surface with air above, or a rail): places the carried item there and gets in.");
+        add("dismount", "gets out of the vehicle; pickup=true then picks up the boat or minecart this citizen placed (real item back).");
+        add("ride", "boat: paddles straight to x,z (up to 256 blocks), failing when a shore blocks it. Minecart: rides the rails (slopes\n"
+            + "  and powered rails move it) until it stops or comes within 3 blocks of optional x,z. Horses: use travel/move_to.");
         add("assess_threat", "radius 4-32 (default 16), at_least 1-200 (default 1). Succeeds when the hostiles it can see score at least\n"
             + "  that: 2 per monster, 3 per player, +1 each if armed, at full player health or more, or within half the radius.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
