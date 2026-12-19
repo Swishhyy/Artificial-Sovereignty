@@ -46,6 +46,8 @@ public final class CitizenState {
     /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
     public transient String portalDeparture;
     public transient Long portalBlock;
+    /** Temporary blocks, placed vehicle and pursuit of navigation primitives; null until first used. */
+    public com.swishhyy.artificialsovereignty.world.navigation.NavigationRecord navigation;
 
     public void assign(String template) {
         assign(template, null);

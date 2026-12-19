@@ -29,6 +29,10 @@ public final class ActionRegistry {
         register("travel", new TravelAction());
         register("explore", new ExploreAction());
         register("retreat", new RetreatAction());
+        register("assess_threat", new com.swishhyy.artificialsovereignty.world.navigation.AssessThreatAction());
+        register("follow", new com.swishhyy.artificialsovereignty.world.navigation.FollowAction(false));
+        register("escort", new com.swishhyy.artificialsovereignty.world.navigation.FollowAction(true));
+        register("pursue", new com.swishhyy.artificialsovereignty.world.navigation.PursueAction());
         register("fell_tree", new FellTreeAction());
         register("plant_sapling", new PlantSaplingAction());
         register("select_tool", new SelectToolAction());

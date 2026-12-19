@@ -66,6 +66,14 @@ public final class PrimitiveCatalog {
             + "  suspicious sand), foreign claims and other kingdoms' people it sees (see geography).");
         add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
             + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
+        add("follow", "target=king, citizen:<uuid> (own kingdom) or player:<name>, distance 2-16 (default 3), steps 10-120 (default 60).\n"
+            + "  Keeps within distance of a loaded target within 48 blocks; succeeds when the steps end (loop to keep following,\n"
+            + "  e.g. a scout party behind its leader). Fails when the target is lost or unreachable.");
+        add("escort", "like follow, plus radius 4-24 (default 12): engages permitted hostiles it can see near the escorted target.");
+        add("pursue", "name (e.g. Zombie or a player), range 16-64 (default 48). Chases one permitted hostile first seen in sight\n"
+            + "  beyond attack's 24 blocks and strikes when close; succeeds when a blow fells it, fails if it escapes range.");
+        add("assess_threat", "radius 4-32 (default 16), at_least 1-200 (default 1). Succeeds when the hostiles it can see score at least\n"
+            + "  that: 2 per monster, 3 per player, +1 each if armed, at full player health or more, or within half the radius.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
             + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
             + "  real drops go to inventory, overflow falls. replant=true then plants the matching sapling from inventory.");
