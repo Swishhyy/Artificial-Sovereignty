@@ -56,11 +56,14 @@ public final class PrimitiveCatalog {
         add("wait", "ticks 20–2400.");
         add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
             + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
-        add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
-            + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
-            + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
+        add("travel", "x,z, place=<named place>, route=x,z;x,z;... or places=a,b,... (up to 16 stops, 2048 blocks in total, long\n"
+            + "  stretches chained into legs). Walks short hops through already loaded chunks only, detouring around obstacles,\n"
+            + "  skipping hops across drops over 3 blocks (cliffs are remembered), opening gates it may edit; rides a mounted horse.\n"
+            + "  Ends on the standing spot of the column (Nether: nearest free spot to its height); arrive=exact with x,y,z or\n"
+            + "  place finishes at that block. Refuses hazardous stops. A completed trip is remembered as a route.");
         add("explore", "direction=north/south/east/west/northeast/... or spiral (default), distance 16–256 (default 64).\n"
-            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards and foreign claims it sees (see geography).");
+            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards, caves, structure blocks (spawners, vaults,\n"
+            + "  suspicious sand), foreign claims and other kingdoms' people it sees (see geography).");
         add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
             + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"

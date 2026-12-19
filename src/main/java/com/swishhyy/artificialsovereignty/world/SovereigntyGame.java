@@ -102,6 +102,14 @@ public final class SovereigntyGame {
         return state != null && !state.collapsed && active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
     }
 
+    /** King ID of the standing kingdom this villager serves (citizen or King), or null; for what an observer recognises on sight. */
+    public static String kingdomOf(Villager villager) {
+        if (active == null) return null;
+        String id = active.managed.get(villager.getUUID());
+        KingdomState state = id == null ? null : active.kingdoms.get(id);
+        return state == null || state.collapsed ? null : id;
+    }
+
     /** King ID whose established claim contains the position, for observations made by an entity standing there. */
     public static String claimOwnerAt(ServerLevel level, BlockPos position) {
         if (active == null) return null;

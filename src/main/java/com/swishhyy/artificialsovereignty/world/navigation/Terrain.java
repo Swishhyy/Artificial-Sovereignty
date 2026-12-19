@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.world.navigation;
 
+import com.swishhyy.artificialsovereignty.navigation.Descent;
 import com.swishhyy.artificialsovereignty.navigation.FeatureKind;
 import com.swishhyy.artificialsovereignty.navigation.Point;
 import net.minecraft.core.BlockPos;
@@ -72,9 +73,30 @@ final class Terrain {
     }
 
     /**
-     * Dangerous block at the feet, head or floor of a standing spot, or null if none. Spots come from
-     * the surface heightmap or vanilla searches, so they always have a floor; falls on the way are
-     * limited by vanilla pathfinding, which keeps calm mobs to drops of at most 3 blocks.
+     * Edge of the first drop deeper than a safe fall on the straight line between two standing spots,
+     * or null if the line is safe or crosses unloaded columns (vanilla pathing then decides).
+     */
+    static BlockPos cliffOnLine(ServerLevel level, BlockPos from, BlockPos to) {
+        int steps = Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getZ() - from.getZ()));
+        if (steps == 0) return null;
+        int[] heights = new int[steps + 1];
+        BlockPos[] spots = new BlockPos[steps + 1];
+        int reference = from.getY();
+        for (int i = 0; i <= steps; i++) {
+            Point column = new Point(from.getX() + Math.round((to.getX() - from.getX()) * (float) i / steps),
+                from.getZ() + Math.round((to.getZ() - from.getZ()) * (float) i / steps));
+            BlockPos spot = standing(level, column, reference);
+            if (spot == null) return null;
+            spots[i] = spot;
+            heights[i] = reference = spot.getY();
+        }
+        int unsafe = Descent.firstUnsafeStep(heights, Descent.SAFE_DROP);
+        return unsafe < 0 ? null : spots[unsafe - 1];
+    }
+
+    /**
+     * Dangerous block at the feet, head or floor of a standing spot, or null if none. Falls on the way
+     * are checked by {@link #cliffOnLine} and limited by vanilla pathfinding (drops of at most 3 blocks).
      */
     static String hazard(ServerLevel level, BlockPos feet) {
         for (BlockPos probe : new BlockPos[] {feet, feet.above(), feet.below()}) {

@@ -18,6 +18,7 @@ public final class DecisionHandlers {
         register("justice", new com.swishhyy.artificialsovereignty.world.governance.JusticeHandler());
         register("treaties", new com.swishhyy.artificialsovereignty.world.governance.TreatyHandler());
         register(PlacesField.NAME, new PlacesHandler());
+        register(com.swishhyy.artificialsovereignty.navigation.ShareGeographyField.NAME, new com.swishhyy.artificialsovereignty.world.navigation.ShareGeographyHandler());
         register("tasks", new com.swishhyy.artificialsovereignty.world.management.TasksDecision());
         register("departments", new com.swishhyy.artificialsovereignty.world.management.DepartmentsDecision());
         register(com.swishhyy.artificialsovereignty.military.MilitaryField.NAME, new com.swishhyy.artificialsovereignty.world.military.MilitaryHandler());

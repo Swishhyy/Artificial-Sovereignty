@@ -1,5 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.navigation;
 
+import com.swishhyy.artificialsovereignty.navigation.FeatureKind;
+import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
 import com.swishhyy.artificialsovereignty.navigation.Journey;
 import com.swishhyy.artificialsovereignty.navigation.Point;
 import com.swishhyy.artificialsovereignty.navigation.WaypointPlanner;
@@ -8,7 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 
-/** Advances a journey by one attempt using short vanilla pathfinding hops inside active chunks. */
+/**
+ * Advances a journey by one attempt using short vanilla pathfinding hops inside active chunks. Hops
+ * whose straight line crosses a drop deeper than a safe fall are skipped and the cliff remembered;
+ * a stalled citizen opens a fence gate toward its goal where the kingdom may edit. A citizen riding a
+ * tamed horse steers it, since a mob rider's navigation is its mount's.
+ */
 final class WaypointDriver {
     static final double ARRIVAL_DISTANCE = 2.5;
     private static final double WALK_SPEED = 0.9;
@@ -34,7 +41,7 @@ final class WaypointDriver {
                 if (journey.exhausted())
                     return fail(context, "stuck at " + describe(here) + " after trying every heading toward " + describe(goal));
             }
-            case STALLED -> {}
+            case STALLED -> CitizenMotion.openGateToward(level, actor, new BlockPos(goal.x(), actor.getBlockY(), goal.z()));
         }
         Point waypoint = journey.waypoint();
         if (waypoint != null) {
@@ -42,8 +49,14 @@ final class WaypointDriver {
             journey.waypointReached();
         }
         for (Point candidate : WaypointPlanner.candidates(here, goal, journey.heading())) {
-            BlockPos feet = Terrain.surface(level, candidate);
+            BlockPos feet = Terrain.standing(level, candidate, actor.getBlockY());
             if (feet == null || Terrain.hazard(level, feet) != null) continue;
+            BlockPos cliff = Terrain.cliffOnLine(level, actor.blockPosition(), feet);
+            if (cliff != null) {
+                GeographyMemory.of(context.kingdom()).observe(FeatureKind.DANGER, FeatureKind.CLIFF, cliff.getX(), cliff.getY(), cliff.getZ(),
+                    Terrain.dimension(level), Terrain.day(level));
+                continue;
+            }
             if (actor.getNavigation().moveTo(feet.getX() + .5, feet.getY(), feet.getZ() + .5, WALK_SPEED)) {
                 journey.setWaypoint(candidate);
                 return Step.RUNNING;
