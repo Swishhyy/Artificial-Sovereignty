@@ -1,4 +1,8 @@
-package com.swishhyy.artificialsovereignty.client.skin;
+package com.swishhyy.artificialsovereignty.client.mixin;
+
+import com.swishhyy.artificialsovereignty.client.skin.SovereignRenderState;
+import com.swishhyy.artificialsovereignty.client.skin.CitizenAppearance;
+import com.swishhyy.artificialsovereignty.client.skin.AppearanceBook;
 
 import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
 import com.swishhyy.artificialsovereignty.identity.Palette;

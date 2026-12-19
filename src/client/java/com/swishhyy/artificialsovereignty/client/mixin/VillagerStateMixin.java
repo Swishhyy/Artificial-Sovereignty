@@ -1,4 +1,7 @@
-package com.swishhyy.artificialsovereignty.client.skin;
+package com.swishhyy.artificialsovereignty.client.mixin;
+
+import com.swishhyy.artificialsovereignty.client.skin.SovereignRenderState;
+import com.swishhyy.artificialsovereignty.client.skin.CitizenAppearance;
 
 import net.minecraft.client.renderer.entity.state.VillagerRenderState;
 import org.spongepowered.asm.mixin.Mixin;
