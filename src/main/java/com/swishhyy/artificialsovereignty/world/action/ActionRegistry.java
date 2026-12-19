@@ -53,6 +53,10 @@ public final class ActionRegistry {
         register("repair_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(true));
         register("haul", new com.swishhyy.artificialsovereignty.world.logistics.HaulAction());
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
+        register("deliver_request", new com.swishhyy.artificialsovereignty.world.logistics.DeliverRequestAction());
+        register("follow_route", new com.swishhyy.artificialsovereignty.world.logistics.FollowRouteAction());
+        register("collect_wages", new com.swishhyy.artificialsovereignty.world.logistics.CollectWagesAction());
+        register("deliver_to_king", new com.swishhyy.artificialsovereignty.world.logistics.DeliverToKingAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
     }

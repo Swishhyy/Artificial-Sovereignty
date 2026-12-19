@@ -43,6 +43,16 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("logistics", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_LOGISTICS_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::logistics);
+        register("recipes for shortages", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_PRODUCTION_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::production);
+        register("economy", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_ECONOMY_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::economy);
+        register("trade", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_TRADE_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::trade);
+        register("deals", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_DEAL_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::deals);
     }
 
     private ObservationSections() {}

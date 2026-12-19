@@ -102,6 +102,25 @@ public final class SovereigntyGame {
         return state != null && !state.collapsed && active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
     }
 
+    /** Another enabled, standing kingdom by ID for logistics and trade primitives; null if absent, disabled or collapsed. */
+    public static KingdomState standingKingdom(String id) {
+        if (active == null || id == null) return null;
+        KingdomState state = active.kingdoms.get(id);
+        boolean enabled = active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
+        return state == null || state.collapsed || !enabled ? null : state;
+    }
+
+    /** That kingdom's King entity if it is loaded; never evidence of death when null. */
+    public static Villager loadedKing(MinecraftServer server, String id) {
+        KingdomState state = standingKingdom(id);
+        return state == null ? null : active.kingEntity(server, state);
+    }
+
+    /** Journal and memory entry for a kingdom, for primitives whose context has no event sink. */
+    public static void logEvent(MinecraftServer server, String id, String category, String summary) {
+        if (active != null) active.appendEvent(server, id, category, summary);
+    }
+
     /** King ID whose established claim contains the position, for observations made by an entity standing there. */
     public static String claimOwnerAt(ServerLevel level, BlockPos position) {
         if (active == null) return null;
@@ -154,6 +173,7 @@ public final class SovereigntyGame {
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -233,12 +253,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var economySettings = com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(economySettings);
         invalidatePendingDecisions();
     }
 
@@ -496,6 +518,7 @@ public final class SovereigntyGame {
             KingdomState state = kingdoms.get(settings.id());
             if (state == null || state.collapsed) continue;
             if (state.successionPending) { succeed(server, settings, state); continue; }
+            com.swishhyy.artificialsovereignty.world.logistics.DealWatch.check(server, settings.id(), state);
             if (state.kingUuid == null) continue;
             Villager king = kingEntity(server, state);
             if (king == null) {
@@ -948,12 +971,15 @@ public final class SovereigntyGame {
                 KingdomState other = kingdoms.get(destination);
                 if (other == null || other == state || other.collapsed
                     || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
-                    || other.government.hostileTo("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
+                    || other.government.hostileTo("king:" + settings.id())
+                    || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.embargoed(state, settings.id(), other, destination))
+                    yield BehaviorInterpreter.Outcome.FAILURE;
                 Villager seller = kingEntity(server, other);
                 Barter offer = other.offers.get(args.get("offer"));
                 if (seller == null || seller.level() != villager.level() || offer == null || villager.distanceToSqr(seller) > 16
                     || !offer.exchange(seller.getInventory(), villager.getInventory())) yield BehaviorInterpreter.Outcome.FAILURE;
-                appendEvent(server, destination, "trade", settings.id() + " accepted " + args.get("offer"));
+                com.swishhyy.artificialsovereignty.world.logistics.TradeLog.kingAccepted(server, other, destination, state, settings.id(),
+                    args.get("offer"), offer.give(), offer.quantity(), offer.receive(), offer.price());
                 yield BehaviorInterpreter.Outcome.SUCCESS;
             }
             case "move_to" -> {

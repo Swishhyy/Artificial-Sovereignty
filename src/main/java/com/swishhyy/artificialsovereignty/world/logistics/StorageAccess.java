@@ -6,6 +6,7 @@ import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.logistics.ItemReservations;
 import com.swishhyy.artificialsovereignty.logistics.StorageRegistry;
 import com.swishhyy.artificialsovereignty.logistics.StorageRegistry.StorageSite;
+import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.construction.Sites;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
@@ -23,7 +24,8 @@ import java.util.TreeMap;
  * are read; a loaded position without a container marks the storage destroyed.
  */
 public final class StorageAccess {
-    private static final double MAX_WALK = 64;
+    static final double MAX_WALK = 64;
+    private static final int SHORT_ID = 8;
 
     private StorageAccess() {}
 
@@ -83,7 +85,11 @@ public final class StorageAccess {
         return approach;
     }
 
-    /** At the storage: re-counts and returns its container, or marks it destroyed and returns null. */
+    /**
+     * At the storage: re-counts and returns its container, or marks it destroyed and returns null.
+     * Changes since the previous count were not made by citizens (they re-count after each transfer),
+     * so they are journaled as storage changes made outside logistics: players, hoppers or theft.
+     */
     public static Container open(ActionContext context, String name, StorageSite site) {
         Container container = peek(context.level(), site);
         if (container == null) {
@@ -91,8 +97,24 @@ public final class StorageAccess {
             context.report().accept("Storage " + name + " at " + pos(site).toShortString() + " no longer holds a container.");
             return null;
         }
-        registry(context).record(name, count(container), day(context));
+        long previousDay = site.observedDay;
+        Map<String, Integer> change = registry(context).observe(name, count(container), freeSlots(container), day(context));
+        if (!change.isEmpty()) SovereigntyGame.logEvent(context.server(), context.kingId(), "storage", "Storage " + name
+            + " changed outside logistics since day " + previousDay + ": " + StorageRegistry.signed(change));
         return container;
+    }
+
+    /** Re-counts after a citizen's own transfer and adds it to the storage's in/out ledger and the recent transfers. */
+    static void recordTransfer(ActionContext context, String name, Container container, Item item, int delta) {
+        String who = context.citizen() == context.kingdom().kingBehavior ? "King" : "citizen " + context.citizen().uuid.substring(0, SHORT_ID);
+        String line = who + (delta > 0 ? " put " + delta + " " + key(item) + " into " : " took " + -delta + " " + key(item) + " from ") + name;
+        registry(context).recordTransfer(name, count(container), freeSlots(container), day(context), key(item), delta, line);
+    }
+
+    public static int freeSlots(Container container) {
+        int free = 0;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) if (container.getItem(slot).isEmpty()) free++;
+        return free;
     }
 
     /** Ordinary (component-free) stacks only, the same ones physical transfers can move. */
@@ -111,10 +133,29 @@ public final class StorageAccess {
      * the actor's inventory. RUNNING while walking; the reservation stops other workers claiming the same items.
      */
     public static Outcome take(ActionContext context, String name, StorageSite site, Item item, int minimum, int maximum) {
+        return take(context, name, site, item, minimum, maximum, 1, true);
+    }
+
+    /**
+     * {@link #take} moving a multiple of {@code unit}; {@code budgeted} applies department budgets to
+     * treasury storage (wage collection has its own allowance and passes false).
+     */
+    static Outcome take(ActionContext context, String name, StorageSite site, Item item, int minimum, int maximum, int unit, boolean budgeted) {
         ItemReservations reservations = registry(context).reservations();
         String key = key(item);
         String holder = context.actor().getStringUUID();
         long tick = context.server().getTickCount();
+        String department = context.kingdom().management == null ? null : context.kingdom().management.departmentOf(context.citizen().uuid);
+        boolean limited = budgeted && StorageRegistry.TREASURY.equals(site.category) && context.citizen() != context.kingdom().kingBehavior;
+        if (limited) {
+            int allowance = context.kingdom().economy().budgetRemaining(department, key, day(context));
+            if (allowance < minimum) {
+                context.report().accept("Treasury " + name + ": department " + department + " has " + allowance + " " + key
+                    + " of budget left today (see the economy section).");
+                return Outcome.FAILURE;
+            }
+            maximum = Math.min(maximum, allowance);
+        }
         Container visible = peek(context.level(), site);
         int known = visible != null ? PhysicalInventory.count(visible, item) : site.indexed(key);
         int wanted = Math.min(maximum, known - reservations.reservedByOthers(name, key, holder, tick));
@@ -133,13 +174,15 @@ public final class StorageAccess {
         if (source == null) return Outcome.FAILURE;
         int free = PhysicalInventory.count(source, item) - reservations.reservedByOthers(name, key, holder, tick);
         int amount = Math.min(wanted, Math.min(free, PhysicalInventory.capacity(context.actor().getInventory(), item)));
+        amount -= amount % unit;
         if (amount < minimum) {
             context.report().accept("At storage " + name + ": " + Math.max(0, free) + " " + key
                 + " free of other reservations, room to carry " + PhysicalInventory.capacity(context.actor().getInventory(), item) + ".");
             return Outcome.FAILURE;
         }
         if (!PhysicalInventory.transfer(source, context.actor().getInventory(), item, amount)) return Outcome.FAILURE;
-        registry(context).record(name, count(source), day(context));
+        recordTransfer(context, name, source, item, -amount);
+        if (limited) context.kingdom().economy().spend(department, key, amount, day(context));
         context.citizen().actionTicks = 0;
         return Outcome.SUCCESS;
     }

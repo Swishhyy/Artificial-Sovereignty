@@ -132,4 +132,12 @@ public final class KingdomState {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
         return portals;
     }
+
+    /** Material requests, routes, currency, wages, budgets, embargoes, trade statistics and deals; null in older saves. */
+    public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy;
+
+    public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy() {
+        if (economy == null) economy = new com.swishhyy.artificialsovereignty.economy.EconomyRecords();
+        return economy;
+    }
 }

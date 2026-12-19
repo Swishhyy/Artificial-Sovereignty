@@ -91,8 +91,11 @@ final class PlayerPolicies {
             if (offer == null || !nearKing(player, seller, NEAR_KING_DISTANCE_SQR) || player.isSpectator()
                 || state.government.hostileToPlayer(name, uuid)) {
                 player.sendSystemMessage(Component.literal("Check the offer ID and approach a friendly King."));
+            } else if (state.economy().embargoesPlayer(name, uuid)) {
+                player.sendSystemMessage(Component.literal(id + " has placed you under embargo and refuses to trade."));
             } else if (offer.exchange(seller.getInventory(), player.getInventory())) {
-                game.appendEvent(server, id, "trade", name + " accepted " + key);
+                com.swishhyy.artificialsovereignty.world.logistics.TradeLog.playerAccepted(server, state, id, name, key,
+                    offer.give(), offer.quantity(), offer.receive(), offer.price());
                 note(server, state, player, "traded", key);
                 player.sendSystemMessage(Component.literal("Trade completed. Received " + offer.quantity() + " " + offer.give()));
                 game.save();

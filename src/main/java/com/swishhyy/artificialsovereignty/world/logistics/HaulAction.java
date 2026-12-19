@@ -15,24 +15,36 @@ import java.util.Map;
  * haul: carries items from one registered storage to another (or to a project's storage) on foot.
  * Picks up the missing amount (reserved against other workers), then walks to the target and deposits.
  * Items the hauler already carries count toward the load, so a haul interrupted by a restart resumes.
+ * With route=&lt;name&gt; a loaded hauler first follows that transport route when the target is out of walking range.
  */
 public final class HaulAction implements WorldAction {
     static final int MAX_COUNT = 64;
-    private static final String PROJECT_PREFIX = "project:";
+    static final String PROJECT_PREFIX = "project:";
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        String fromName = args.get("from");
-        String toName = destination(context, args.get("to"));
-        if (toName.equals(fromName)) throw new IllegalArgumentException("haul needs two different storages");
-        StorageSite from = StorageAccess.site(context, fromName);
-        StorageSite to = StorageAccess.site(context, toName);
+        if (context.actionTicks() == 1) context.citizen().journey = null;
         Item item = GatheringSupport.item(args.get("item"));
         int count = GatheringSupport.number(args, "count", 1, 1, MAX_COUNT);
+        return haul(context, args.get("from"), destination(context, args.get("to")), item, count, args.get("route"));
+    }
+
+    /**
+     * One step of a haul between named storages; SUCCESS once all {@code count} are deposited at the target.
+     * {@code fromName} is only needed while the hauler carries fewer than {@code count}.
+     */
+    static Outcome haul(ActionContext context, String fromName, String toName, Item item, int count, String route) {
+        if (toName.equals(fromName)) throw new IllegalArgumentException("haul needs two different storages");
+        StorageSite to = StorageAccess.site(context, toName);
         int carried = PhysicalInventory.count(context.actor().getInventory(), item);
         if (carried < count) {
+            StorageSite from = StorageAccess.site(context, fromName);
             Outcome pickup = StorageAccess.take(context, fromName, from, item, count - carried, count - carried);
             return pickup == Outcome.SUCCESS ? Outcome.RUNNING : pickup;
+        }
+        if (route != null && !GatheringSupport.near(context, StorageAccess.pos(to), StorageAccess.MAX_WALK)) {
+            Outcome travel = Routes.follow(context, route, false);
+            if (travel != Outcome.SUCCESS) return travel;
         }
         Outcome walk = StorageAccess.walkTo(context, toName, to);
         if (walk != Outcome.SUCCESS) return walk;
@@ -45,12 +57,12 @@ public final class HaulAction implements WorldAction {
             return Outcome.FAILURE;
         }
         if (!PhysicalInventory.transfer(context.actor().getInventory(), target, item, count)) return Outcome.FAILURE;
-        StorageAccess.registry(context).record(toName, StorageAccess.count(target), StorageAccess.day(context));
+        StorageAccess.recordTransfer(context, toName, target, item, count);
         return Outcome.SUCCESS;
     }
 
     /** A storage name, or project:ID meaning that project's storage. */
-    private static String destination(ActionContext context, String to) {
+    static String destination(ActionContext context, String to) {
         if (to == null) throw new IllegalArgumentException("haul needs to=<storage> or to=project:<id>");
         if (!to.startsWith(PROJECT_PREFIX)) return to;
         var construction = context.kingdom().construction;
