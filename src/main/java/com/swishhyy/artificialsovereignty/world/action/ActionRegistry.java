@@ -55,6 +55,19 @@ public final class ActionRegistry {
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
+        register("anvil", new com.swishhyy.artificialsovereignty.world.crafting.AnvilAction());
+        register("grindstone", new com.swishhyy.artificialsovereignty.world.crafting.GrindstoneAction());
+        register("enchant", new com.swishhyy.artificialsovereignty.world.crafting.EnchantAction());
+        register("collect_experience", new com.swishhyy.artificialsovereignty.world.crafting.CollectExperienceAction());
+        register("brew", new com.swishhyy.artificialsovereignty.world.crafting.BrewAction());
+        register("fill_bottle", new com.swishhyy.artificialsovereignty.world.crafting.FillBottleAction());
+        register("loom", new com.swishhyy.artificialsovereignty.world.crafting.LoomAction());
+        register("cartography", new com.swishhyy.artificialsovereignty.world.crafting.CartographyAction());
+        register("compost", new com.swishhyy.artificialsovereignty.world.crafting.CompostAction());
+        register("campfire", new com.swishhyy.artificialsovereignty.world.crafting.CampfireAction());
+        register("equip_offhand", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.EQUIP);
+        register("unequip_offhand", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.UNEQUIP);
+        register("raise_shield", com.swishhyy.artificialsovereignty.world.crafting.OffhandActions.RAISE_SHIELD);
     }
 
     private ActionRegistry() {}

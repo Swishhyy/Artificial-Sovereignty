@@ -46,6 +46,8 @@ public final class CitizenState {
     /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
     public transient String portalDeparture;
     public transient Long portalBlock;
+    /** Experience points absorbed from real orbs (bounded by ExperienceLevels.MAX_LEVEL); spent by enchant and anvil. */
+    public int experiencePoints;
 
     public void assign(String template) {
         assign(template, null);

@@ -345,7 +345,7 @@ final class WorldActions {
 
     /**
      * Advanced crafting uses Minecraft's live recipe manager (including data packs).
-     * The King supplies a 2x2 or 3x3 row-major grid; special component recipes are rejected.
+     * The King supplies a 2x2 or 3x3 row-major grid; real stacks (damaged, enchanted, potions) are used and remainders returned.
      */
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
@@ -355,34 +355,7 @@ final class WorldActions {
                 if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
             if (!table) return Outcome.FAILURE;
         }
-        String[] cells = args.get("grid").split(",", -1);
-        if (cells.length != size * size) return Outcome.FAILURE;
-        Map<Item, Integer> ingredients = new HashMap<>();
-        var stacks = new ArrayList<ItemStack>();
-        for (String cell : cells) {
-            String name = cell.trim();
-            if (name.equals("-") || name.isEmpty()) stacks.add(ItemStack.EMPTY);
-            else {
-                Item ingredient = item(name);
-                ingredients.merge(ingredient, 1, Integer::sum);
-                stacks.add(new ItemStack(ingredient));
-            }
-        }
-        var input = CraftingInput.of(size, size, stacks);
-        var match = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
-        if (match.isEmpty()) return Outcome.FAILURE;
-        var recipe = match.get().value();
-        if (recipe.isSpecial() || recipe.getRemainingItems(input).stream().anyMatch(stack -> !stack.isEmpty())) return Outcome.FAILURE;
-        var output = recipe.assemble(input);
-        if (output.isEmpty() || !ItemStack.isSameItemSameComponents(output, new ItemStack(output.getItem()))) return Outcome.FAILURE;
-        if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
-        var inventory = actor.getInventory();
-        if (PhysicalInventory.capacity(inventory, output.getItem()) < output.getCount()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet())
-            if (PhysicalInventory.count(inventory, ingredient.getKey()) < ingredient.getValue()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet()) PhysicalInventory.take(inventory, ingredient.getKey(), ingredient.getValue());
-        PhysicalInventory.put(inventory, output.getItem(), output.getCount());
-        return Outcome.SUCCESS;
+        return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
     }
 
     private Outcome furnace(Map<String, String> args) {
@@ -391,7 +364,12 @@ final class WorldActions {
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
-        return FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        Outcome outcome = FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        // As when a player takes furnace output, the stored smelting experience pops as real orbs for collect_experience.
+        if (outcome == Outcome.SUCCESS && "collect".equals(args.get("operation"))
+            && furnace instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity cooking)
+            cooking.getRecipesToAwardAndPopExperience(level, actor.position());
+        return outcome;
     }
 
     private Outcome transfer(Map<String, String> args) {
