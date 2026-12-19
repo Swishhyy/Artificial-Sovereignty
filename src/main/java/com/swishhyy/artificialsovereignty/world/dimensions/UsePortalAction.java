@@ -43,7 +43,7 @@ public final class UsePortalAction implements WorldAction {
         if (context.actionTicks() > MAX_STEPS) return fail(context, "use_portal: vanilla did not move the actor through "
             + portal.toShortString() + " in time.");
         if (!Portals.isPortal(level, portal)) {
-            if (GatheringSupport.loaded(level, portal)) Portals.forget(context, portal);
+            Portals.forget(context, portal);
             return fail(context, "use_portal: the portal at " + portal.toShortString() + " is gone or unloaded.");
         }
         Villager actor = context.actor();
@@ -66,8 +66,9 @@ public final class UsePortalAction implements WorldAction {
         ServerLevel level = context.level();
         if (args.containsKey("x") || args.containsKey("y") || args.containsKey("z")) {
             BlockPos pos = GatheringSupport.position(context, args);
+            if (!Portals.withinSight(context, pos, "use_portal")) return null;
             if (Portals.isPortal(level, pos)) return pos;
-            if (GatheringSupport.loaded(level, pos)) Portals.forget(context, pos);
+            Portals.forget(context, pos);
             context.report().accept("use_portal: no lit portal at " + pos.toShortString() + ".");
             return null;
         }
@@ -80,10 +81,11 @@ public final class UsePortalAction implements WorldAction {
     private static Outcome arrived(ActionContext context, CitizenState citizen, String here) {
         ServerLevel level = context.level();
         BlockPos entry = BlockPos.of(citizen.portalBlock);
+        var memory = context.kingdom().portals();
+        long day = Portals.day(level);
+        memory.entered(citizen.portalDeparture, entry.getX(), entry.getY(), entry.getZ(), here, day);
         BlockPos exit = Portals.nearest(level, context.actor().blockPosition(), ARRIVAL_SEARCH);
-        if (exit == null) exit = context.actor().blockPosition();
-        context.kingdom().portals().traversed(citizen.portalDeparture, entry.getX(), entry.getY(), entry.getZ(),
-            here, exit.getX(), exit.getY(), exit.getZ(), Portals.day(level));
+        if (exit != null) memory.exited(here, exit.getX(), exit.getY(), exit.getZ(), citizen.portalDeparture, day);
         context.report().accept("Arrived in " + here + " at " + context.actor().blockPosition().toShortString() + ".");
         clear(citizen);
         return Outcome.SUCCESS;

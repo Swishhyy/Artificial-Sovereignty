@@ -17,6 +17,8 @@ public final class PortalMemory {
     public static final int MAX_DIMENSION_LENGTH = 64;
     public static final int MAX_HORIZONTAL = 30_000_000;
     public static final int MAX_VERTICAL = 4096;
+    /** Freshest portals shown to the King; with vanilla dimension names this fits the 800-character section. */
+    public static final int RENDERED_PORTALS = 10;
     private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
 
     private List<KnownPortal> portals = new ArrayList<>();
@@ -42,14 +44,24 @@ public final class PortalMemory {
         return portal;
     }
 
-    /** Records an actual trip: the entry portal now leads to the arrival dimension, and the exit portal back. */
-    public void traversed(String from, int fromX, int fromY, int fromZ, String to, int toX, int toY, int toZ, long day) {
-        validate(to, toX, toY, toZ);
-        if (from.equals(to)) throw new IllegalArgumentException("A portal trip must change dimension");
-        KnownPortal entry = sighted(from, fromX, fromY, fromZ, day);
-        entry.destination = to;
+    /** Records an actual trip through the portal at this position: it now leads to the arrival dimension. */
+    public KnownPortal entered(String dimension, int x, int y, int z, String destination, long day) {
+        KnownPortal entry = arrivalSide(dimension, x, y, z, destination, day);
         entry.uses++;
-        sighted(to, toX, toY, toZ, day).destination = from;
+        return entry;
+    }
+
+    /** Records the portal a traveller came out of; it leads back to the dimension it came from. */
+    public KnownPortal exited(String dimension, int x, int y, int z, String origin, long day) {
+        return arrivalSide(dimension, x, y, z, origin, day);
+    }
+
+    private KnownPortal arrivalSide(String dimension, int x, int y, int z, String destination, long day) {
+        validate(destination, x, y, z);
+        if (destination.equals(dimension)) throw new IllegalArgumentException("A portal trip must change dimension");
+        KnownPortal portal = sighted(dimension, x, y, z, day);
+        portal.destination = destination;
+        return portal;
     }
 
     /** Forgets portals at a loaded position that no longer holds one. Returns how many were removed. */
@@ -63,7 +75,7 @@ public final class PortalMemory {
     /** Compact text for the King, most recently seen first. */
     public String render(long today) {
         StringBuilder text = new StringBuilder();
-        list().stream().sorted(Comparator.<KnownPortal>comparingLong(p -> p.lastSeenDay).reversed()).forEach(p ->
+        list().stream().sorted(Comparator.<KnownPortal>comparingLong(p -> p.lastSeenDay).reversed()).limit(RENDERED_PORTALS).forEach(p ->
             text.append(shortName(p.dimension)).append(' ').append(p.x).append(',').append(p.y).append(',').append(p.z)
                 .append(" -> ").append(p.destination == null ? "untraversed" : shortName(p.destination))
                 .append(p.uses == 0 ? "" : ", used " + p.uses + "x")

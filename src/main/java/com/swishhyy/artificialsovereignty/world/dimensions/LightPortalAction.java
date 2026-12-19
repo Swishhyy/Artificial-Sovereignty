@@ -29,6 +29,7 @@ public final class LightPortalAction implements WorldAction {
     public Outcome perform(ActionContext context, Map<String, String> args) {
         ServerLevel level = context.level();
         BlockPos requested = GatheringSupport.position(context, args);
+        if (!Portals.withinSight(context, requested, "light_portal")) return Outcome.FAILURE;
         // Vanilla fire only opens portals in these two dimensions.
         if (level.dimension() != Level.OVERWORLD && level.dimension() != Level.NETHER) {
             context.report().accept("light_portal: nether portals only light in the overworld or the nether.");

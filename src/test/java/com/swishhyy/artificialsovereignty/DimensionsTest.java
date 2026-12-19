@@ -33,8 +33,8 @@ class DimensionsTest {
     @Test void traversalLinksBothSidesAndCountsUses() {
         var memory = new PortalMemory();
         memory.sighted(OVERWORLD, 0, 70, 0, 1);
-        memory.traversed(OVERWORLD, 1, 70, 0, NETHER, 0, 40, 0, 3);
-        memory.traversed(OVERWORLD, 0, 70, 0, NETHER, 1, 40, 0, 4);
+        trip(memory, 1, 70, 0, 0, 40, 0, 3);
+        trip(memory, 0, 70, 0, 1, 40, 0, 4);
         assertEquals(2, memory.portals().size());
         KnownPortal entry = memory.portals().get(0);
         KnownPortal exit = memory.portals().get(1);
@@ -43,7 +43,20 @@ class DimensionsTest {
         assertEquals(OVERWORLD, exit.destination);
         assertEquals(0, exit.uses);
         assertTrue(memory.render(4).contains("overworld 0,70,0 -> the_nether, used 2x, seen 0d ago"));
-        assertThrows(IllegalArgumentException.class, () -> memory.traversed(NETHER, 0, 0, 0, NETHER, 5, 5, 5, 4));
+        assertThrows(IllegalArgumentException.class, () -> memory.entered(NETHER, 0, 0, 0, NETHER, 4));
+        assertThrows(IllegalArgumentException.class, () -> memory.exited(NETHER, 0, 0, 0, "bad id", 4));
+    }
+
+    @Test void aTripWithoutAFoundExitRecordsOnlyTheEntry() {
+        var memory = new PortalMemory();
+        memory.entered(OVERWORLD, 5, 64, 5, NETHER, 1);
+        assertEquals(1, memory.portals().size());
+        assertEquals(NETHER, memory.portals().getFirst().destination);
+    }
+
+    private static void trip(PortalMemory memory, int x, int y, int z, int exitX, int exitY, int exitZ, long day) {
+        memory.entered(OVERWORLD, x, y, z, NETHER, day);
+        memory.exited(NETHER, exitX, exitY, exitZ, OVERWORLD, day);
     }
 
     @Test void fullMemoryEvictsTheOldestLeastUsedPortal() {
@@ -79,9 +92,11 @@ class DimensionsTest {
     @Test void renderStaysWithinTheObservationBudgetWhenFull() {
         var memory = new PortalMemory();
         for (int i = 0; i < PortalMemory.MAX_PORTALS; i++)
-            memory.traversed(OVERWORLD, i * 1000, 64, -i * 1000, NETHER, i * 125, 64, -i * 125, 10);
+            trip(memory, -29_999_000 + i * 1000, -64, -29_999_000 + i * 1000, -3_749_000 + i * 125, 64, i * 125, 1_000_000);
         assertEquals(PortalMemory.MAX_PORTALS, memory.portals().size());
-        assertFalse(memory.render(10).isBlank());
+        String rendered = memory.render(1_000_000);
+        assertTrue(rendered.length() <= 800, rendered.length() + " characters");
+        assertEquals(PortalMemory.RENDERED_PORTALS, rendered.split("; ").length);
         assertEquals("", new PortalMemory().render(0));
     }
 
@@ -93,7 +108,7 @@ class DimensionsTest {
     @Test void portalMemorySurvivesSaveAndOldSavesLoadEmpty(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("state.json");
         var kingdom = new KingdomState();
-        kingdom.portals().traversed(OVERWORLD, 1, 70, 2, NETHER, 0, 40, 0, 3);
+        trip(kingdom.portals(), 1, 70, 2, 0, 40, 0, 3);
         WorldStateStore.save(file, Map.of("k", kingdom), 1_000);
         var loaded = WorldStateStore.load(file, 2_000).kingdoms().get("k").portals().portals();
         assertEquals(2, loaded.size());

@@ -8,6 +8,9 @@ import net.minecraft.world.level.block.Blocks;
 
 /** Loaded-only portal reads and the kingdom's portal memory updates shared by the portal primitives. */
 final class Portals {
+    /** Citizens only learn about portals within this distance of where they stand. */
+    static final double SIGHT = 16;
+
     private Portals() {}
 
     static String dimension(ServerLevel level) {
@@ -16,6 +19,13 @@ final class Portals {
 
     static long day(ServerLevel level) {
         return level.getServer().overworld().getGameTime() / 24000L;
+    }
+
+    /** Rejects positions the citizen could not see, so coordinates cannot probe distant blocks. */
+    static boolean withinSight(ActionContext context, BlockPos pos, String action) {
+        if (GatheringSupport.near(context, pos, SIGHT)) return true;
+        context.report().accept(action + ": " + pos.toShortString() + " is more than " + (int) SIGHT + " blocks away.");
+        return false;
     }
 
     static boolean isPortal(ServerLevel level, BlockPos pos) {
@@ -35,7 +45,10 @@ final class Portals {
         context.kingdom().portals().sighted(dimension(context.level()), pos.getX(), pos.getY(), pos.getZ(), day(context.level()));
     }
 
+    /** Forgets a remembered portal at a loaded spot only when no portal block stands anywhere near it. */
     static void forget(ActionContext context, BlockPos pos) {
+        if (!GatheringSupport.loaded(context.level(), pos)
+            || nearest(context.level(), pos, PortalMemory.SAME_PORTAL_DISTANCE) != null) return;
         context.kingdom().portals().forget(dimension(context.level()), pos.getX(), pos.getY(), pos.getZ());
     }
 }
