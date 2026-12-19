@@ -61,16 +61,19 @@ public final class LightPortalAction implements WorldAction {
             context.report().accept("light_portal: no complete empty obsidian frame at or beside " + requested.toShortString() + ".");
             return Outcome.FAILURE;
         }
-        if (!context.mayEdit().test(interior)) {
-            context.report().accept("light_portal: may not edit " + interior.toShortString() + ".");
+        Direction.Axis axis = frameAxis(level, interior);
+        net.minecraft.world.phys.AABB opening = opening(level, interior, axis);
+        // createPortalBlocks fills the whole opening, so every block of it must be editable, not just the interior.
+        BlockPos denied = firstDenied(context, opening);
+        if (denied != null) {
+            context.report().accept("light_portal: may not edit " + denied.toShortString() + " inside the frame.");
             return Outcome.FAILURE;
         }
         Outcome reach = GatheringSupport.approach(context, interior, GatheringSupport.REACH);
         if (reach != Outcome.SUCCESS) return reach;
         context.actor().getNavigation().stop();
         // Non-player entities pass through a portal at once, so the lighter must not stand in the opening.
-        Direction.Axis axis = frameAxis(level, interior);
-        if (context.actor().getBoundingBox().intersects(opening(level, interior, axis))) {
+        if (context.actor().getBoundingBox().intersects(opening)) {
             // Step out on whichever face of the frame the lighter already leans toward.
             Direction.Axis across = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
             double lean = across == Direction.Axis.Z ? context.actor().getZ() - (interior.getZ() + .5)
@@ -114,6 +117,14 @@ public final class LightPortalAction implements WorldAction {
         int top = edge(level, interior, Direction.UP).getY() - 1;
         return new net.minecraft.world.phys.AABB(Math.min(low.getX(), high.getX()), bottom, Math.min(low.getZ(), high.getZ()),
             Math.max(low.getX(), high.getX()) + 1, top + 1, Math.max(low.getZ(), high.getZ()) + 1);
+    }
+
+    /** First block of the opening (an AABB with exclusive maxima) the kingdom may not edit, or null. */
+    private static BlockPos firstDenied(ActionContext context, net.minecraft.world.phys.AABB opening) {
+        for (BlockPos pos : BlockPos.betweenClosed((int) opening.minX, (int) opening.minY, (int) opening.minZ,
+                (int) opening.maxX - 1, (int) opening.maxY - 1, (int) opening.maxZ - 1))
+            if (!context.mayEdit().test(pos)) return pos.immutable();
+        return null;
     }
 
     /** First non-air block from the interior in one direction, at most the largest portal span away. */

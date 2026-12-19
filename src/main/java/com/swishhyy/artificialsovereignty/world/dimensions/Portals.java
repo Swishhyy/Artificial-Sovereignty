@@ -3,6 +3,9 @@ package com.swishhyy.artificialsovereignty.world.dimensions;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
@@ -36,8 +39,10 @@ final class Portals {
      * additions) or a configured id. End gateways are left out because they move entities within the End.
      */
     static boolean isPortal(ServerLevel level, BlockPos pos) {
-        if (!GatheringSupport.loaded(level, pos)) return false;
-        BlockState state = level.getBlockState(pos);
+        return GatheringSupport.loaded(level, pos) && isPortal(level.getBlockState(pos));
+    }
+
+    private static boolean isPortal(BlockState state) {
         return state.is(BlockTags.PORTALS) && !state.is(Blocks.END_GATEWAY) || !state.isAir() && DimensionSettings.active().portalBlocks()
             .contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
     }
@@ -46,12 +51,28 @@ final class Portals {
         return GatheringSupport.loaded(level, pos) && level.getBlockState(pos).is(Blocks.NETHER_PORTAL);
     }
 
-    /** Nearest loaded portal block within the cube radius, or null. */
+    /**
+     * Nearest loaded portal block within the cube radius, or null. Only chunk sections whose palette may hold a portal
+     * block are read block by block, so a miss costs a few palette checks instead of a full cube of block reads.
+     */
     static BlockPos nearest(ServerLevel level, BlockPos origin, int radius) {
+        BlockPos min = origin.offset(-radius, -radius, -radius), max = origin.offset(radius, radius, radius);
+        int bottom = Math.max(min.getY(), level.getMinY()), top = Math.min(max.getY(), level.getMaxY());
         BlockPos best = null;
-        for (BlockPos probe : BlockPos.betweenClosed(origin.offset(-radius, -radius, -radius), origin.offset(radius, radius, radius))) {
-            if (isPortal(level, probe) && (best == null || probe.distSqr(origin) < best.distSqr(origin))) best = probe.immutable();
-        }
+        for (int chunkX = SectionPos.blockToSectionCoord(min.getX()); chunkX <= SectionPos.blockToSectionCoord(max.getX()); chunkX++)
+            for (int chunkZ = SectionPos.blockToSectionCoord(min.getZ()); chunkZ <= SectionPos.blockToSectionCoord(max.getZ()); chunkZ++) {
+                LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
+                if (chunk == null) continue;
+                for (int sectionY = SectionPos.blockToSectionCoord(bottom); sectionY <= SectionPos.blockToSectionCoord(top); sectionY++) {
+                    LevelChunkSection section = chunk.getSection(chunk.getSectionIndexFromSectionY(sectionY));
+                    if (section.hasOnlyAir() || !section.maybeHas(Portals::isPortal)) continue;
+                    for (BlockPos probe : BlockPos.betweenClosed(
+                            Math.max(min.getX(), SectionPos.sectionToBlockCoord(chunkX)), Math.max(bottom, SectionPos.sectionToBlockCoord(sectionY)),
+                            Math.max(min.getZ(), SectionPos.sectionToBlockCoord(chunkZ)), Math.min(max.getX(), SectionPos.sectionToBlockCoord(chunkX, 15)),
+                            Math.min(top, SectionPos.sectionToBlockCoord(sectionY, 15)), Math.min(max.getZ(), SectionPos.sectionToBlockCoord(chunkZ, 15))))
+                        if (isPortal(chunk.getBlockState(probe)) && (best == null || probe.distSqr(origin) < best.distSqr(origin))) best = probe.immutable();
+                }
+            }
         return best;
     }
 
