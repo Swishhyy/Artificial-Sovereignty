@@ -719,47 +719,15 @@ public final class SovereigntyGame {
                 var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
                 successor.removeTag("artificial_sovereignty_worker");
                 successor.addTag("artificial_sovereignty_king");
-                successor.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
+                successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
                 successor.setCustomNameVisible(true);
+                state.contracts = null; // Contracts were the previous sovereign's promises.
                 king.bedDimension = dimension((ServerLevel) successor.level());
                 state.nextReviewTick = server.getTickCount() + 20;
                 appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + " chosen by "
                     + mode.id() + (choice.fallback() ? " (the preferred successor stayed unloaded)" : "") + "; devise your own ideals.");
                 save();
-        for (CitizenState citizen : List.copyOf(state.workers)) {
-            Villager successor = villagerEntity(server, citizen.uuid);
-            if (successor == null || !successor.isAlive()) continue;
-            state.workers.remove(citizen);
-            successor.removeTag("artificial_sovereignty_worker");
-            successor.addTag("artificial_sovereignty_king");
-            state.generation++;
-            successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
-            successor.setCustomNameVisible(true);
-            state.kingUuid = citizen.uuid;
-            state.kingBehavior = citizen;
-            state.kingBehavior.bedDimension = dimension((ServerLevel) successor.level());
-            citizen.assign(null);
-            state.objective = "";
-            state.memory = "";
-            state.knowledgeNotes = "";
-            if (!config.world().inheritHistory()) {
-                state.history = "";
-                state.chronicle = new Chronicle();
-                state.reports.clear();
             }
-            state.offers.clear();
-            state.contracts = null;
-            state.government = new Government();
-            state.successionPending = false;
-            state.nextReviewTick = server.getTickCount() + 20;
-            appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + "; devise your own ideals.");
-            save();
-            return;
-        }
-        if (state.workers.isEmpty()) {
-            state.collapsed = true;
-            state.successionPending = false;
-            save();
         }
     }
 

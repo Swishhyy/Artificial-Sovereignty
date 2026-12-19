@@ -81,24 +81,32 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.military.Military military() {
         if (military == null) military = new com.swishhyy.artificialsovereignty.military.Military();
         return military;
+    }
+
     /** Designated heir and interregnum progress; null in saves made before configurable succession. */
     public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession;
 
     public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession() {
         if (succession == null) succession = new com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord();
         return succession;
+    }
+
     /** Construction projects and registered storage; null in saves made before they existed. */
     public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction;
 
     public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction() {
         if (construction == null) construction = new com.swishhyy.artificialsovereignty.construction.ConstructionRecords();
         return construction;
+    }
+
     /** Bed census and housing problems; null in saves made before housing checks existed. */
     public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing;
 
     public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing() {
         if (housing == null) housing = new com.swishhyy.artificialsovereignty.world.housing.HousingRecord();
         return housing;
+    }
+
     /** Layered event memory; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory;
 
@@ -108,12 +116,15 @@ public final class KingdomState {
     }
     /** Name and colors the King chose; null until it chooses (and in older saves), which keeps vanilla-style defaults. */
     public com.swishhyy.artificialsovereignty.identity.KingdomIdentity identity;
+
     /** Contracts posted for players; null in saves made before contracts existed. */
     public com.swishhyy.artificialsovereignty.players.ContractBoard contracts;
 
     public com.swishhyy.artificialsovereignty.players.ContractBoard contracts() {
         if (contracts == null) contracts = new com.swishhyy.artificialsovereignty.players.ContractBoard();
         return contracts;
+    }
+
     /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
 

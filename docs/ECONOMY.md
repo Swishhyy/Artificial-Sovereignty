@@ -54,6 +54,7 @@ Failures are reported to the King in recent events:
 - Haulers carry items in their own villager inventory, so its capacity bounds each load.
 - There is no standalone `reserve_items` primitive. Reservations are made automatically by `haul` and by `build_project` fetches.
 - Not yet tested in game; only the reservation and index bookkeeping are unit-tested.
+
 ## Housing and population
 
 Recruitment is unchanged: the King pays 5 bread (`rules.recruitmentBread`) from its own inventory, the kingdom must be under its population limits, and with `requireDedicatedBed` or `requireSafeBed` on (the default) there must be a free valid bed within 12 blocks horizontally and 5 vertically of the King, on land the kingdom may edit. The citizen spawns on that bed and owns it.
