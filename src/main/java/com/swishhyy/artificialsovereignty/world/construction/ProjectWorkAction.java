@@ -13,14 +13,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BlockItem;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 /**
- * build_project / repair_project: place the project's missing blocks one per step from real inventory.
- * Each builder reserves the position it works on, so several builders share a site without collisions.
- * A builder without the needed item fetches it from the project's storage when one is set.
- * Runs until nothing is left for this builder, then succeeds once every block is in place.
+ * build_project / repair_project: place the project's missing blocks one per step from real inventory,
+ * lowest layer first. Each builder reserves the position it works on, so several builders share a site
+ * without collisions. A builder without the needed item fetches it from the project's storage when one is
+ * set. Positions out of reach get a temporary scaffold ramp when scaffold=<block> is given; the ramp is
+ * mined again once the project is complete. Runs until nothing is left for this builder.
  */
 public final class ProjectWorkAction implements WorldAction {
     /** Most items of one kind a builder fetches from the project's storage per trip. */
@@ -33,39 +35,46 @@ public final class ProjectWorkAction implements WorldAction {
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        String id = args.get("project");
-        var construction = context.kingdom().construction;
-        ConstructionProject project = construction == null || id == null ? null : construction.projects.get(id);
-        if (project == null) return fail(context, "No construction project named " + id + ".");
+        ConstructionProject project = Sites.project(context, args);
+        if (project == null) return Outcome.FAILURE;
+        String id = project.id;
         ServerLevel level = context.level();
-        if (!project.dimension.equals(Sites.dimension(level))) return fail(context, "Project " + id + " is in " + project.dimension + ".");
+        if (project.demolishing) return fail(context, "Project " + id + " is being demolished; use demolish_project.");
         if (repair && !project.complete) return fail(context, "Project " + id + " is still under construction; use build_project.");
-        if (!repair && project.complete) return Outcome.SUCCESS;
+        if (!repair && project.complete) return ScaffoldWork.dismantle(context, project);
         String holder = context.actor().getStringUUID();
         boolean surveyed = ProjectSurvey.survey(level, project, StorageAccess.day(context));
         List<Target> targets = project.targets();
-        List<Integer> open = new ArrayList<>();
+        List<Target> open = new ArrayList<>();
         for (Target target : targets) {
             BlockPos pos = ProjectSurvey.pos(target);
-            BlockItem item = Sites.singleBlockItem(target.item());
+            BlockItem item = Sites.projectItem(target.item());
             // Unsupported positions wait for the blocks below or beside them instead of stalling the queue.
             if (item != null && GatheringSupport.loaded(level, pos) && !ProjectSurvey.isPlaced(level, target)
                 && !ProjectSurvey.isObstructed(level, target) && BlockPlacer.canStand(level, pos, item, target.facing()))
-                open.add(target.index());
+                open.add(target);
         }
         if (open.isEmpty()) {
             project.reservations().release(holder);
-            if (surveyed && project.placed == project.total()) return Outcome.SUCCESS;
-            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported, unloaded"
-                + " or not a single placeable block.");
+            if (surveyed && project.placed == project.total()) return ScaffoldWork.dismantle(context, project);
+            return fail(context, "Project " + id + " has no buildable position left: the rest is blocked, unsupported or unloaded."
+                + " prepare_site clears obstructions and fills foundations.");
         }
-        int index = project.reservations().reserve(holder, open, context.server().overworld().getGameTime());
+        // Lowest layer first, so floors and walls go up before what rests on them.
+        open.sort(Comparator.comparingInt(Target::y).thenComparingInt(Target::index));
+        int index = project.reservations().reserve(holder, open.stream().map(Target::index).toList(), context.server().overworld().getGameTime());
         // Other builders hold every open position; their leases end within LEASE_TICKS, below the runtime's step cap.
         if (index < 0) return Outcome.RUNNING;
         Target target = targets.get(index);
-        BlockItem item = Sites.singleBlockItem(target.item());
+        BlockItem item = Sites.projectItem(target.item());
         if (PhysicalInventory.count(context.actor().getInventory(), item) < 1) return fetch(context, project, target, item);
-        Outcome placed = BlockPlacer.place(context, ProjectSurvey.pos(target), item, target.facing());
+        BlockPos pos = ProjectSurvey.pos(target);
+        if (!ScaffoldWork.reachable(context, pos)) {
+            Outcome scaffold = ScaffoldWork.extend(context, project, pos, args.get("scaffold"));
+            if (scaffold == Outcome.FAILURE) project.reservations().release(holder);
+            return scaffold;
+        }
+        Outcome placed = BlockPlacer.place(context, pos, item, target.facing());
         if (placed == Outcome.RUNNING) return placed;
         project.reservations().release(holder);
         if (placed == Outcome.FAILURE) return placed;

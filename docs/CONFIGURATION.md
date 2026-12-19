@@ -39,6 +39,10 @@ Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the
 
 See [ECONOMY.md](ECONOMY.md#money-wages-and-budgets).
 
+## Construction (`construction.json`)
+
+Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) and the per-project scaffold cap (`maxScaffoldBlocks`). Re-read by `/sovereignty reload`. See [CONSTRUCTION.md](CONSTRUCTION.md#server-settings-constructionjson).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

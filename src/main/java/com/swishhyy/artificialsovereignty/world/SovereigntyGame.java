@@ -190,6 +190,8 @@ public final class SovereigntyGame {
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(
+            com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -279,6 +281,7 @@ public final class SovereigntyGame {
         var playerSettings = PlayerSettings.load(configDirectory);
         var economySettings = com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory);
         var farmingSettings = com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory);
+        var constructionSettings = com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
@@ -287,6 +290,7 @@ public final class SovereigntyGame {
         PlayerSettings.activate(playerSettings);
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(economySettings);
         com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(farmingSettings);
+        com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(constructionSettings);
         invalidatePendingDecisions();
     }
 
@@ -903,6 +907,8 @@ public final class SovereigntyGame {
     }
 
     private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
+        if (state.claimEstablished && state.kingDimension.equals(dimension(level))
+            && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ())) return true;
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
             && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
     }

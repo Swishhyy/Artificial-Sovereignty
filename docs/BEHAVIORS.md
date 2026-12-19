@@ -62,6 +62,12 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | build_project / repair_project | project ID; places (or re-places) a project's missing blocks with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | haul | from, to (storage or project:ID), item, count 1–64, optional route; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
+| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270, mirror none/x/z, scale 1-3, params and substitute; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| build_project / repair_project | project ID, optional scaffold item; places (or re-places) a project's missing blocks lowest first with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| prepare_site | project ID, optional fill item; clears wrong blocks from the footprint and fills foundation gaps (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| demolish_project | project ID of a project ordered demolished; mines it top-down with real drops, then removes it |
+| operate | lever, button, wooden trapdoor, fence gate or door position; operation toggle/on/off, or press for buttons |
+| haul | from, to (storage or project:ID), item, count 1–64; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
 | inventory_storage | name; counts a registered storage's real contents |
 | deliver_request | optional id, optional route; hauls one load of an open material request (see [ECONOMY.md](ECONOMY.md#material-requests)) |
 | follow_route | route, optional reverse=true; walks a named transport route through loaded chunks |
@@ -89,7 +95,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | explore_cave | hops 1–32; walks open underground space it can see and records caves and ores |
 | survey_site | site; counts visible resource blocks and marks the site depleted when none remain |
 
-A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
+A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Blueprints may also declare params and include other blueprints as parts (see [CONSTRUCTION.md](CONSTRUCTION.md#parameters-parts-scale-and-substitution)). Example:
 
 ```json
 {"id":"wall","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"},{"x":0,"y":1,"z":0,"item":"oak_planks"}]}
@@ -199,7 +205,7 @@ A King may request its own saved designs with `{"knowledge":["template:harvester
 
 After `find_block`, use optional string offsets `dx`, `dy` and `dz` (each from -16 to 16) relative to the remembered block. Explicit x,y,z coordinates take priority. A worker can now till soil then plant directly on that same position with `interact` operations plant_wheat, plant_carrot, plant_potato or plant_beetroot.
 
-Use `place_block` with a door or bed item and optional cardinal `facing`; `facing` also turns stairs, furnaces and other blocks with a horizontal facing. Hand-operated doors support `interact` with open or close. Both halves must be editable.
+Use `place_block` with a door or bed item and optional cardinal `facing`; `facing` also turns stairs, furnaces and other blocks with a horizontal facing. Hand-operated doors support `interact` with open or close. Both halves must be editable. Construction projects also place doors and beds, and `operate` toggles levers, buttons, trapdoors and fence gates.
 
 Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action; `attack`, `shoot`, `guard` and `patrol` only choose targets they can see within 24 blocks. Permissions are checked during pursuit and on every blow or shot. Squads, war declarations and combat details are in [WARFARE.md](WARFARE.md).
 

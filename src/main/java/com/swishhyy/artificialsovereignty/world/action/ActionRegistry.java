@@ -51,6 +51,9 @@ public final class ActionRegistry {
         register("follow_leader", new com.swishhyy.artificialsovereignty.world.military.FollowLeaderAction());
         register("build_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(false));
         register("repair_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(true));
+        register("prepare_site", new com.swishhyy.artificialsovereignty.world.construction.PrepareSiteAction());
+        register("demolish_project", new com.swishhyy.artificialsovereignty.world.construction.DemolishProjectAction());
+        register("operate", new com.swishhyy.artificialsovereignty.world.construction.OperateAction());
         register("haul", new com.swishhyy.artificialsovereignty.world.logistics.HaulAction());
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("deliver_request", new com.swishhyy.artificialsovereignty.world.logistics.DeliverRequestAction());

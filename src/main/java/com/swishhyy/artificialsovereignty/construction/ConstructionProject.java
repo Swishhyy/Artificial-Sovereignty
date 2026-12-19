@@ -8,8 +8,9 @@ import java.util.TreeMap;
 import java.util.function.Predicate;
 
 /**
- * A blueprint ordered at a fixed site. The design is copied at creation, so revising the blueprint
- * later never reshapes a project under construction. Progress comes only from surveying real blocks.
+ * A blueprint ordered at a fixed site. The expanded design is copied at creation, so republishing the
+ * blueprint never reshapes a project; only an explicit revise or extend order does. Progress comes only
+ * from surveying real blocks.
  */
 public final class ConstructionProject {
     public String id;
@@ -29,6 +30,20 @@ public final class ConstructionProject {
     public boolean complete;
     /** Saved since leases use game time; null in older saves. */
     private BlockReservations reservations;
+    /** The King's label for what the structure is for, and the citizen UUID or department it belongs to; optional. */
+    public String purpose;
+    public String owner;
+    /** District or lot the project must stay inside; optional. */
+    public String zone;
+    /** Absolute [x,y,z] waypoints of a line project (road, wall, bridge); null for a placed building. */
+    public List<int[]> path;
+    /** Set by a demolish order: builders stop and demolish_project takes the structure down. */
+    public boolean demolishing;
+    /** Scaffold blocks (BlockPos longs) builders placed and must remove again; null when none. */
+    public List<Long> temporary;
+    /** Last site analysis: ground height range under the footprint and columns lacking a foundation. */
+    public int groundMin, groundMax, foundationGaps;
+    public boolean groundSurveyed;
 
     /** One absolute position of the project with the item and oriented facing it needs. */
     public record Target(int index, int x, int y, int z, String item, String facing) {}
@@ -48,6 +63,28 @@ public final class ConstructionProject {
         this.storage = storage;
         this.createdDay = day;
         this.missing.putAll(Materials.of(blueprint.blocks()));
+    }
+
+    /** Replaces the design (revise/extend); placed blocks are re-counted by the next survey. */
+    public void redesign(Blueprint design) {
+        blueprint = design;
+        complete = false;
+        reservations = null;
+        missing = new TreeMap<>(Materials.of(design.blocks()));
+        surveyedDay = -1;
+    }
+
+    public List<Long> temporary() {
+        if (temporary == null) temporary = new ArrayList<>();
+        return temporary;
+    }
+
+    /** Distinct x,z columns of the footprint with the lowest design y in each. */
+    public Map<Long, Integer> footprint() {
+        Map<Long, Integer> lowest = new java.util.LinkedHashMap<>();
+        for (Target target : targets())
+            lowest.merge(((long) target.x() << 32) | (target.z() & 0xFFFFFFFFL), target.y(), Math::min);
+        return lowest;
     }
 
     public Orientation orientation() {
@@ -102,7 +139,18 @@ public final class ConstructionProject {
         if (rotation != 0) text.append(" rotation ").append(rotation);
         if (!mirror.equals("none")) text.append(" mirror ").append(mirror);
         if (storage != null) text.append(" storage ").append(storage);
+        if (path != null) text.append(" path of ").append(path.size()).append(" waypoints");
+        if (purpose != null) text.append(" purpose ").append(purpose);
+        if (owner != null) text.append(" owner ").append(owner);
+        if (zone != null) text.append(" zone ").append(zone);
         text.append("] ");
+        if (demolishing) text.append("DEMOLISHING, ");
+        if (temporary != null && !temporary.isEmpty()) text.append(temporary.size()).append(" scaffold blocks standing, ");
+        if (groundSurveyed) {
+            text.append("ground y ").append(groundMin).append("..").append(groundMax);
+            if (foundationGaps > 0) text.append(", ").append(foundationGaps).append(" columns lack a foundation");
+            text.append(", ");
+        }
         if (surveyedDay < 0) return text.append("not surveyed yet (site unloaded), needs ").append(missing).toString();
         int absent = total() - placed;
         if (complete) text.append(absent == 0 ? "complete" : "complete, " + absent + " blocks need repair");
