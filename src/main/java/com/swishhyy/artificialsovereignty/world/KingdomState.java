@@ -45,5 +45,6 @@ public final class KingdomState {
     public long responseCharacters;
     public long inputTokens, outputTokens;
     public int tokenReportedRequests;
+    public com.swishhyy.artificialsovereignty.llm.ProviderUsage providerUsage = new com.swishhyy.artificialsovereignty.llm.ProviderUsage();
     public final List<String> inbox = new ArrayList<>();
 }
