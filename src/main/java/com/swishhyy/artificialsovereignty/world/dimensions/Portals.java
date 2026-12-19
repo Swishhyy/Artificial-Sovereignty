@@ -31,11 +31,14 @@ final class Portals {
         return false;
     }
 
-    /** Any block an entity travels through: the vanilla #portals tag (nether, end portal, end gateway, mod additions) or a configured id. */
+    /**
+     * A block that carries an entity to another dimension: the vanilla #portals tag (nether and end portals, mod
+     * additions) or a configured id. End gateways are left out because they move entities within the End.
+     */
     static boolean isPortal(ServerLevel level, BlockPos pos) {
         if (!GatheringSupport.loaded(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
-        return state.is(BlockTags.PORTALS) || !state.isAir() && DimensionSettings.active().portalBlocks()
+        return state.is(BlockTags.PORTALS) && !state.is(Blocks.END_GATEWAY) || !state.isAir() && DimensionSettings.active().portalBlocks()
             .contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
     }
 

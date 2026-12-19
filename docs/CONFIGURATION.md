@@ -23,6 +23,10 @@ Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the 
 
 Optional bed rules (roof, enclosure, interior air), the bed recheck interval, fatigue and citizen characteristics. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
 
+## Dimensions (`dimensions.json`)
+
+Where citizens may edit blocks outside their home dimension (`foreignEdits`: `none`, `near_portals` (default) or `anywhere`; `outpostRadius` 96), whether they may fill end portal frames outside their claim (`endPortalFrames`, true), extra modded portal block ids (`portalBlocks`) and the dimensions where nether portals may be lit (`netherPortalDimensions`). Re-read by `/sovereignty reload`. Protected areas and other claims always apply. See [DIMENSIONS.md](DIMENSIONS.md#dimensionsjson).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

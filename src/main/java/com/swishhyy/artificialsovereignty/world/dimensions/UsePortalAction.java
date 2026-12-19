@@ -12,7 +12,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import java.util.Map;
 
 /**
- * use_portal: walks into a nearby portal block (nether, end, gateway or configured modded portal) and lets vanilla move the actor once its portal
+ * use_portal: walks into a nearby portal block (nether, end or configured modded portal; not end gateways) and lets vanilla move the actor once its portal
  * cooldown allows. Succeeds when the actor is found in another dimension; never teleports by itself.
  */
 public final class UsePortalAction implements WorldAction {

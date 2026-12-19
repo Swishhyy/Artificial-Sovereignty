@@ -52,7 +52,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | guard | optional x,y,z post, radius 4–24, watch 10–120 steps; engages permitted hostiles near the post, then returns |
 | patrol | route=x,z;x,z;... or places=a,b,...; walks one lap engaging permitted hostiles it sees |
 | rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
-| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also lava_nearby, mob_nearby (entity) and in_dimension (dimension), see [DIMENSIONS.md](DIMENSIONS.md) |
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
@@ -73,6 +73,10 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
+| throw_eye | throws one carried ender_eye; records only its flight bearing (or that it sank nearby) in the `ender eye bearings` observation; see [DIMENSIONS.md](DIMENSIONS.md) |
+| fill_end_portal | x,y,z, remembered=true or nearest empty end_portal_frame within radius 1–8; sets one carried ender_eye through vanilla |
+| use_bucket | operation=fill (empty bucket from a fluid source) or empty (item water_bucket/lava_bucket) at a position; vanilla bucket rules |
+| barter_piglin | optional radius 1–16; tosses one carried gold_ingot to the nearest visible adult piglin; loot drops nearby |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 

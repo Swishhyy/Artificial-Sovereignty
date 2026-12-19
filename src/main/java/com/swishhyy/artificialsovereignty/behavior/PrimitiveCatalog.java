@@ -115,7 +115,7 @@ public final class PrimitiveCatalog {
             + "  other dimensions only as dimensions.json allows (default: within 96 blocks of a portal you travelled through there).\n"
             + "  travel/explore stand near the walker's own height under the nether roof and skip End void; explore also records\n"
             + "  structure blocks (fortress, bastion, end_portal_frame, end_city, spawner, ruined_portal). The End is one-way until its\n"
-            + "  exit portal is active (after the dragon dies); end gateways also appear only then.");
+            + "  exit portal is active (after the dragon dies); use_portal ignores end gateways (they stay inside the End).");
     }
 
     private PrimitiveCatalog() {}
