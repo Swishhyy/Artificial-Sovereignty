@@ -1,41 +1,42 @@
 # Architecture
 
 ```text
-Fabric dedicated or integrated server
-  ├─ server-only config and provider registry
-  │    ├─ Ollama / API connectors / operator-configured CLI
-  │    └─ per-King model, memory, events, budget, policy
-  ├─ event scheduler (planned)
-  │    ├─ significant events (player, war, supply failure, etc.)
-  │    ├─ periodic strategic reviews
-  │    └─ bounded async LLM requests → validated decisions
-  ├─ action registry (planned)
-  │    ├─ Minecraft primitives / world observation
-  │    └─ atomic resources, recruitment and protections
-  ├─ deterministic behavior interpreter (foundation implemented)
-  │    └─ LLM-authored templates → assigned villager workers
-  ├─ simulation (planned)
-  │    ├─ loaded: physical mobs, inventories and builds
-  │    └─ unloaded: conservative reconciled abstraction
-  └─ persistence (planned world-scoped storage, JSONL journal prototype)
+Fabric integrated/dedicated server
+  ├─ config/ModConfiguration: validated settings and atomic writes
+  ├─ llm/InferenceClient: asynchronous transport adapters
+  │    ├─ RequestBudget: rolling shared rate/concurrency budget
+  │    ├─ KingPrompt: mechanical knowledge and capability reference
+  │    └─ KingDecision: bounded model-output schema
+  ├─ world/SovereigntyGame: lifecycle, commands, event scheduling, coordination
+  │    ├─ KingdomState / CitizenState: separate world-scoped state
+  │    ├─ WorldStateStore: persistent atomic snapshots
+  │    └─ WorldActions: actual bounded Minecraft primitives
+  ├─ behavior/: declarative state machine, interpreter, building blueprint
+  ├─ economy/: physical inventory transactions, survival recipe knowledge
+  ├─ governance/Government: laws, relationships, offices, claims
+  ├─ memory/EventJournal: append-only structured events
+  ├─ network/: redacted admin view
+  └─ client/: admin screen and procedural citizen textures
 ```
 
-## Rules versus instructions
+## Decision flow
 
-The mod describes **what actions exist**, preconditions, costs, observed outcomes, item/block facts and recipes. It does not tell a King what to build, which professions to create, when to attack or how to win. The LLM can search knowledge as it discovers needs and can save optimized templates. Village managers execute deterministic state machines, not independent LLM sessions.
+1. A significant world event or scheduled review marks a King ready to think.
+2. The server gathers local world facts, inventory, recent events, templates, correspondence and laws.
+3. Inference runs off-thread through an admin-selected provider. Limits prevent request floods.
+4. Decision JSON is validated, then applied on the server thread only if the world session and sovereign are still current.
+5. Assigned citizens run local state machines. A state may succeed, fail or remain running. STOP is terminal until reassigned.
+6. Resource effects occur in the actual Minecraft world. Templates, citizen identities and history are persisted separately from vanilla entity inventories.
 
-## Decision pipeline
+## Invariants
 
-1. Java gathers a concise world report and relevant remembered events.
-2. Scheduler queues a strategic decision if a review is due or an event requires attention.
-3. A connector submits context off-thread within the request budget.
-4. The model returns structured declarative tool calls (NOT Java, shell or Minecraft commands).
-5. Java validates and applies permitted actions on the server thread.
-6. A separate worker runtime executes villager state machines with bounded tick budgets.
-7. State, actual inventory changes and failures are journaled. King decides if/when to revise strategies.
+- No model-generated code, shell commands, arbitrary Minecraft commands, or operator privileges.
+- Model/player messages are untrusted; no autonomous external tools.
+- Navigation, scans and edits are spatially bounded; block and inventory operations require real resources.
+- King and worker availability is distinct from death. Actual death events drive succession. Unloaded citizens remain recorded, do not execute, and do not generate abstract resources.
+- Server configuration overrides hostility and claims; protected areas are always off limits to sovereign world edits.
+- All textures and presentation are client-only; all provider keys and execution are server-only.
 
-## Foundation boundaries
+## Current scope
 
-Implemented: config generation/validation, pure Java economy calculations, a declarative behavior schema/interpreter, append-only events, provider transport clients.
-
-Not yet implemented: world or player perception, active King requests, decision tool schema, Minecraft entity integration, village creation, beds, real item accounting, persistence migration, unloaded-chunk simulation, chat, diplomacy, in-game settings, or autoscaling limits. Do not confuse an infrastructure skeleton with a functioning mod.
+Minecraft's vanilla entity, navigation, crop, item and recipe systems are the base. The simple action adapters do not yet replicate every player interaction (portals, arbitrary item use, complex machines, enchanting and all modded interactions). The loaded-only simulation is deliberately conservative; a reconciled off-screen economy is not yet implemented.

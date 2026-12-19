@@ -15,9 +15,13 @@ public final class BehaviorInterpreter {
     private boolean finished;
 
     public BehaviorInterpreter(BehaviorMachine machine) {
+        this(machine, null);
+    }
+
+    public BehaviorInterpreter(BehaviorMachine machine, String savedState) {
         BehaviorMachine.validate(machine);
         this.machine = machine;
-        this.stateName = machine.initialState();
+        this.stateName = savedState != null && machine.states().containsKey(savedState) ? savedState : machine.initialState();
     }
 
     public String currentState() { return stateName; }

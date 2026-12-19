@@ -1,0 +1,44 @@
+package com.swishhyy.artificialsovereignty.world;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.governance.Government;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Persistent per-world data; entity inventory remains in Minecraft's entity save. */
+final class KingdomState {
+    public String kingUuid;
+    public String kingDimension = "minecraft:overworld";
+    public String objective = "";
+    public String memory = "";
+    public String history = "";
+    public String knowledgeNotes = "";
+    public boolean collapsed;
+    public long lastUpkeepDay = -1;
+    public long nextReviewTick;
+    public int generation = 1;
+    public int centerX, centerZ;
+    public boolean claimEstablished;
+    public boolean successionPending;
+    public int startingRecruitRemaining;
+    public int startingRecruitAttempts;
+    public Government government = new Government();
+    public Map<String, com.swishhyy.artificialsovereignty.behavior.Blueprint> blueprints = new HashMap<>();
+    public Map<String, String> members = new HashMap<>();
+    public Map<String, Long> taxPaidDay = new HashMap<>();
+    public Map<String, BehaviorMachine> templates = new HashMap<>();
+    public List<CitizenState> workers = new ArrayList<>();
+    public CitizenState kingBehavior = new CitizenState();
+    public transient long lastIncidentTick = -10000;
+    public transient boolean requestPending;
+    public transient long lastRequestTick = -10000;
+    public int requests;
+    public int failedRequests;
+    public long promptCharacters;
+    public long responseCharacters;
+    public long inputTokens, outputTokens;
+    public int tokenReportedRequests;
+    public final List<String> inbox = new ArrayList<>();
+}

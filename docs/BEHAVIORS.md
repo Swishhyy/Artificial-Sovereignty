@@ -1,6 +1,6 @@
 # LLM-authored villager behaviors
 
-Kings receive a registry of **allowed primitives**, not predefined jobs. The mod validates behavior JSON and will later connect primitives to Minecraft. The example is illustrative, **not a hardcoded lumberjack profession**.
+The King defines roles and programs; Java supplies validated deterministic primitives. This example is illustrative, not a predefined occupation.
 
 ```json
 {
@@ -9,19 +9,19 @@ Kings receive a registry of **allowed primitives**, not predefined jobs. The mod
   "states": {
     "find": {
       "action": "find_block",
-      "arguments": {"tag": "minecraft:logs"},
-      "onSuccess": "approach",
-      "onFailure": "STOP"
-    },
-    "approach": {
-      "action": "move_to",
-      "arguments": {"target": "last_observation"},
+      "arguments": { "block": "oak_log", "radius": "12" },
       "onSuccess": "harvest",
-      "onFailure": "find"
+      "onFailure": "STOP"
     },
     "harvest": {
       "action": "mine_block",
-      "arguments": {"target": "last_observation"},
+      "arguments": { "block": "oak_log" },
+      "onSuccess": "collect",
+      "onFailure": "STOP"
+    },
+    "collect": {
+      "action": "collect_items",
+      "arguments": { "item": "oak_log" },
       "onSuccess": "find",
       "onFailure": "find"
     }
@@ -29,6 +29,32 @@ Kings receive a registry of **allowed primitives**, not predefined jobs. The mod
 }
 ```
 
-Current validation: 1–128 states, known state references, known primitive names, bounded string arguments; `STOP` or an omitted transition terminates. The interpreter can take only a bounded number of steps per tick; a `RUNNING` primitive yields without advancing.
+One state invokes one allowed primitive. All arguments are strings. States must have valid transitions. A failed action follows onFailure; a running action retains its state. STOP terminates until reassignment. The runtime runs a bounded number of steps once per second per citizen (maximum eight), slower under hunger.
 
-Primitive names currently describe a **future interface**, not implemented Minecraft effects. `check_condition` requires the future adapter to evaluate approved predicates and return success/failure. A future implementation must validate each primitive's argument schema, entity permissions, resource costs and real-world targets. Behavior generation, assigning templates and world adapters remain roadmap items.
+| Action | Arguments / effect |
+|---|---|
+| observe | Scan nearby blocks and inventory |
+| find_block | block ID, radius 1–16, mature=true for crops; remembers position |
+| move_to | target=king/nearest_player/bed/block/king:other_id, or x,y,z |
+| mine_block | remembered target or x,y,z; optional block filter; correct tools, real drops |
+| collect_items | optional item ID; picks up nearby physical drops |
+| place_block | item, remembered position or x,y,z; actual item consumed |
+| craft | item; basic recipe reference, or grid (comma-separated row-major IDs / '-' for empty), size 2/3 and optional expected item |
+| interact | operation=till/plant_wheat, remembered position or x,y,z |
+| transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
+| equip / unequip | item for equip; empty hand required |
+| eat / sleep | Bread consumption or travel to assigned bed and sleep |
+| attack | optional name; server rules and diplomatic stance determine legal targets |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
+| delegate | citizen UUID and template ID |
+| send_message | text, optional king destination |
+| wait | ticks (20–2400) |
+| build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
+
+A blueprint is a reusable relative block list (max 256 positions). Example:
+
+```json
+{"id":"wall","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"},{"x":0,"y":1,"z":0,"item":"oak_planks"}]}
+```
+
+The King chooses whether to use, revise or discard any design. The runtime bounds distances, checks resource costs and returns failure instead of inventing materials.

@@ -1,0 +1,20 @@
+# Configuration
+
+The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings, starting counts, economy rules, population/request limits and world policies. CLI argument vectors, item maps and protected-region lists remain file-only. Do not put API keys in the endpoint URL or configuration: use environment variables.
+
+- `rules`: default 5 bread to recruit; 1 bread per day; light level 5 at the bed; dedicated and safe housing requirements; whether AI may attack players, wage war or admit players.
+- `limits`: total and per-King population, shared requests/minute, strategic review interval in game days, behavior budget. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.
+- `kings`: any number of distinct configured sovereigns up to the validated limit. Each has provider, model, endpoint, secret environment variable name, CLI preset, death policy, enabled, startingVillagers, startingBread, startingItems (item IDs to quantity), starterBeds (0–16). Starting citizens still require bread and housing; unsuitable terrain may result in fewer initial workers. Starter beds are optional admin-granted fixtures.
+- `world`: `allowWorldEdits`, `maxClaimRadius`, `inheritHistory`, `automaticSpawn`, `communication` (instant or messenger), `membershipMode` (allow/invitation/deny), `protectedAreas`.
+
+Example protected area:
+
+```json
+{"dimension":"minecraft:overworld","x":100,"z":200,"radius":32}
+```
+
+The square area blocks sovereign block modifications and attacks on players inside. It is not a general player-to-player protection system. Claims also restrict where a sovereign may edit; use backups.
+
+Example multiple model configurations: copy an entry in the kings array, change its ID and provider credentials/model, then enable it. CLI commands remain file-only, administrator-controlled executable and argument lists. See PROVIDERS.md.
+
+Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the King. Payment is voluntary and transfers actual bread once per day.

@@ -1,6 +1,6 @@
 # Agreed design rules
 
-These are project requirements, not completed gameplay features.
+These are the agreed project requirements; see ROADMAP.md for implemented code and remaining validation.
 
 ## Autonomy
 

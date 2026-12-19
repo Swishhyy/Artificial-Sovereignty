@@ -19,6 +19,8 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+      - name: cache gradle dependencies
+        uses: gradle/actions/setup-gradle@v6
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
@@ -28,3 +30,14 @@ jobs:
         with:
           name: Artifacts
           path: build/libs/
+
+      - name: dedicated server smoke test
+        run: bash scripts/server-smoke.sh
+        timeout-minutes: 6
+      - name: upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Server-smoke-log
+          path: smoke-run/smoke.log
+          if-no-files-found: ignore

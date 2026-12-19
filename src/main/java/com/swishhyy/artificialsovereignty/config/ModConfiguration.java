@@ -15,7 +15,28 @@ import java.util.Set;
  * Server-owned configuration. Secrets are looked up in environment variables, not serialized.
  * The example King is disabled to prevent unexpected paid inference.
  */
-public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
+public record ModConfiguration(Rules rules, Limits limits, List<King> kings, WorldRules world) {
+    public ModConfiguration(Rules rules, Limits limits, List<King> kings) {
+        this(rules, limits, kings, WorldRules.defaults());
+    }
+
+    public ModConfiguration { if (world == null) world = WorldRules.defaults(); }
+
+    public record ProtectedArea(String dimension, int x, int z, int radius) {}
+
+    public record WorldRules(boolean allowWorldEdits, int maxClaimRadius, boolean inheritHistory,
+                             boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas, String membershipMode) {
+        public WorldRules {
+            if (membershipMode == null) membershipMode = "invitation";
+        }
+        public WorldRules(boolean allowWorldEdits, int maxClaimRadius, boolean inheritHistory,
+                          boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas) {
+            this(allowWorldEdits, maxClaimRadius, inheritHistory, automaticSpawn, communication, protectedAreas, "invitation");
+        }
+        public static WorldRules defaults() {
+            return new WorldRules(true, 64, true, true, "instant", List.of());
+        }
+    }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Set<String> PROVIDERS = Set.of(
         "ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli"
@@ -33,7 +54,16 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
     public record King(String id, boolean enabled, String provider, String model,
                        String endpoint, String apiKeyEnvironmentVariable,
                        List<String> cliCommand, int startingVillagers, int startingBread,
-                       String deathPolicy) {}
+                       String deathPolicy, java.util.Map<String, Integer> startingItems, int starterBeds) {
+        public King {
+            if (startingItems == null) startingItems = java.util.Map.of();
+        }
+        public King(String id, boolean enabled, String provider, String model, String endpoint, String apiKeyEnvironmentVariable,
+                    List<String> cliCommand, int startingVillagers, int startingBread, String deathPolicy) {
+            this(id, enabled, provider, model, endpoint, apiKeyEnvironmentVariable, cliCommand,
+                startingVillagers, startingBread, deathPolicy, java.util.Map.of(), 0);
+        }
+    }
 
     public static ModConfiguration defaults() {
         return new ModConfiguration(
@@ -61,6 +91,106 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
         }
     }
 
+    public void save(Path directory) throws IOException {
+        validate(this);
+        Files.createDirectories(directory);
+        Path file = directory.resolve("config.json");
+        Path temporary = directory.resolve("config.json.tmp");
+        Files.writeString(temporary, GSON.toJson(this) + "\n", StandardCharsets.UTF_8);
+        Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    public ModConfiguration editKing(String id, String field, String value) {
+        if (value == null || value.length() > 256) throw new IllegalArgumentException("Invalid value");
+        var updated = new java.util.ArrayList<King>();
+        boolean found = false;
+        for (King k : kings) {
+            if (!k.id.equals(id)) { updated.add(k); continue; }
+            found = true;
+            if (!Set.of("enabled", "provider", "model", "endpoint", "deathPolicy", "apiKeyEnvironmentVariable", "startingVillagers", "startingBread", "starterBeds").contains(field))
+                throw new IllegalArgumentException("Unsupported editable field");
+            if (field.equals("enabled") && !Set.of("true", "false").contains(value))
+                throw new IllegalArgumentException("Expected true or false");
+            updated.add(new King(k.id, field.equals("enabled") ? Boolean.parseBoolean(value) : k.enabled,
+                field.equals("provider") ? value : k.provider, field.equals("model") ? value : k.model,
+                field.equals("endpoint") ? value : k.endpoint,
+                field.equals("apiKeyEnvironmentVariable") ? value : k.apiKeyEnvironmentVariable,
+                k.cliCommand, field.equals("startingVillagers") ? Integer.parseInt(value) : k.startingVillagers,
+                field.equals("startingBread") ? Integer.parseInt(value) : k.startingBread,
+                field.equals("deathPolicy") ? value : k.deathPolicy, k.startingItems,
+                field.equals("starterBeds") ? Integer.parseInt(value) : k.starterBeds));
+        }
+        if (!found) throw new IllegalArgumentException("Unknown King");
+        var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
+        validate(next);
+        return next;
+    }
+
+    public ModConfiguration addKing(String id) {
+        var updated = new java.util.ArrayList<>(kings);
+        if (updated.size() >= 64) throw new IllegalArgumentException("King configuration limit");
+        updated.add(new King(id, false, "ollama", "llama3.2", "http://127.0.0.1:11434",
+            "", List.of(), 1, 10, "succession"));
+        var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
+        validate(next);
+        return next;
+    }
+
+    public ModConfiguration editLimits(String field, String value) {
+        int n = Integer.parseInt(value);
+        var updated = new Limits(field.equals("maxTotalVillagers") ? n : limits.maxTotalVillagers,
+            field.equals("maxVillagersPerKing") ? n : limits.maxVillagersPerKing,
+            field.equals("maxRequestsPerMinute") ? n : limits.maxRequestsPerMinute,
+            field.equals("reviewIntervalDays") ? n : limits.reviewIntervalDays,
+            field.equals("maxBehaviorStepsPerTick") ? n : limits.maxBehaviorStepsPerTick);
+        if (!Set.of("maxTotalVillagers","maxVillagersPerKing","maxRequestsPerMinute","reviewIntervalDays",
+            "maxBehaviorStepsPerTick").contains(field)) throw new IllegalArgumentException("Unknown limit");
+        var next = new ModConfiguration(rules, updated, kings, world);
+        validate(next);
+        return next;
+    }
+
+    public ModConfiguration editGlobal(String scope, String field, String value) {
+        if ("limits".equals(scope)) return editLimits(field, value);
+        boolean flag = "true".equals(value);
+        if ("rules".equals(scope)) {
+            Rules next = switch (field) {
+                case "recruitmentBread" -> new Rules(Integer.parseInt(value), rules.dailyUpkeepBread, rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                case "dailyUpkeepBread" -> new Rules(rules.recruitmentBread, Integer.parseInt(value), rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                case "minimumBedLight" -> new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, Integer.parseInt(value), rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                default -> {
+                    if (!Set.of("requireDedicatedBed","requireSafeBed","allowPlayerHostility","allowKingWarfare","allowPlayerJoining").contains(field)
+                        || !Set.of("true","false").contains(value)) throw new IllegalArgumentException("Invalid rule or boolean");
+                    yield new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, rules.minimumBedLight,
+                        field.equals("requireDedicatedBed") ? flag : rules.requireDedicatedBed,
+                        field.equals("requireSafeBed") ? flag : rules.requireSafeBed,
+                        field.equals("allowPlayerHostility") ? flag : rules.allowPlayerHostility,
+                        field.equals("allowKingWarfare") ? flag : rules.allowKingWarfare,
+                        field.equals("allowPlayerJoining") ? flag : rules.allowPlayerJoining);
+                }
+            };
+            var updated = new ModConfiguration(next, limits, kings, world);
+            validate(updated);
+            return updated;
+        }
+        if ("world".equals(scope)) {
+            if (!Set.of("allowWorldEdits","maxClaimRadius","inheritHistory","automaticSpawn","communication","membershipMode").contains(field))
+                throw new IllegalArgumentException("Unknown world setting");
+            if (Set.of("allowWorldEdits","inheritHistory","automaticSpawn").contains(field) && !Set.of("true","false").contains(value))
+                throw new IllegalArgumentException("Expected true or false");
+            var next = new WorldRules(field.equals("allowWorldEdits") ? flag : world.allowWorldEdits,
+                field.equals("maxClaimRadius") ? Integer.parseInt(value) : world.maxClaimRadius,
+                field.equals("inheritHistory") ? flag : world.inheritHistory,
+                field.equals("automaticSpawn") ? flag : world.automaticSpawn,
+                field.equals("communication") ? value : world.communication, world.protectedAreas,
+                field.equals("membershipMode") ? value : world.membershipMode);
+            var updated = new ModConfiguration(rules, limits, kings, next);
+            validate(updated);
+            return updated;
+        }
+        throw new IllegalArgumentException("Unknown settings category");
+    }
+
     public static void validate(ModConfiguration config) {
         Objects.requireNonNull(config, "config");
         Objects.requireNonNull(config.rules, "rules");
@@ -68,15 +198,24 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
         Objects.requireNonNull(config.kings, "kings");
         Rules rules = config.rules;
         Limits limits = config.limits;
-        if (rules.recruitmentBread < 0 || rules.dailyUpkeepBread < 0
+        if (rules.recruitmentBread < 0 || rules.recruitmentBread > 512 || rules.dailyUpkeepBread < 0 || rules.dailyUpkeepBread > 512
                 || rules.minimumBedLight < 0 || rules.minimumBedLight > 15) {
             throw new IllegalArgumentException("Invalid economy/housing rules");
         }
-        if (limits.maxTotalVillagers < 1 || limits.maxVillagersPerKing < 1
-                || limits.maxRequestsPerMinute < 1 || limits.reviewIntervalDays < 1
+        if (limits.maxTotalVillagers < 1 || limits.maxTotalVillagers > 4096 || limits.maxVillagersPerKing < 1 || limits.maxVillagersPerKing > limits.maxTotalVillagers
+                || limits.maxRequestsPerMinute < 1 || limits.maxRequestsPerMinute > 60 || limits.reviewIntervalDays < 1 || limits.reviewIntervalDays > 365
                 || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128) {
             throw new IllegalArgumentException("Invalid simulation limits");
         }
+        if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256
+                || !Set.of("instant", "messenger").contains(config.world.communication)
+                || !Set.of("allow", "invitation", "deny").contains(config.world.membershipMode)
+                || config.world.protectedAreas == null || config.world.protectedAreas.size() > 256)
+            throw new IllegalArgumentException("Invalid world settings");
+        for (var area : config.world.protectedAreas)
+            if (area == null || area.dimension == null || area.radius < 0 || area.radius > 10000)
+                throw new IllegalArgumentException("Invalid protected area");
+        if (config.kings.size() > 64) throw new IllegalArgumentException("Too many Kings");
         var ids = new java.util.HashSet<String>();
         for (King king : config.kings) {
             Objects.requireNonNull(king, "king");
@@ -85,16 +224,25 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings) {
                 throw new IllegalArgumentException("King IDs must be unique, 1–40 characters, using letters/numbers/_/-");
             }
             if (!PROVIDERS.contains(king.provider)
-                    || king.model == null || king.model.isBlank()
-                    || king.startingVillagers < 1 || king.startingBread < 0
+                    || king.model == null || king.model.isBlank() || king.model.length() > 128
+                    || king.startingVillagers < 1 || king.startingVillagers > limits.maxVillagersPerKing || king.startingBread < 0 || king.startingBread > 512
                     || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);
             }
+            if (king.starterBeds < 0 || king.starterBeds > 16 || king.startingItems.size() > 32
+                || king.startingItems.entrySet().stream().anyMatch(e -> e.getKey() == null || !e.getKey().matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
+                    || e.getValue() == null || e.getValue() < 1 || e.getValue() > 512))
+                throw new IllegalArgumentException("Invalid starting supplies for " + king.id);
             if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
                 throw new IllegalArgumentException("CLI Kings require a configured command");
             }
-            if (!king.provider.equals("cli") && (king.endpoint == null || king.endpoint.isBlank())) {
-                throw new IllegalArgumentException("HTTP Kings require an endpoint");
+            if (!king.provider.equals("cli")) {
+                if (king.endpoint == null || king.endpoint.isBlank() || king.endpoint.length() > 256)
+                    throw new IllegalArgumentException("HTTP Kings require an endpoint");
+                var uri = java.net.URI.create(king.endpoint);
+                if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
+                    || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null)
+                    throw new IllegalArgumentException("Use an HTTP(S) base URL without credentials or query");
             }
         }
     }

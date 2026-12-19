@@ -1,28 +1,51 @@
 # Artificial Sovereignty
 
-Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each King is a physical entity with ordinary survival limitations; the King's LLM decides how to organize its civilization, design villager behaviors, interact with players and negotiate with other Kings. The mod supplies mechanics, action primitives and their consequences—not professions, strategies or scripted goals.
+Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each King is a physical villager controlled by a separate configured LLM. The King invents its own objectives, government, occupations, relationships and reusable worker state machines. Routine actions are deterministic Java, not LLM calls.
 
-> **Development status:** Foundation only. This is not yet a playable civilization mod. Entity spawning, world integration, the in-game config screen and diplomacy are not implemented.
+> **Experimental:** This is an early civilization runtime, not a completed Minecraft-playing intelligence. Use disposable worlds and back up your saves. World edits and combat have real effects.
 
-## Development setup
+## Getting started
 
-1. Install **JDK 25** and clone this repository.
-2. Run `./gradlew build` (Windows: `gradlew.bat build`).
-3. Run the Fabric development client or server through your IDE.
-4. On first launch, the mod creates example settings under `config/artificial-sovereignty/`. AI connections are **disabled** unless configured. Never commit API keys.
+1. Install Java 25, Minecraft 26.4, Fabric Loader 0.20.1 and the matching Fabric API.
+2. Install the mod JAR on the server and client. Start once to generate `config/artificial-sovereignty/config.json`.
+3. Configure and enable a King. For Ollama, run `ollama pull llama3.2` and ensure Ollama is running. The default example is disabled to avoid unrequested provider calls.
+4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Status includes claim coordinates.
+5. Speak in ordinary chat: `@king_1 Hello, who are you?`.
 
-See [architecture](docs/ARCHITECTURE.md), [design rules](docs/DESIGN.md), [roadmap](docs/ROADMAP.md) and [example behavior](docs/BEHAVIORS.md).
+## Runtime systems
 
-## Design at a glance
+- Per-King model and provider configuration: Ollama, OpenAI-compatible, native Anthropic/Gemini and administrator-defined CLI.
+- Strategic reviews, event-triggered decisions, rolling request limits, failure backoff, and offline deterministic citizen behavior.
+- Persistent King-authored behavior and building templates, individual citizen assignments, titles and delegation.
+- Local observations; physical movement, mining, collecting, planting, crafting, building, transferring, equipping, eating, sleeping and combat.
+- Real bread costs and inventory accounting; recruitment requires available safe, illuminated housing by default. Upkeep and starvation apply to embodied villagers.
+- Independent government, claims, local laws, membership records, diplomatic messages and hostile/peaceful relationships subject to administrator protections.
+- King death and succession with new personal memory/government, or permanent collapse.
+- Bundled royal texture and deterministic procedurally generated citizen textures.
+- Per-world state, event journals, request counters and in-game admin settings, and provider-reported token totals when available.
 
-- **One LLM per King** (provider/model selected in config). The LLM makes strategic decisions; deterministic code runs routine work and enforces rules.
-- **King-created state machines**, built from constrained action primitives. Kings can build, save, improve and reassign villager templates. No predefined occupations or required progression.
-- **Discovery over guidance**: minimal starting instructions, observable world facts and searchable knowledge. The King chooses objectives.
-- **Economy is physical**: configurable recruitment cost (5 bread), upkeep (1 bread per villager per Minecraft day), a dedicated safe bed and light level 5 at the bed. Resource changes must eventually be reconciled against actual inventories.
-- **Multiple independent Kings** with persistent memory and their own policies, supporting player relations, diplomacy and warfare.
-- **Hybrid simulation** is planned for unloaded chunks, without duplicating resources or bypassing Minecraft requirements.
+## Administration
 
-The Java foundation currently includes configuration loading, provider clients, a validated behavior-machine representation, a bounded behavior interpreter, an economy planner, and local event journaling. These modules are not yet wired to Minecraft entities.
+| Command | Purpose |
+|---|---|
+| `/sovereignty status` | Kingdoms, claims and estimated population recommendation |
+| `/sovereignty panel` | Operator configuration panel |
+| `/sovereignty inspect <king>` | Citizen assignments, inventories, state and inference activity |
+| `/sovereignty laws <king>` | Read a King's current laws |
+| `/sovereignty addking <id>` | Create a disabled King configuration |
+| `/sovereignty configure <king> <field> <value>` | Edit enabled/provider/model/endpoint/deathPolicy |
+| `/sovereignty limit <field> <value>` | Change a population/review/request limit |
+| `/sovereignty setting <rules/limits/world> <field> <value>` | Change validated server settings |
+| `/sovereignty reload` | Reload server JSON config |
+| `/sovereignty spawn` | Try spawning enabled unspawned Kings near the operator |
+| `/sovereignty review` | Request strategic review within the budget |
+| `/sovereignty recruit` | Test normal cost-and-housing recruitment |
+
+See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), and [remaining work](docs/ROADMAP.md).
+
+## Development
+
+Clone and run `./gradlew build` (Windows: `gradlew.bat build`) with Java 25. Read [AGENTS.md](AGENTS.md) before contributing.
 
 ## License
 

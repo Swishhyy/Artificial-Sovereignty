@@ -18,8 +18,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Optional provider transport; DOES NOT schedule or automatically submit prompts.
- * Invoked only by a future budgeted King scheduler on a server-owned executor.
+ * Asynchronous provider transport, invoked only by the budgeted King scheduler.
  */
 public final class InferenceClient {
     private static final int MAX_RESPONSE_BYTES = 2_000_000;
@@ -27,7 +26,10 @@ public final class InferenceClient {
         .connectTimeout(Duration.ofSeconds(10))
         .build();
 
-    public CompletableFuture<String> request(ModConfiguration.King king, String system, String user) {
+    /** A negative token count means the provider did not report usage. */
+    public record Result(String text, long inputTokens, long outputTokens) {}
+
+    public CompletableFuture<Result> request(ModConfiguration.King king, String system, String user) {
         if (!king.enabled()) return CompletableFuture.failedFuture(
             new IllegalArgumentException("King is disabled"));
         if (system == null || user == null || system.length() > 100_000 || user.length() > 100_000) {
@@ -42,13 +44,13 @@ public final class InferenceClient {
             case "gemini" ->
                 sendJson(king, "/v1beta/models/" + encodePath(king.model()) + ":generateContent",
                     geminiBody(system, user), "gemini");
-            case "cli" -> CompletableFuture.supplyAsync(() -> runCli(king, system, user));
+            case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user), -1, -1));
             default -> CompletableFuture.failedFuture(
                 new IllegalArgumentException("Unsupported provider: " + king.provider()));
         };
     }
 
-    private CompletableFuture<String> sendJson(ModConfiguration.King king, String suffix,
+    private CompletableFuture<Result> sendJson(ModConfiguration.King king, String suffix,
                                                JsonObject body, String format) {
         try {
             URI base = URI.create(king.endpoint());
@@ -64,7 +66,7 @@ public final class InferenceClient {
             String secret = secretVariable == null || secretVariable.isBlank()
                 ? null : System.getenv(secretVariable);
             if (!format.equals("ollama")) {
-                if (secret == null || secret.isBlank()) {
+                if ((secret == null || secret.isBlank()) && !king.provider().equals("openai_compatible")) {
                     throw new IllegalArgumentException(
                         "Missing provider key environment variable for King: " + king.id());
                 }
@@ -74,30 +76,32 @@ public final class InferenceClient {
                         request.header("anthropic-version", "2023-06-01");
                     }
                     case "gemini" -> request.header("x-goog-api-key", secret);
-                    default -> request.header("Authorization", "Bearer " + secret);
+                    default -> { if (secret != null && !secret.isBlank()) request.header("Authorization", "Bearer " + secret); }
                 }
             }
             return http.sendAsync(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                HttpResponse.BodyHandlers.ofInputStream())
                 .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                        throw new CompletionException(new IOException(
-                            "Provider HTTP " + response.statusCode() + " (response redacted)"));
+                    try (var stream = response.body()) {
+                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                            throw new IOException("Provider HTTP " + response.statusCode() + " (response redacted)");
+                        }
+                        byte[] result = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
+                        if (result.length > MAX_RESPONSE_BYTES) throw new IOException("Provider response too large");
+                        return extract(format, new String(result, StandardCharsets.UTF_8));
+                    } catch (IOException exception) {
+                        throw new CompletionException(exception);
                     }
-                    if (response.body().length() > MAX_RESPONSE_BYTES) {
-                        throw new IllegalArgumentException("Provider response too large");
-                    }
-                    return extract(format, response.body());
-                });
+                }).orTimeout(100, TimeUnit.SECONDS);
         } catch (RuntimeException exception) {
             return CompletableFuture.failedFuture(exception);
         }
     }
 
-    private static String extract(String format, String body) {
+    private static Result extract(String format, String body) {
         try {
             JsonObject result = JsonParser.parseString(body).getAsJsonObject();
-            return switch (format) {
+            String content = switch (format) {
                 case "ollama" -> result.getAsJsonObject("message").get("content").getAsString();
                 case "anthropic" -> result.getAsJsonArray("content").get(0).getAsJsonObject()
                     .get("text").getAsString();
@@ -107,14 +111,33 @@ public final class InferenceClient {
                 default -> result.getAsJsonArray("choices").get(0).getAsJsonObject()
                     .getAsJsonObject("message").get("content").getAsString();
             };
+            return switch (format) {
+                case "ollama" -> new Result(content, tokens(result, "prompt_eval_count"), tokens(result, "eval_count"));
+                case "anthropic" -> new Result(content, tokens(result.getAsJsonObject("usage"), "input_tokens"),
+                    tokens(result.getAsJsonObject("usage"), "output_tokens"));
+                case "gemini" -> new Result(content, tokens(result.getAsJsonObject("usageMetadata"), "promptTokenCount"),
+                    tokens(result.getAsJsonObject("usageMetadata"), "candidatesTokenCount"));
+                default -> new Result(content, tokens(result.getAsJsonObject("usage"), "prompt_tokens"),
+                    tokens(result.getAsJsonObject("usage"), "completion_tokens"));
+            };
         } catch (RuntimeException exception) {
             throw new IllegalArgumentException("Invalid provider response format", exception);
         }
     }
 
+    private static long tokens(JsonObject object, String key) {
+        if (object == null || !object.has(key)) return -1;
+        try { return Math.max(0, object.get(key).getAsLong()); }
+        catch (RuntimeException ignored) { return -1; }
+    }
+
     private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user) {
         JsonObject root = openAiBody(king, system, user);
         root.addProperty("stream", false);
+        root.addProperty("format", "json");
+        JsonObject options = new JsonObject();
+        options.addProperty("num_predict", 4096);
+        root.add("options", options);
         return root;
     }
 
@@ -138,7 +161,7 @@ public final class InferenceClient {
     private static JsonObject anthropicBody(ModConfiguration.King king, String system, String user) {
         JsonObject root = new JsonObject();
         root.addProperty("model", king.model());
-        root.addProperty("max_tokens", 2048);
+        root.addProperty("max_tokens", 4096);
         root.addProperty("system", system);
         JsonArray messages = new JsonArray();
         messages.add(message("user", user));
@@ -165,6 +188,10 @@ public final class InferenceClient {
         JsonArray contents = new JsonArray();
         contents.add(content);
         root.add("contents", contents);
+        JsonObject generation = new JsonObject();
+        generation.addProperty("maxOutputTokens", 4096);
+        generation.addProperty("responseMimeType", "application/json");
+        root.add("generationConfig", generation);
         return root;
     }
 

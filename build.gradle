@@ -12,6 +12,13 @@ repositories {
 }
 
 loom {
+    if (project.hasProperty("sovereigntySmoke")) {
+        runs {
+            server {
+                runDir "smoke-run"
+            }
+        }
+    }
 	splitEnvironmentSourceSets()
 
 	mods {
