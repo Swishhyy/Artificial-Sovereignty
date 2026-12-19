@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Bed census and housing problems; null in saves made before housing checks existed. */
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing;
+
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing() {
+        if (housing == null) housing = new com.swishhyy.artificialsovereignty.world.housing.HousingRecord();
+        return housing;
+    }
 }

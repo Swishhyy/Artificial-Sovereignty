@@ -37,6 +37,10 @@ public final class CitizenState {
     public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
     /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
     public String taskId;
+    /** Game day of the last completed sleep primitive; -1 until the housing check first sees the citizen. */
+    public long lastSleptDay = -1;
+    /** Successful actions per template, when housing.json enables characteristics; null otherwise. */
+    public Map<String, Integer> experience;
 
     public void assign(String template) {
         assign(template, null);
