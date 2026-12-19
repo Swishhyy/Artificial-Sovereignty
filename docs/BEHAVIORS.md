@@ -43,6 +43,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | interact | operation=till/plant_wheat, remembered position or x,y,z |
 | transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
 | equip / unequip | item for equip; empty hand required |
+| stonecut | item (input) and output; stonecutter within 3 blocks; live stonecutting recipes, one input per step |
+| smith | base, template, addition; smithing table within 3 blocks; live smithing recipes, plain inputs only |
+| equip_armor / unequip_armor | item for equip_armor; optional slot=head/chest/legs/feet for unequip_armor (default all) |
 | eat / sleep | Bread consumption or travel to assigned bed and sleep |
 | attack | optional name; server rules and diplomatic stance determine legal targets |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
@@ -106,7 +109,24 @@ An empty list expressed as `{"offers":{}}` closes the market. Citizens can appro
 
 ## Smelting
 
-Target a nearby furnace and use `furnace` with `operation` set to `input`, `fuel` or `collect` and `item` set to the corresponding item ID. Each successful action transfers one item. For example, load raw iron, supply coal, then collect an iron ingot. Minecraft handles processing time and fuel. Collection waits for output and fails if the product differs.
+Target a nearby furnace, smoker or blast furnace and use `furnace` with `operation` set to `input`, `fuel` or `collect` and `item` set to the corresponding item ID. Each successful action transfers one item. For example, load raw iron, supply coal, then collect an iron ingot. Minecraft handles processing time and fuel. Collection waits for output and fails if the product differs.
+
+## Workstations and armor
+
+`stonecut` and `smith` require the station within three blocks of the citizen (walk there first with `find_block` and `move_to`). Both look up the server's live recipe manager, so data packs and mods apply, consume real carried inputs and store the result only if it fits. They handle plain stacks only: a damaged or enchanted base cannot be upgraded and armor trims (whose result carries components) are refused.
+
+`equip_armor` moves one carried piece into its empty armor slot and marks that slot to always drop on death, so worn armor is not lost with the citizen. Armor attributes apply through vanilla equipment handling. Whether villager armor renders on clients is untested; the vanilla villager model has no armor layer, so it most likely does not show.
+
+## Live recipe and tool knowledge
+
+The `knowledge` decision field accepts prefixed queries answered from live game data, each capped at 600 characters; longer answers end with a count of omitted lines:
+
+- `recipe:ITEM`: recipes producing the item with station, inputs and output count. Shaped recipes are given as `size=N grid=...`, padded with `-` to the square grid `craft` expects; where a cell lists alternatives (`a|b|+3 more`) the King picks one. Ingredient tags show up to three alternatives.
+- `uses:ITEM`: recipes that consume the item, as station and output.
+- `tool:BLOCK`: hardness, whether a correct tool is needed for drops, and the tools that harvest it (or speed it up), ordered by speed.
+- `workstation:ITEM`: which stations produce the item.
+
+Special recipes (dyeing, map copying, trims) are not listed. An invalid or unknown ID returns a short reason in the notes instead of rejecting the decision.
 
 ## Territorial laws
 

@@ -18,7 +18,7 @@ public final class PrimitiveCatalog {
         add("find_block", "block ID, radius 1–16, optional mature=true for crops; remembers position.");
         add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
             + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
-        add("furnace", "remembered furnace or x,y,z, item ID and operation input, fuel or collect.\n"
+        add("furnace", "remembered furnace, smoker or blast furnace (or x,y,z), item ID and operation input, fuel or collect.\n"
             + "  Each step moves one item. Collect waits for the named output. Vanilla furnace time applies.");
         add("harvest", "remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,\n"
             + "  reserve one seed to replant and carry the drops. Overflow falls at the crop.");
@@ -33,6 +33,11 @@ public final class PrimitiveCatalog {
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
+        add("stonecut", "item (input ID) and output ID at a stonecutter within 3 blocks; consumes one input per step, live stonecutting recipes.");
+        add("smith", "base, template and addition item IDs at a smithing table within 3 blocks; live smithing recipes.\n"
+            + "  Plain (undamaged, unenchanted) inputs only; armor trims are not supported.");
+        add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
+        add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");
         add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
             + "  Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors.");
         add("transfer_items", "item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.");

@@ -11,6 +11,9 @@ import com.swishhyy.artificialsovereignty.world.farming.ShearAction;
 import com.swishhyy.artificialsovereignty.world.gathering.FellTreeAction;
 import com.swishhyy.artificialsovereignty.world.gathering.PlantSaplingAction;
 import com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction;
+import com.swishhyy.artificialsovereignty.world.crafting.ArmorActions;
+import com.swishhyy.artificialsovereignty.world.crafting.SmithAction;
+import com.swishhyy.artificialsovereignty.world.crafting.StonecutAction;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,6 +36,10 @@ public final class ActionRegistry {
         register("breed", new BreedAction());
         register("shear", new ShearAction());
         register("milk", new MilkAction());
+        register("stonecut", new StonecutAction());
+        register("smith", new SmithAction());
+        register("equip_armor", ArmorActions.EQUIP);
+        register("unequip_armor", ArmorActions.UNEQUIP);
     }
 
     private ActionRegistry() {}
