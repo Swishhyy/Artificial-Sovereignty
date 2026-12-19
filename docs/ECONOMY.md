@@ -11,7 +11,7 @@ A bed is valid when:
 - both halves are present, the foot's head half is a bed head with the same facing, and it is checked in the dimension where it was assigned;
 - block light at the foot is at least `rules.minimumBedLight` (5);
 - no other King or citizen of any kingdom owns it (when `requireDedicatedBed` is on);
-- with `requireSafeBed` on: both halves stand on solid blocks, the block above each half is empty, nobody is sleeping in it (only when choosing a bed), there is no lava, fire, cactus, magma or similar hazard (the same list `travel` avoids) within 2 blocks of either half, and it is reachable. A bed inside the claim with clear headroom and support counts as reachable. A bed outside the claim needs a vanilla path from the King, so it is only judged while the King is loaded in that dimension.
+- with `requireSafeBed` on: both halves stand on solid blocks, the block above each half is empty, nobody is sleeping in it (only when choosing a bed), there is no lava, fire, soul fire, cactus or magma block within 2 blocks of either half, and it is reachable. The hazard list is narrower than the one `travel` avoids, so a campfire can light a bedroom. A bed inside the claim with clear headroom and support counts as reachable. A bed outside the claim needs a vanilla path from the King. It is only judged while the King is idle (not walking), in the same dimension and within 32 blocks (Manhattan distance), so the probe never redirects the King.
 
 Optional extra rules in `config/artificial-sovereignty/housing.json` (all off by default):
 
@@ -29,8 +29,8 @@ The check also counts the beds within the recruitment area around the King: tota
 
 ### King observation
 
-- `housing`: housed and homeless citizens, the last bed census, and up to six recent housing problems with the game day.
-- `citizen condition`: only when fatigue or characteristics are on. For up to 12 citizens: days since sleeping, fatigue, morale and proficiency in the current template.
+- `housing`: housed and homeless counts with up to 8 homeless citizen IDs, the last bed census, up to six recent housing problems with the game day, and how rehousing works.
+- `citizen condition`: only when fatigue or characteristics are on. For up to 12 citizens: days since sleeping, fatigue, morale and proficiency in the current template, with a note that `sleep` resets fatigue.
 
 ### Fatigue (optional)
 

@@ -17,9 +17,8 @@ import java.util.function.Predicate;
  * releases a bed. Losing a bed costs nothing beyond homelessness (and morale, when enabled).
  */
 public final class Housing {
-    /** Beds are searched around the King (recruitment) or a homeless citizen, as before housing existed. */
-    static final int SEARCH_RADIUS = 12;
-    static final int SEARCH_HEIGHT = 5;
+    /** Out-of-claim beds are path-checked only from a King this close and idle, so the probe never redirects it. */
+    static final int PATH_CHECK_DISTANCE = 32;
     /** Each rehousing attempt scans the search box, so attempts per check are capped. */
     static final int MAX_REHOUSING_ATTEMPTS = 2;
     static final int MAX_LISTED_CONDITIONS = 12;
@@ -65,8 +64,8 @@ public final class Housing {
         var view = new LevelBlockView(level);
         BedRequirements requirements = requirements(rules);
         String dimension = dimension(level);
-        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-SEARCH_RADIUS, -SEARCH_HEIGHT, -SEARCH_RADIUS),
-                center.offset(SEARCH_RADIUS, SEARCH_HEIGHT, SEARCH_RADIUS))) {
+        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-BedRules.SEARCH_RADIUS, -BedRules.SEARCH_HEIGHT, -BedRules.SEARCH_RADIUS),
+                center.offset(BedRules.SEARCH_RADIUS, BedRules.SEARCH_HEIGHT, BedRules.SEARCH_RADIUS))) {
             Cell foot = LevelBlockView.cell(probe);
             if (BedRules.head(view, foot) == null || reservations.reserved(dimension, probe.asLong())) continue;
             BlockPos pos = probe.immutable();
@@ -145,7 +144,8 @@ public final class Housing {
         // Occupancy is not rechecked: the owner sleeping, or a player resting briefly, is no reason to evict.
         BedProblem problem = BedRules.evaluate(new LevelBlockView(level), LevelBlockView.cell(pos), requirements, false);
         if (problem != null || !requirements.safety() || access.inClaim(level, pos)) return problem;
-        if (king == null || king.level() != level) return BedProblem.UNLOADED;
+        if (king == null || king.level() != level || !king.getNavigation().isDone()
+            || king.blockPosition().distManhattan(pos) > PATH_CHECK_DISTANCE) return BedProblem.UNLOADED;
         Path path = king.getNavigation().createPath(pos, 1);
         return path != null && path.canReach() ? null : BedProblem.UNREACHABLE;
     }
@@ -155,8 +155,8 @@ public final class Housing {
         var view = new LevelBlockView(level);
         String dimension = dimension(level);
         int total = 0, free = 0, invalid = 0;
-        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-SEARCH_RADIUS, -SEARCH_HEIGHT, -SEARCH_RADIUS),
-                center.offset(SEARCH_RADIUS, SEARCH_HEIGHT, SEARCH_RADIUS))) {
+        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-BedRules.SEARCH_RADIUS, -BedRules.SEARCH_HEIGHT, -BedRules.SEARCH_RADIUS),
+                center.offset(BedRules.SEARCH_RADIUS, BedRules.SEARCH_HEIGHT, BedRules.SEARCH_RADIUS))) {
             Cell foot = LevelBlockView.cell(probe);
             if (BedRules.head(view, foot) == null) continue;
             total++;
@@ -188,6 +188,7 @@ public final class Housing {
                     .append(worker.template == null ? "" : " at " + worker.template);
             text.append("; ");
         }
+        if (settings.fatigueDays() > 0) text.append("completing the sleep primitive resets days awake");
         return text.toString();
     }
 

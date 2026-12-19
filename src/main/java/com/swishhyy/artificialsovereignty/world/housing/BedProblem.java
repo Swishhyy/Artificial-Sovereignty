@@ -10,7 +10,7 @@ public enum BedProblem {
     NO_SUPPORT("a half is not on a solid block"),
     OBSTRUCTED("the space above a half is not empty"),
     OCCUPIED("someone is sleeping in it"),
-    HAZARD("lava, fire, cactus, magma or a similar hazard is within 2 blocks"),
+    HAZARD("lava, fire, soul fire, cactus or magma is within 2 blocks"),
     NO_ROOF("no solid roof within the required height"),
     EXPOSED("it can see the sky (not enclosed)"),
     CRAMPED("too little connected interior air"),

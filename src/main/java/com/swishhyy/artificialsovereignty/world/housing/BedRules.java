@@ -12,6 +12,9 @@ import java.util.Set;
  */
 public final class BedRules {
     static final int HAZARD_RADIUS = 2;
+    /** Beds are searched in this box around the King (recruitment) or a homeless citizen (rehousing). */
+    public static final int SEARCH_RADIUS = 12;
+    public static final int SEARCH_HEIGHT = 5;
     /** Interior air is counted only this far from the bed, which bounds the flood fill. */
     static final int INTERIOR_RADIUS = 8;
     private static final List<Cell> NEIGHBOURS = List.of(new Cell(1, 0, 0), new Cell(-1, 0, 0),

@@ -233,7 +233,8 @@ class HousingTest {
         assertEquals(6, record.problems.size());
         assertTrue(record.problems.getFirst().contains("problem 4"));
         String text = record.render(List.of(citizen("a", "1", "minecraft:overworld"), citizen("b", null, null)));
-        assertTrue(text.startsWith("1 citizens housed, 1 homeless"));
+        assertTrue(text.startsWith("1 citizens housed, 1 homeless [b]"), text);
+        assertTrue(text.contains("within 12 blocks"));
         assertTrue(text.contains("no bed census yet"));
         record.census(3, 4, 1, 2);
         assertTrue(record.render(List.of()).contains("4 total, 1 free and valid, 2 fail the housing rules"));

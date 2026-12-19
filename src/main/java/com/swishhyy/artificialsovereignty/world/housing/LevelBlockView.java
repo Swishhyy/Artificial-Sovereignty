@@ -1,6 +1,5 @@
 package com.swishhyy.artificialsovereignty.world.housing;
 
-import com.swishhyy.artificialsovereignty.navigation.FeatureKind;
 import com.swishhyy.artificialsovereignty.world.gathering.Cell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,9 +8,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import java.util.Set;
 
 /** {@link BlockView} over a live level. Callers check {@link #loaded} before any other read. */
 final class LevelBlockView implements BlockView {
+    /** Blocks that hurt a sleeper beside them; deliberately narrower than travel's hazard list, so campfires may light a room. */
+    private static final Set<String> HAZARDS = Set.of("minecraft:lava", "minecraft:fire", "minecraft:soul_fire",
+        "minecraft:cactus", "minecraft:magma_block");
     private final ServerLevel level;
 
     LevelBlockView(ServerLevel level) {
@@ -28,7 +31,7 @@ final class LevelBlockView implements BlockView {
 
     @Override public boolean loaded(Cell cell) {
         BlockPos pos = pos(cell);
-        return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos);
+        return level.hasChunkAt(pos);
     }
 
     @Override public boolean air(Cell cell) {
@@ -40,7 +43,7 @@ final class LevelBlockView implements BlockView {
     }
 
     @Override public boolean hazard(Cell cell) {
-        return FeatureKind.isDangerous(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(cell)).getBlock()).toString());
+        return HAZARDS.contains(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos(cell)).getBlock()).toString());
     }
 
     @Override public Bed bed(Cell cell) {
