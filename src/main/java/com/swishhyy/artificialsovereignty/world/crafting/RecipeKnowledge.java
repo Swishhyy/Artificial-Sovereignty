@@ -24,8 +24,6 @@ import java.util.stream.Collectors;
  * so data packs and mods are reflected. Read-only; runs on the server thread during a decision.
  */
 public final class RecipeKnowledge {
-    private static final int MAX_RECIPES = 6;
-    private static final int MAX_USES = 12;
     private static final int MAX_TOOLS = 12;
     private static final int TICKS_PER_SECOND = 20;
     private static final int INVENTORY_GRID = 2;
@@ -54,8 +52,8 @@ public final class RecipeKnowledge {
     }
 
     private static String recipes(MinecraftServer server, String term, Item item) {
-        List<String> lines = all(server).filter(recipe -> recipe.output() == item).limit(MAX_RECIPES)
-            .map(Described::line).toList();
+        List<String> lines = all(server).filter(recipe -> recipe.output() == item)
+            .map(Described::line).sorted().toList();
         return KnowledgeQuery.answer(term, lines, "no recipe produces it; it must be gathered, mined, traded or dropped");
     }
 
@@ -63,12 +61,12 @@ public final class RecipeKnowledge {
         ItemStack probe = new ItemStack(item);
         List<String> lines = all(server).filter(recipe -> recipe.ingredients().stream().anyMatch(i -> i.test(probe)))
             .map(recipe -> recipe.station() + " -> " + KnowledgeQuery.shortId(RegistryIds.of(recipe.output())))
-            .distinct().limit(MAX_USES).toList();
+            .distinct().sorted().toList();
         return KnowledgeQuery.answer(term, lines, "no recipe consumes it");
     }
 
     private static String stations(MinecraftServer server, String term, Item item) {
-        List<String> lines = all(server).filter(recipe -> recipe.output() == item).map(Described::station).distinct().toList();
+        List<String> lines = all(server).filter(recipe -> recipe.output() == item).map(Described::station).distinct().sorted().toList();
         return KnowledgeQuery.answer(term, lines, "no workstation makes it");
     }
 
@@ -139,17 +137,16 @@ public final class RecipeKnowledge {
         return station;
     }
 
-    /** Shaped recipes are shown as row-major grids so they map directly onto the craft primitive. */
+    /** Shaped recipes are padded to the craft primitive's square grid; the King picks one alternative per cell. */
     private static String grid(ShapedRecipe shaped) {
         var cells = shaped.getIngredients();
-        List<String> rows = new ArrayList<>();
-        for (int row = 0; row < shaped.getHeight(); row++) {
-            List<String> columns = new ArrayList<>();
-            for (int column = 0; column < shaped.getWidth(); column++)
-                columns.add(cells.get(row * shaped.getWidth() + column).map(RecipeKnowledge::alternatives).orElse("-"));
-            rows.add(String.join(",", columns));
-        }
-        return "grid " + shaped.getWidth() + "x" + shaped.getHeight() + " [" + String.join(" / ", rows) + "]";
+        int size = Math.max(INVENTORY_GRID, Math.max(shaped.getWidth(), shaped.getHeight()));
+        List<String> grid = new ArrayList<>();
+        for (int row = 0; row < size; row++)
+            for (int column = 0; column < size; column++)
+                grid.add(row < shaped.getHeight() && column < shaped.getWidth()
+                    ? cells.get(row * shaped.getWidth() + column).map(RecipeKnowledge::alternatives).orElse("-") : "-");
+        return "size=" + size + " grid=" + String.join(",", grid);
     }
 
     private static String alternatives(Ingredient ingredient) {

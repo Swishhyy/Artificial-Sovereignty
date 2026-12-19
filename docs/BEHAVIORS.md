@@ -82,10 +82,10 @@ Target a nearby furnace, smoker or blast furnace and use `furnace` with `operati
 
 ## Live recipe and tool knowledge
 
-The `knowledge` decision field accepts prefixed queries answered from live game data, each capped at 600 characters:
+The `knowledge` decision field accepts prefixed queries answered from live game data, each capped at 600 characters; longer answers end with a count of omitted lines:
 
-- `recipe:ITEM`: up to six recipes producing the item with station, inputs and output count. Shaped recipes are given as row-major grids ready for `craft`. Ingredient tags show up to three alternatives.
-- `uses:ITEM`: up to twelve recipes that consume the item.
+- `recipe:ITEM`: recipes producing the item with station, inputs and output count. Shaped recipes are given as `size=N grid=...`, padded with `-` to the square grid `craft` expects; where a cell lists alternatives (`a|b|+3 more`) the King picks one. Ingredient tags show up to three alternatives.
+- `uses:ITEM`: recipes that consume the item, as station and output.
 - `tool:BLOCK`: hardness, whether a correct tool is needed for drops, and the tools that harvest it (or speed it up), ordered by speed.
 - `workstation:ITEM`: which stations produce the item.
 
