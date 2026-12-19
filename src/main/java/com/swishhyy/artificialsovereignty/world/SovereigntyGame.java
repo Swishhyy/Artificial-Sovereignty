@@ -18,6 +18,8 @@ import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
+import com.swishhyy.artificialsovereignty.world.observation.ObservationSections;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.world.entity.LivingEntity;
@@ -908,6 +910,7 @@ public final class SovereigntyGame {
             + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
                 .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox
+            + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()))
             + "; trigger: " + safe(reason, 500);
         state.requests++;
         state.promptCharacters += prompt.length() + observation.length();

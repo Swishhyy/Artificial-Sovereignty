@@ -1,0 +1,36 @@
+package com.swishhyy.artificialsovereignty.world.observation;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Additional labelled sections of a King's observation. Each section must only report what the
+ * kingdom has legitimately observed or owns, and is truncated to its character budget.
+ */
+public final class ObservationSections {
+    private record Section(String label, int maxCharacters, Function<ObservationContext, String> renderer) {}
+
+    private static final List<Section> SECTIONS = new ArrayList<>();
+
+    static {
+    }
+
+    private ObservationSections() {}
+
+    private static void register(String label, int maxCharacters, Function<ObservationContext, String> renderer) {
+        SECTIONS.add(new Section(label, maxCharacters, renderer));
+    }
+
+    /** Rendered as "; label: text" pairs; empty sections are omitted. */
+    public static String render(ObservationContext context) {
+        StringBuilder text = new StringBuilder();
+        for (Section section : SECTIONS) {
+            String value = section.renderer().apply(context);
+            if (value == null || value.isBlank()) continue;
+            if (value.length() > section.maxCharacters()) value = value.substring(0, section.maxCharacters());
+            text.append("; ").append(section.label()).append(": ").append(value);
+        }
+        return text.toString();
+    }
+}
