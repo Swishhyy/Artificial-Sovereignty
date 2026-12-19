@@ -36,6 +36,12 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
         return active;
     }
 
+    /** The active settings with the King's overrides from king-overrides.json applied. */
+    public static PlayerSettings forKing(String kingId) {
+        return com.swishhyy.artificialsovereignty.config.KingOverrides.active().resolve(kingId,
+            com.swishhyy.artificialsovereignty.config.KingOverrides.PLAYERS, active, PlayerSettings.class);
+    }
+
     public static void activate(PlayerSettings settings) {
         settings.validate();
         active = settings;

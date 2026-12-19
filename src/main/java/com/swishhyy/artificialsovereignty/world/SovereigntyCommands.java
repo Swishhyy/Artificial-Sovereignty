@@ -27,7 +27,12 @@ final class SovereigntyCommands {
                 .then(Commands.literal("reload").executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                     try { game.reloadConfiguration(); }
-                    catch (RuntimeException e) { ctx.getSource().sendFailure(Component.literal("Invalid configuration; previous settings kept.")); return 0; }
+                    catch (RuntimeException e) {
+                        com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.error("Configuration reload failed", e);
+                        ctx.getSource().sendFailure(Component.literal("Invalid configuration; previous settings kept. "
+                            + safe(ConfigurationLayers.describe(e), 400)));
+                        return 0;
+                    }
                     if (ctx.getSource().getPlayer() != null) game.ensureKingsNearPlayer(ctx.getSource().getPlayer());
                     ctx.getSource().sendSuccess(() -> Component.literal("Artificial Sovereignty configuration reloaded."), false);
                     return 1;

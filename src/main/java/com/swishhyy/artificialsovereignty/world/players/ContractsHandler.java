@@ -12,7 +12,7 @@ import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 /** Checks contract items against the live registry and the server cap on a copy of the board, then applies. */
 public final class ContractsHandler implements DecisionHandler {
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
-        PlayerSettings settings = PlayerSettings.active();
+        PlayerSettings settings = PlayerSettings.forKing(context.kingId());
         if (!settings.allowContracts()) throw new IllegalArgumentException("Contracts are disabled on this server; omit the contracts field");
         ContractOrders orders = ContractOrders.parse(value);
         for (Contract contract : orders.post()) {

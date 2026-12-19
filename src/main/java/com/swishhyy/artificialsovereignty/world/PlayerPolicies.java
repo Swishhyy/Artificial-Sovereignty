@@ -1,7 +1,5 @@
 package com.swishhyy.artificialsovereignty.world;
 
-import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
-import com.swishhyy.artificialsovereignty.config.SettingsFile;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.governance.GovernanceSettings;
 import com.swishhyy.artificialsovereignty.governance.Government;
@@ -25,20 +23,13 @@ final class PlayerPolicies {
     /** A server that allows forced fines still needs the King close enough to collect them. */
     private static final double FORCED_FINE_DISTANCE_SQR = 256;
     private final SovereigntyGame game;
-    private GovernanceSettings settings;
+    private GovernanceSettings settings = GovernanceSettings.defaults();
     PlayerPolicies(SovereigntyGame game) { this.game = game; }
 
-    private GovernanceSettings settings() {
-        if (settings == null) {
-            try {
-                settings = SettingsFile.load(game.configDirectory(), GovernanceSettings.FILE, GovernanceSettings.class, GovernanceSettings::defaults);
-            } catch (IllegalStateException exception) {
-                ArtificialSovereignty.LOGGER.error("Invalid governance settings; forced fines stay disabled until the file is fixed and the server restarts.", exception);
-                settings = GovernanceSettings.defaults();
-            }
-        }
-        return settings;
-    }
+    /** Applied with the other settings files at start and on every reload. */
+    void governance(GovernanceSettings updated) { settings = updated; }
+
+    private GovernanceSettings settings() { return settings; }
 
     private static long day(MinecraftServer server) {
         return server.overworld().getGameTime() / 24000L;
@@ -51,7 +42,6 @@ final class PlayerPolicies {
 
     /** Ends due treaties once per day and reports them to the kingdom. */
     void dailyRecords(MinecraftServer server, String id, KingdomState state) {
-        settings(); // create governance.json at startup so administrators can find the opt-in
         for (Treaty treaty : state.civic().treaties.expire(day(server)))
             game.appendEvent(server, id, "treaty_expired", treaty.toString());
     }
@@ -80,7 +70,7 @@ final class PlayerPolicies {
             player.sendSystemMessage(Component.literal(id + " offers " + state.offers));
             return true;
         }
-        if (text.startsWith("trade ") && !PlayerSettings.active().allowTrading()) {
+        if (text.startsWith("trade ") && !PlayerSettings.forKing(id).allowTrading()) {
             player.sendSystemMessage(Component.literal("Player trading is disabled on this server."));
             return true;
         }
@@ -154,7 +144,7 @@ final class PlayerPolicies {
             return true;
         }
         if (text.equalsIgnoreCase("donate")) {
-            if (PlayerSettings.active().allowDonations()) donate(server, id, state, player);
+            if (PlayerSettings.forKing(id).allowDonations()) donate(server, id, state, player);
             else player.sendSystemMessage(Component.literal("Donations are disabled on this server."));
             return true;
         }
@@ -167,8 +157,8 @@ final class PlayerPolicies {
             boolean reachable = nearKing(player, king, NEAR_KING_DISTANCE_SQR) && !player.isSpectator();
             boolean deliver = text.startsWith("deliver ");
             PlayerCounter.Outcome outcome = deliver
-                ? PlayerCounter.deliver(state, reachable && !state.government.hostileToPlayer(name, uuid) ? king : null, player, text.substring(8).trim(), day(server))
-                : PlayerCounter.donate(reachable ? king : null, player, text.substring(7));
+                ? PlayerCounter.deliver(PlayerSettings.forKing(id), state, reachable && !state.government.hostileToPlayer(name, uuid) ? king : null, player, text.substring(8).trim(), day(server))
+                : PlayerCounter.donate(PlayerSettings.forKing(id), reachable ? king : null, player, text.substring(7));
             player.sendSystemMessage(Component.literal(outcome.reply()));
             if (outcome.completed()) {
                 note(server, state, player, outcome.ledgerKind(), outcome.ledgerDetail());

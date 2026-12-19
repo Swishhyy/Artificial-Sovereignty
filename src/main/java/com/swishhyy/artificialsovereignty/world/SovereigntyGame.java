@@ -154,6 +154,7 @@ public final class SovereigntyGame {
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
+        ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()), playerPolicies);
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -184,6 +185,7 @@ public final class SovereigntyGame {
             game.appearance.clear();
             game.adminRequests.clear();
             game.stateFile = null;
+            ConfigurationLayers.leaveWorld();
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
             server.execute(() -> { if (game.config.world().automaticSpawn()) game.ensureKingsNearPlayer(listener.player); }));
@@ -233,12 +235,14 @@ public final class SovereigntyGame {
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
+        var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
+        ConfigurationLayers.activateExtras(extras, playerPolicies);
         invalidatePendingDecisions();
     }
 
@@ -262,6 +266,7 @@ public final class SovereigntyGame {
         lastSavedTick = 0;
         kingdoms = new HashMap<>();
         stateFile = server.getWorldPath(LevelResource.ROOT).resolve("data/artificial-sovereignty.json");
+        ConfigurationLayers.enterWorld(this, server.getWorldPath(LevelResource.ROOT));
         String recovery;
         try {
             var loaded = WorldStateStore.load(stateFile, System.currentTimeMillis());
@@ -708,6 +713,8 @@ public final class SovereigntyGame {
 
     /** One kingdom pass of an interregnum: crown a loaded successor, keep waiting, or collapse when no citizen is left. */
     private void succeed(MinecraftServer server, ModConfiguration.King settings, KingdomState state) {
+        var successionSettings = com.swishhyy.artificialsovereignty.config.KingOverrides.active().resolve(settings.id(),
+            com.swishhyy.artificialsovereignty.config.KingOverrides.SUCCESSION, this.successionSettings, SuccessionSettings.class);
         SuccessionMode mode = successionSettings.successionMode();
         var choice = SuccessionLine.of(mode, settings.id(), state).choose(uuid -> {
             Villager candidate = villagerEntity(server, uuid);
@@ -772,7 +779,8 @@ public final class SovereigntyGame {
     }
 
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position) {
-        if (!config.world().allowWorldEdits() || !inClaim(state, level, position)) return false;
+        if (!config.world().allowWorldEdits() || !inClaim(state, level, position)
+            || !com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
         for (var area : config.world().protectedAreas())
             if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;
         for (var other : kingdoms.values()) if (other != state && !other.collapsed && inClaim(other, level, position)) return false;
