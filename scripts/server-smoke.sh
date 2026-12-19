@@ -31,10 +31,15 @@ class MockModel(http.server.BaseHTTPRequestHandler):
         calls.append(request)
         decision = {"objective":"smoke-test-passed","message":"Mock sovereign initialized",
                     "behavior":{"id":"smoke_craft","initialState":"craft","states":{
-                        "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"STOP","onFailure":"STOP"}}},
+                        "craft":{"action":"craft","arguments":{"item":"oak_planks"},"onSuccess":"find","onFailure":"find"},
+                        "find":{"action":"find_block","arguments":{"block":"wheat","mature":"true"},"onSuccess":"crop","onFailure":"pause"},
+                        "pause":{"action":"wait","arguments":{"ticks":"40"},"onSuccess":"find"},
+                        "crop":{"action":"harvest","onSuccess":"buy","onFailure":"pause"},
+                        "buy":{"action":"trade","arguments":{"king":"rival","offer":"seed"},"onSuccess":"STOP","onFailure":"buy"}}}},
                     "kingBehavior":"smoke_craft","diplomacy":{"rival":"Greetings from smoke."}}
         if request.get("model") == "test-rival":
-            decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized"}
+            decision = {"objective":"rival-smoke-passed","message":"Independent rival initialized",
+                        "offers":{"seed":{"give":"bread","quantity":1,"receive":"oak_planks","price":1}}}
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -96,6 +101,19 @@ try:
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
+    # Bring the parties together in the test fixture and provide one real mature crop.
+    king="@e[tag=as_smoke,tag=artificial_sovereignty_king,limit=1]"
+    rival="@e[tag=as_rival,tag=artificial_sovereignty_king,limit=1]"
+    for action in ["tp "+rival+" ~2 ~ ~", "setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ wheat[age=7]"]:
+        print(command("execute at "+king+" run "+action))
+    for _ in range(25):
+        time.sleep(1)
+        buyer=command("sovereignty inspect smoke")
+        seller=command("sovereignty inspect rival")
+        if "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+            print("Physical harvest and barter passed",buyer,seller)
+            break
+    else: raise RuntimeError("Harvest or barter failed: "+buyer+seller)
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0
