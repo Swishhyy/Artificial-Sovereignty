@@ -56,6 +56,7 @@ The King manages sites with the `sites` decision field:
 - `kind` is the King's own label. `resource` is a block ID; without it, any ore counts. `dimension` defaults to the King's.
 - A status string sets `active`, `depleted` or `abandoned`. `""` forgets the site. Redefining a site resets its records. At most 16 sites.
 - Shaft primitives with `site=` refuse depleted or abandoned sites.
+- `fell_tree site=<name>` credits each felled log to the site, so a tree farm is a site with `kind` "tree_farm" and `resource` a log ID such as `oak_log`. `survey_site` then counts visible logs, and `check_condition condition=block_tag tag=minecraft:logs` tells whether a replanted sapling has grown.
 - `survey_site site=<name>` (within 48 blocks of the site) counts the site's resource blocks with an exposed face within 8 blocks of the surveyor. None seen marks the site depleted. Some seen makes a depleted site active again. Abandonment is only lifted by the King.
 - The King's observation has an "extraction sites" section: each site's kind, resource, position, status, blocks and resource mined, the last survey and when it was last worked.
 

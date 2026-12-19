@@ -25,7 +25,7 @@ public final class SurveySiteAction implements WorldAction {
         ExtractionSites.Site site = ExtractionSites.of(context.kingdom()).get(name);
         if (site == null) throw new IllegalArgumentException("Unknown site " + name);
         if (site.status == ExtractionSites.Status.ABANDONED) throw new IllegalArgumentException("Site " + name + " is abandoned");
-        ShaftAction.near(context, name, site);
+        SiteWork.near(context, name, site);
         ServerLevel level = context.level();
         BlockPos origin = context.actor().blockPosition();
         int visible = 0;

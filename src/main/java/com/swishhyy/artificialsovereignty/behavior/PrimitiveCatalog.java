@@ -69,7 +69,8 @@ public final class PrimitiveCatalog {
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
             + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
             + "  real drops go to inventory, overflow falls. clear_leaves=true then breaks up to 128 of its natural leaves for\n"
-            + "  their real drops (saplings, sticks, apples). replant=true then plants the matching sapling from inventory.");
+            + "  their real drops (saplings, sticks, apples). replant=true then plants the matching sapling from inventory.\n"
+            + "  site=<active site> credits each log to that extraction site (e.g. a tree farm).");
         add("plant_sapling", "item (sapling ID) and remembered position or x,y,z; plants on top of soil. Needs a real sapling and valid ground.");
         add("select_tool", "block ID, or the block at the remembered position/x,y,z. Holds the fastest suitable inventory tool\n"
             + "  (Efficiency counts), preferring any tool with more than 5 uses left, putting the held item away. Fails if no\n"

@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import com.swishhyy.artificialsovereignty.world.mining.SiteWork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -57,6 +58,8 @@ public final class FellTreeAction implements WorldAction {
 
     private FellingPlan plan(ActionContext context, Map<String, String> args) {
         ServerLevel level = context.level();
+        String site = args.get("site");
+        if (site != null) SiteWork.check(context, site);
         BlockPos start = startLog(context, args);
         if (start == null || !GatheringSupport.loaded(level, start) || !level.getBlockState(start).is(BlockTags.LOGS)) {
             context.report().accept("fell_tree found no log to fell.");
@@ -83,7 +86,7 @@ public final class FellTreeAction implements WorldAction {
         if ("true".equals(args.get("clear_leaves")))
             for (Cell c : TreeScan.foliage(order, c -> naturalFoliage(level, pos(c)) && context.mayEdit().test(pos(c)), LEAF_DEPTH, MAX_LEAVES))
                 leaves.add(pos(c));
-        return new FellingPlan(origin, log, remaining, leaves);
+        return new FellingPlan(origin, log, remaining, leaves, site);
     }
 
     private Outcome step(ActionContext context, FellingPlan plan, boolean replant) {
@@ -105,6 +108,7 @@ public final class FellTreeAction implements WorldAction {
         }
         if (++plan.attemptsOnCurrent < needed) return Outcome.RUNNING;
         if (!GatheringSupport.breakAndCollect(context, target)) return Outcome.FAILURE;
+        if (plan.site != null) SiteWork.record(context, plan.site, BuiltInRegistries.BLOCK.getKey(plan.log).toString());
         plan.remaining.poll();
         plan.attemptsOnCurrent = 0;
         // Each log is its own paced unit of work, as in build; the action-attempt limit applies per log.

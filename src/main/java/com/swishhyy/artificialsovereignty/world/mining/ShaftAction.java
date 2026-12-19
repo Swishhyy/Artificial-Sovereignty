@@ -97,7 +97,7 @@ public final class ShaftAction implements WorldAction {
             && block.getBlock().defaultBlockState().isCollisionShapeFullBlock(context.level(), feet)))
             throw new IllegalArgumentException("seal must be a full solid block item such as cobblestone");
         String site = args.get("site");
-        if (site != null) checkSite(context, site);
+        if (site != null) SiteWork.check(context, site);
         return new MiningPlan(digs, "true".equals(args.get("light")),
             GatheringSupport.number(args, "light_spacing", DEFAULT_LIGHT_SPACING, 4, 16), "true".equals(args.get("ores")), seal, site);
     }
@@ -106,20 +106,6 @@ public final class ShaftAction implements WorldAction {
         if (args.containsKey("direction")) return ShaftPlanner.step(args.get("direction"));
         Direction facing = context.actor().getDirection();
         return new int[] {facing.getStepX(), facing.getStepZ()};
-    }
-
-    static ExtractionSites.Site checkSite(ActionContext context, String name) {
-        return near(context, name, ExtractionSites.of(context.kingdom()).workable(name));
-    }
-
-    /** The site, if the actor stands within its radius in its dimension. */
-    static ExtractionSites.Site near(ActionContext context, String name, ExtractionSites.Site site) {
-        BlockPos feet = context.actor().blockPosition();
-        if (!site.dimension.equals(context.level().dimension().identifier().toString())
-            || Math.abs(feet.getX() - site.x) > ExtractionSites.SITE_RADIUS || Math.abs(feet.getZ() - site.z) > ExtractionSites.SITE_RADIUS
-            || Math.abs(feet.getY() - site.y) > ExtractionSites.SITE_RADIUS)
-            throw new IllegalArgumentException("Travel within " + ExtractionSites.SITE_RADIUS + " blocks of site " + name + " first");
-        return site;
     }
 
     private Outcome step(ActionContext context, MiningPlan plan) {
@@ -179,10 +165,7 @@ public final class ShaftAction implements WorldAction {
         plan.attempts = 0;
         plan.brokeCurrent = true;
         plan.mined++;
-        if (plan.site != null) {
-            ExtractionSites.Site site = ExtractionSites.of(context.kingdom()).get(plan.site);
-            if (site != null) ExtractionSites.recordMined(site, id, FeatureKind.classify(id) == FeatureKind.ORE, GatheringSupport.day(level));
-        }
+        if (plan.site != null) SiteWork.record(context, plan.site, id);
         // Each block is its own paced unit of work, as in fell_tree; the action-attempt limit applies per block.
         context.citizen().actionTicks = 0;
         return Outcome.RUNNING;

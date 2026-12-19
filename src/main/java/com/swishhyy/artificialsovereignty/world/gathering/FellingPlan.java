@@ -17,8 +17,11 @@ public final class FellingPlan {
     int expectedActionTicks = 1;
     /** The state entry (CitizenState.currentAction) that created this plan; another entry must plan afresh. */
     String actionKey;
+    /** Extraction site credited with each felled log, or null. */
+    final String site;
 
-    FellingPlan(BlockPos base, Block log, Deque<BlockPos> remaining, Deque<BlockPos> leaves) {
+    FellingPlan(BlockPos base, Block log, Deque<BlockPos> remaining, Deque<BlockPos> leaves, String site) {
+        this.site = site;
         this.base = base;
         this.log = log;
         this.remaining = new ArrayDeque<>(remaining);
