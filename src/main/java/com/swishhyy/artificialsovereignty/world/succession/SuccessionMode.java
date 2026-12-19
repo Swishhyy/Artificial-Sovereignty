@@ -5,7 +5,7 @@ import java.util.Locale;
 
 /** How a successor is chosen from the kingdom's living citizens when a King dies under the succession death policy. */
 public enum SuccessionMode {
-    FIRST_AVAILABLE, DESIGNATED_HEIR, OFFICER, LONGEST_SERVING, RANDOM;
+    FIRST_AVAILABLE, DESIGNATED_HEIR, OFFICER, LONGEST_SERVING, RANDOM, ELECTION, CONTEST, DYNASTY;
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);

@@ -20,6 +20,12 @@ Only a real death event starts this. A King or citizen that is merely unloaded i
 | `inheritGovernment` | `false` | `false` gives the successor a fresh government (name, constitution, laws, relationships, claim radius, tax). `true` keeps the old one. |
 | `inheritTemplates` | `true` | `true` keeps behaviour templates, and citizens keep their assignments. `false` deletes every template and idles every citizen. |
 | `maxPendingTicks` | `1200` | How long (20–24000 ticks) to wait for an unloaded preferred successor before falling back. |
+| `successorModels` | `[]` | Model ids the administrator approves for successors, used in turn: the King of generation 2 gets the first, generation 3 the second, and so on, wrapping around. Only the model changes; provider, endpoint and credentials stay as configured. Empty keeps the previous model. The model is never chosen from model output. |
+| `instability` | `off` | `claimants`: after a coronation, up to 3 officers or titled citizens are recorded as rival claimants and shown to the new King. `civil_war`: in addition, the first loaded claimant secedes (see below). |
+| `reservedSlots` | `[]` | Disabled King ids in `config.json` that the mod may enable for kingdoms born of secession or civil war. |
+| `allowSecession` | `false` | A King may grant a settlement independence. |
+| `allowMergers` | `false` | Accepted `merge` accords fold one kingdom into another. |
+| `refoundCollapsed` | `false` | A collapsed kingdom whose citizens survive starts a new realm in the same slot. |
 
 Modes:
 
@@ -30,6 +36,9 @@ Modes:
 | `officer` | Department officers first, then citizens the King gave a title (anything other than "Citizen" or blank), in recruitment order. | Yes. With no officers or titled citizens it behaves like `first_available`. |
 | `longest_serving` | The earliest recruit still alive. The citizen list is kept in recruitment order. | Yes. |
 | `random` | A draw seeded by the kingdom ID and the generation, so a given world always repeats it. | Yes. |
+| `election` | The citizen with most votes. Each living citizen casts one vote by a fixed rule: for the first living officer of its department, else its squad leader, else the late King's designated heir, else the longest-serving citizen. Ties go to the earlier recruit. | Yes. |
+| `contest` | The citizen with the most successful actions recorded by `housing.json` characteristics (`experience`). Ties go to the earlier recruit. | Only if someone has a record; otherwise it behaves like `first_available`. |
+| `dynasty` | The King's royal family in its listed order, then the designated heir, then everyone else. | Yes. With no living family or heir it behaves like `first_available`. |
 
 Every 20 ticks during an interregnum:
 
@@ -59,11 +68,47 @@ Guards against two Kings:
 - A citizen can be crowned only during an open interregnum, with no current King, and only if it is still a citizen of the kingdom.
 - A provider reply requested by the dead King is discarded.
 
-### Designating an heir
+### Designating an heir and royal family
 
-The King can add `"succession": {"heir": "<citizen UUID>"}` to a decision. The UUID must be lowercase and must belong to one of its own citizens. `{"heir": null}` clears the heir.
+The King can add `"succession": {"heir": "<citizen UUID>", "family": ["<uuid>", ...]}` to a decision. Either key may be given alone. UUIDs must be lowercase and belong to the King's own citizens. `{"heir": null}` clears the heir and `"family": []` clears the family (at most 8).
 
-The observation shows the current heir, and flags an heir who is no longer a citizen. It also shows the mode that crowned the current King. The designation matters only in `designated_heir` mode. The King is not told the server's mode until a succession has happened.
+The observation shows how the realm began (if it began by secession, civil war or re-founding), the mode that crowned the current King, the heir and family (flagging anyone no longer a citizen) and rival claimants. The heir matters in `designated_heir`, `election` (as the last-resort vote) and `dynasty`; the family only in `dynasty`. The King is not told the server's mode until a succession has happened.
+
+### Secession and independence
+
+With `allowSecession` on and a vacant reserved slot, a King may release a settlement:
+
+```json
+{"succession": {"independence": {"slot": "king_3", "ruler": "<uuid>", "citizens": ["<uuid>"], "radius": 12}}}
+```
+
+- A reserved slot is vacant while it is listed in `reservedSlots`, disabled in `config.json`, and holds no King, citizens or interregnum. With `allowSecession` on, the King's succession observation lists the vacant slots.
+- The ruler must be a loaded citizen. Up to 32 other citizens can go with it.
+- The new claim is a square of half-width 8–32 around the ruler. It must lie wholly inside the granting King's claim and must not include that claim's center. The area is ceded by the old kingdom.
+- The mod enables the slot in `config.json` first (it keeps the administrator's provider, model and credentials for that slot), then moves the citizens and crowns the ruler through the ordinary succession path.
+- The new kingdom starts with a fresh government and memory, generation 1. It keeps the templates its citizens were running. Nobody is spawned, and nobody stays in both kingdoms.
+- Enabling a slot rewrites `config.json`, which discards every King's in-flight provider reply (as an admin edit does).
+
+### Claimants and civil war
+
+With `instability` set to `claimants` or `civil_war`, every coronation records up to 3 rival claimants: department officers, then titled citizens, other than the new King.
+
+Under `civil_war`, the first loaded claimant secedes into the first vacant reserved slot. Its followers go with it: members and officers of departments it is an officer of, and members of the squad it leads. Unlike independence, the new claim (half-width 16 around the claimant) is not carved out of the old one, so the claims overlap and both Kings see the dispute. With `allowKingWarfare` on, both sides declare war on each other. Without a vacant slot there is no split; the claims are only recorded.
+
+A civil war ends like any war: peace, surrender, one side collapsing, or a merge accord (reunification).
+
+### Mergers
+
+A `merge` accord (see [WARFARE.md](WARFARE.md#accords)) folds one kingdom into the other when the partner accepts and `allowMergers` is on:
+- Both kingdoms need a reigning King, the King giving up its crown must be loaded (when proposing and accepting), and the merged citizen count must fit the server's per-King limit.
+- Prisoners held by the absorbed kingdom's citizens are freed.
+- The absorbed King becomes an ordinary citizen of the other kingdom. Its citizens follow. Templates move too; a template whose name is taken is renamed `<absorbed id>_<name>`.
+- The absorbed claim, plus any area it had annexed, becomes annexed territory of the absorber (at most 8 areas are kept).
+- The absorbed kingdom collapses, so its slot never spawns a new King. It can only be re-founded if it still has citizens, which after a merger it never does.
+
+### Re-founding
+
+With `refoundCollapsed` on, a collapsed kingdom that still has citizens starts a new realm in the same slot. It gets a fresh government, memory, identity and history, with no templates, wars, tasks or contracts. An ordinary interregnum (the configured `mode`) then crowns one of the citizens. The new King claims the land where it stands. A kingdom collapses only when its King dies under the `collapse` death policy (or a merger absorbs it), so this is how a fallen civilisation's survivors found a new one.
 
 ### Limits
 
@@ -163,3 +208,6 @@ lives on as a citizen, both entities must be loaded, and the new ruler starts wi
 - There is no citizen tax; citizens already consume upkeep. Rights statements are declarations only.
 - Envoys deliver text into the other King's inbox like any diplomacy; it is untrusted data.
 - Bounties are earned only by kills, not arrests.
+- Elections and contests use fixed, deterministic rules (above). Citizens do not deliberate, and claimants do not fight for the crown inside one kingdom; a civil war is a split into two kingdoms.
+- Secession, civil war and refounding need administrator-reserved King slots (except refounding) and keep the slot's own provider settings. Unloaded citizens who move keep their old entity tags until they load; names follow the new kingdom automatically.
+- Successor models rotate through the administrator's list; the dying King cannot pick one.

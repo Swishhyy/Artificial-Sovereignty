@@ -19,6 +19,8 @@ import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.AABB;
@@ -33,7 +35,10 @@ import java.util.Comparator;
 public final class Engagement {
     /** How far a citizen can legitimately see a target; nothing beyond it is ever chosen or chased. */
     static final double SIGHT_RANGE = 24;
-    private static final double MELEE_REACH_SQR = 6.25;
+    /** Reach of a weapon without an attack_range component (swords, axes, bare hands). */
+    private static final double DEFAULT_REACH = 2.5;
+    /** How far a fighter steps back when a long weapon's target is inside its minimum reach. */
+    private static final double BACK_OFF = 2;
     /** Below this distance a ranged fighter closes to melee rather than drawing. */
     private static final double POINT_BLANK = 4;
     private static final double CHASE_SPEED = 1.0;
@@ -52,7 +57,7 @@ public final class Engagement {
     static LivingEntity nearestTarget(ActionContext context, Vec3 center, double radius, String name) {
         Villager actor = context.actor();
         return context.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
-                entity -> entity != actor && entity.isAlive() && entity.distanceToSqr(center) <= radius * radius
+                entity -> entity != actor && entity.isAlive() && entity.distanceToSqr(center) <= radius * radius && !Captivity.isPrisoner(entity)
                     && actor.distanceTo(entity) <= SIGHT_RANGE && (name == null || name.equals(entity.getName().getString()))
                     && context.mayAttack().test(entity) && actor.hasLineOfSight(entity))
             .stream().min(Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
@@ -68,18 +73,37 @@ public final class Engagement {
 
     /** One melee blow with the held item's real attack damage, after its attack-speed cooldown. */
     public static Outcome strike(ActionContext context, LivingEntity target) {
+    /**
+     * One melee blow with the held item's real attack damage, after its attack-speed cooldown, within the
+     * weapon's vanilla reach (spears reach farther but not point-blank). An offhand shield is raised while
+     * closing in and between blows, and lowered to strike.
+     */
+    static Outcome strike(ActionContext context, LivingEntity target) {
         Villager actor = context.actor();
         ServerLevel level = context.level();
-        if (actor.distanceToSqr(target) > MELEE_REACH_SQR)
+        ItemStack weapon = actor.getMainHandItem();
+        AttackRange range = weapon.get(DataComponents.ATTACK_RANGE);
+        double reach = range == null ? DEFAULT_REACH : range.effectiveMaxRange(actor);
+        double distance = actor.distanceTo(target);
+        if (distance > reach) {
+            raiseShield(actor);
             return actor.getNavigation().moveTo(target, CHASE_SPEED) ? Outcome.RUNNING : Outcome.FAILURE;
+        }
+        if (range != null && distance < range.effectiveMinRange(actor)) {
+            Vec3 away = actor.position().add(actor.position().subtract(target.position()).normalize().scale(BACK_OFF));
+            return actor.getNavigation().moveTo(away.x, away.y, away.z, CHASE_SPEED) ? Outcome.RUNNING : Outcome.FAILURE;
+        }
         actor.getNavigation().stop();
         actor.getLookControl().setLookAt(target, LOOK_SPEED, LOOK_SPEED);
         if (!actor.hasLineOfSight(target) || !context.mayAttack().test(target)) return Outcome.FAILURE;
-        ItemStack weapon = actor.getMainHandItem();
         CombatState state = CombatState.of(context.citizen());
         long now = level.getGameTime();
         int cooldown = WeaponTiming.cooldownTicks(attribute(weapon, Attributes.ATTACK_SPEED, WeaponTiming.BASE_ATTACK_SPEED));
-        if (!WeaponTiming.ready(now, state.lastStrikeTick, cooldown)) return Outcome.RUNNING;
+        if (!WeaponTiming.ready(now, state.lastStrikeTick, cooldown)) {
+            raiseShield(actor);
+            return Outcome.RUNNING;
+        }
+        lowerShield(actor);
         DamageSource source = actor.damageSources().mobAttack(actor);
         float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source,
             (float) attribute(weapon, Attributes.ATTACK_DAMAGE, WeaponTiming.BASE_ATTACK_DAMAGE));
@@ -111,6 +135,7 @@ public final class Engagement {
             return Outcome.FAILURE;
         }
         actor.getNavigation().stop();
+        lowerShield(actor);
         actor.getLookControl().setLookAt(target, LOOK_SPEED, LOOK_SPEED);
         CombatState state = CombatState.of(context.citizen());
         if (!actor.hasLineOfSight(target) || !context.mayAttack().test(target)) {
@@ -142,6 +167,16 @@ public final class Engagement {
         return Outcome.SUCCESS;
     }
 
+    /** Raises a held offhand shield (any item with vanilla blocks_attacks) so vanilla blocking applies. */
+    static void raiseShield(Villager actor) {
+        if (!actor.isUsingItem() && actor.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS)) actor.startUsingItem(InteractionHand.OFF_HAND);
+    }
+
+    /** Lowers a raised shield; called before striking or drawing and when a fight is over. */
+    static void lowerShield(Villager actor) {
+        if (actor.isUsingItem() && actor.getUsedItemHand() == InteractionHand.OFF_HAND) actor.stopUsingItem();
+    }
+
     static boolean isRanged(ItemStack stack) {
         return stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem;
     }
@@ -162,6 +197,11 @@ public final class Engagement {
     }
 
     /** The held item's attribute value on a player-like base, since villagers have no attack attributes of their own. */
+    /** Attack damage of a melee blow with {@code weapon} before armor and enchantments. */
+    static double attackDamage(ItemStack weapon) {
+        return attribute(weapon, Attributes.ATTACK_DAMAGE, WeaponTiming.BASE_ATTACK_DAMAGE);
+    }
+
     private static double attribute(ItemStack weapon, Holder<Attribute> attribute, double base) {
         return weapon.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).compute(attribute, base, EquipmentSlot.MAINHAND);
     }

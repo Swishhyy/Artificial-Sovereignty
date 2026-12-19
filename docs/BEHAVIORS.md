@@ -56,6 +56,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also tool_durability_below, dark, block_tag, site_status (see [MINING.md](MINING.md)) |
 | check_condition | condition=inventory/hungry/has_bed/health_below/hostile_nearby/block, or hydrated/mature (position), night, time_between (from,to), alarm |
+| hold_formation, escort, scout, request_reinforcement, answer_alert, equip_offhand, drink, throw_potion, hand_over, raze, plunder, besiege, capture | squad formations, escorts, scouting, reinforcement alerts, shields, potions, equipment hand-over and the war-only acts; see [WARFARE.md](WARFARE.md#primitives) |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also alert (optional radius) and objective (optional place/king) for military orders |
 | delegate | citizen UUID and template ID |
 | check_condition | condition plus its arguments; see [Conditions](#conditions) |
 | delegate | citizen UUID and template ID; only the King or an officer of that citizen's department (see [Delegation](#delegation)) |

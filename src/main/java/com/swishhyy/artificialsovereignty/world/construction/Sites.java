@@ -67,6 +67,9 @@ public final class Sites {
             report.accept("Cannot build " + args.get("blueprint") + ": " + invalid.getMessage());
             return null;
         }
+        boolean square = Government.contains(kingdom.centerX, kingdom.centerZ, x, z, Math.min(kingdom.government.radius, config.world().maxClaimRadius()));
+        // Accords and secession can cede parts of the square away or annex areas (home dimension only).
+        return kingdom.claimEstablished && com.swishhyy.artificialsovereignty.military.Territory.contains(kingdom.military, square, kingdom.kingDimension, x, z);
     }
 
     /** The block item for a validated blueprint item ID, or null when the ID names no placeable block. */

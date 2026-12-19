@@ -5,6 +5,9 @@ import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,7 +54,61 @@ public record SuccessionLine(List<String> order, boolean waitForFirst) {
                 Collections.shuffle(shuffled, new Random(kingId.hashCode() * SEED_MULTIPLIER + kingdom.generation));
                 yield new SuccessionLine(shuffled, true);
             }
+            case ELECTION -> new SuccessionLine(ranked(workers, votes(kingdom, workers)), true);
+            case CONTEST -> {
+                Map<String, Integer> scores = new HashMap<>();
+                for (CitizenState worker : kingdom.workers)
+                    if (worker.experience != null) scores.put(worker.uuid, worker.experience.values().stream().mapToInt(Integer::intValue).sum());
+                yield new SuccessionLine(ranked(workers, scores), scores.values().stream().anyMatch(score -> score > 0));
+            }
+            case DYNASTY -> {
+                SuccessionRecord record = kingdom.succession;
+                List<String> royals = new ArrayList<>();
+                if (record != null && record.family != null) royals.addAll(record.family.stream().filter(workers::contains).toList());
+                if (record != null && record.heir != null && workers.contains(record.heir)) royals.add(record.heir);
+                yield new SuccessionLine(first(royals, workers), !royals.isEmpty());
+            }
         };
+    }
+
+    /**
+     * One vote per living citizen, cast by a fixed rule: for its department's first officer, else its squad
+     * leader, else the heir the late King designated, else the longest-serving citizen. Only citizens count.
+     */
+    static Map<String, Integer> votes(KingdomState kingdom, List<String> workers) {
+        Map<String, Integer> votes = new HashMap<>();
+        if (workers.isEmpty()) return votes;
+        String heir = kingdom.succession == null ? null : kingdom.succession.heir;
+        for (String voter : workers) {
+            String choice = departmentOfficer(kingdom, voter, workers);
+            if (choice == null) choice = squadLeader(kingdom, voter, workers);
+            if (choice == null && heir != null && workers.contains(heir)) choice = heir;
+            if (choice == null) choice = workers.getFirst();
+            votes.merge(choice, 1, Integer::sum);
+        }
+        return votes;
+    }
+
+    private static String departmentOfficer(KingdomState kingdom, String voter, List<String> workers) {
+        if (kingdom.management == null) return null;
+        for (Department department : kingdom.management.departments.values())
+            if (department.members.contains(voter) || department.officers.contains(voter))
+                for (String officer : department.officers) if (workers.contains(officer)) return officer;
+        return null;
+    }
+
+    private static String squadLeader(KingdomState kingdom, String voter, List<String> workers) {
+        if (kingdom.military == null) return null;
+        String squad = kingdom.military.squadOf(voter);
+        String leader = squad == null ? null : kingdom.military.squads.get(squad).leader();
+        return leader != null && workers.contains(leader) ? leader : null;
+    }
+
+    /** Highest score first; ties keep recruitment order. */
+    private static List<String> ranked(List<String> workers, Map<String, Integer> scores) {
+        List<String> order = new ArrayList<>(workers);
+        order.sort(Comparator.comparingInt((String uuid) -> scores.getOrDefault(uuid, 0)).reversed());
+        return List.copyOf(order);
     }
 
     /**
@@ -69,7 +126,7 @@ public record SuccessionLine(List<String> order, boolean waitForFirst) {
     }
 
     /** Department officers, then citizens the King gave a title, in recruitment order. */
-    private static List<String> officers(KingdomState kingdom) {
+    static List<String> officers(KingdomState kingdom) {
         Set<String> departmentOfficers = new HashSet<>();
         if (kingdom.management != null)
             for (Department department : kingdom.management.departments.values()) departmentOfficers.addAll(department.officers);

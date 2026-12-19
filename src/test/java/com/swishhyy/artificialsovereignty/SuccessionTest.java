@@ -244,7 +244,7 @@ class SuccessionTest {
         assertTrue(partial.inheritTemplates());
         assertFalse(partial.inheritGovernment());
         assertFalse(partial.inheritFacts());
-        assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings("election", null, null, null, 0).validate());
+        assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings("coup", null, null, null, 0).validate());
         assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings(null, "everything", null, null, 0).validate());
         assertThrows(IllegalArgumentException.class, () -> new SuccessionSettings(null, null, null, null, 5).validate());
         Files.writeString(directory.resolve(SuccessionSettings.FILE_NAME), "{\"mode\":\"bogus\"}");
@@ -255,8 +255,8 @@ class SuccessionTest {
 
     @Test void decisionFieldAcceptsOnlyAHeirOrNull() {
         SuccessionField field = new SuccessionField();
-        assertEquals(A, SuccessionField.heir(JsonParser.parseString("{\"heir\":\"" + A + "\"}")));
-        assertNull(SuccessionField.heir(JsonParser.parseString("{\"heir\":null}")));
+        assertEquals(A, SuccessionField.parse(JsonParser.parseString("{\"heir\":\"" + A + "\"}")).heir());
+        assertTrue(SuccessionField.parse(JsonParser.parseString("{\"heir\":null}")).heirGiven());
         for (String bad : List.of("{}", "[]", "{\"heir\":5}", "{\"heir\":\"king\"}", "{\"heir\":\"" + A.toUpperCase() + "\"}",
                 "{\"heir\":\"" + A + "\",\"extra\":1}"))
             assertThrows(IllegalArgumentException.class, () -> field.validate(JsonParser.parseString(bad)), bad);

@@ -51,6 +51,10 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 - `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
 - `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
 
+## Warfare (`warfare.json`) and succession (`succession.json`)
+
+`warfare.json` controls friendly fire, war destruction, plunder, prisoners and territory transfer; destruction and plunder are off by default. See [WARFARE.md](WARFARE.md#warfarejson). `succession.json` controls succession modes, successor models, instability, reserved King slots, secession, mergers and re-founding; everything that can split or merge kingdoms is off by default. See [GOVERNMENT.md](GOVERNMENT.md#successionjson). Both are re-read by `/sovereignty reload`.
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

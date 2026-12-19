@@ -11,6 +11,8 @@ public final class CombatState {
     /** Game tick the current bow draw or crossbow charge began, or NEVER when not aiming. */
     long aimStartedTick = NEVER;
     BlockPos guardPost;
+    /** Game tick of this citizen's last journaled war act (raze, plunder), or NEVER. */
+    long lastWarRecordTick = NEVER;
     int patrolLeg;
 
     static CombatState of(CitizenState citizen) {

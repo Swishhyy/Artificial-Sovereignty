@@ -29,7 +29,7 @@ public final class ObservationSections {
         register("military", com.swishhyy.artificialsovereignty.world.military.MilitaryObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.military.MilitaryObservation::render);
         register("succession", com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.MAX_CHARACTERS,
-            context -> com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.render(context.kingdom()));
+            context -> com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.render(context));
         register("construction", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_PROJECT_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::projects);
         register("blueprint materials", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_MATERIAL_CHARACTERS,
