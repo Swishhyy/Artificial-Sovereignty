@@ -27,7 +27,8 @@ public final class ConstructionProject {
     public long surveyedDay = -1;
     /** Set the first time every block is in place; stays set so later damage is reported as repairs. */
     public boolean complete;
-    private transient BlockReservations reservations;
+    /** Saved since leases use game time; null in older saves. */
+    private BlockReservations reservations;
 
     /** One absolute position of the project with the item and oriented facing it needs. */
     public record Target(int index, int x, int y, int z, String item, String facing) {}

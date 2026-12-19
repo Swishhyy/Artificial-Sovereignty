@@ -113,7 +113,9 @@ public final class SovereigntyGame {
     private void indexEntities() {
         managed.clear();
         for (var entry : kingdoms.entrySet()) {
-            if (entry.getValue().kingUuid != null) managed.put(UUID.fromString(entry.getValue().kingUuid), entry.getKey());
+            // Malformed King UUIDs were reported by the roster check; they can never resolve to an entity.
+            if (com.swishhyy.artificialsovereignty.world.integrity.RosterValidator.wellFormed(entry.getValue().kingUuid))
+                managed.put(UUID.fromString(entry.getValue().kingUuid), entry.getKey());
             for (var citizen : entry.getValue().workers) managed.put(UUID.fromString(citizen.uuid), entry.getKey());
         }
     }
@@ -145,6 +147,10 @@ public final class SovereigntyGame {
     private final AsyncStateWriter stateWriter = new AsyncStateWriter(
         (path, text) -> WorldStateStore.write(path, text, System.currentTimeMillis()),
         failure -> ArtificialSovereignty.LOGGER.error("Failed saving civilization state", failure));
+    private final com.swishhyy.artificialsovereignty.memory.JournalWriter journals = new com.swishhyy.artificialsovereignty.memory.JournalWriter(
+        failure -> ArtificialSovereignty.LOGGER.warn("Cannot write King journal", failure));
+    private final com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus integrity =
+        new com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus();
 
     private SovereigntyGame(Path configDirectory, ModConfiguration config, PerformanceSettings performanceSettings) {
         this.configDirectory = configDirectory;
@@ -175,6 +181,7 @@ public final class SovereigntyGame {
         ServerLifecycleEvents.SERVER_STARTED.register(game::onStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (game.stateFile != null) game.stateWriter.flush(game.stateFile, WorldStateStore.serialize(game.kingdoms));
+            game.journals.flush();
             game.session++;
             game.kingdoms.clear();
             game.managed.clear();
@@ -193,6 +200,8 @@ public final class SovereigntyGame {
             game.adminRequests.forget(listener.player.getUUID());
         });
         ServerTickEvents.END_SERVER_TICK.register(game::onTick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, level) ->
+            game.retireOrphanKing(level.getServer(), entity));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level && taken > 0)
                 game.onDamage(level.getServer(), villager, source.getEntity());
@@ -223,6 +232,7 @@ public final class SovereigntyGame {
     Path configDirectory() { return configDirectory; }
     KingdomState kingdom(String id) { return kingdoms.get(id); }
     Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
+    com.swishhyy.artificialsovereignty.world.integrity.IntegrityStatus integrity() { return integrity; }
 
     ProviderGateway providers() { return providers; }
 
@@ -260,6 +270,7 @@ public final class SovereigntyGame {
         budget.reset();
         visits.clear();
         lastSavedTick = 0;
+        integrity.reset();
         kingdoms = new HashMap<>();
         stateFile = server.getWorldPath(LevelResource.ROOT).resolve("data/artificial-sovereignty.json");
         String recovery;
@@ -269,10 +280,14 @@ public final class SovereigntyGame {
             recovery = loaded.recovery();
         } catch (IOException | RuntimeException exception) {
             ArtificialSovereignty.LOGGER.error("Could not load world King state; the mod is inactive for this world and will not overwrite it.", exception);
+            integrity.inactive(exception.getMessage());
             stateFile = null;
             return;
         }
-        if (recovery != null) ArtificialSovereignty.LOGGER.error("Artificial Sovereignty recovered world state: {}", recovery);
+        if (recovery != null) {
+            ArtificialSovereignty.LOGGER.error("Artificial Sovereignty recovered world state: {}", recovery);
+            integrity.recovered(recovery);
+        }
         for (var king : config.kings()) kingdoms.computeIfAbsent(king.id(), unused -> new KingdomState());
         for (var state : kingdoms.values()) {
             state.nextReviewTick = 100;
@@ -280,9 +295,39 @@ public final class SovereigntyGame {
             if (state.kingBehavior == null) state.kingBehavior = new CitizenState();
             if (state.generation < 1) state.generation = 1;
         }
+        repairRoster(server);
         indexEntities();
         for (var entry : kingdoms.entrySet()) quarantineInvalidTemplates(server, entry.getKey(), entry.getValue());
         if (recovery != null) for (String id : kingdoms.keySet()) appendEvent(server, id, "state_recovered", recovery);
+        // Entities in chunks loaded before the state was read get no load event of their own.
+        for (ServerLevel level : server.getAllLevels())
+            for (Entity entity : level.getAllEntities()) retireOrphanKing(server, entity);
+    }
+
+    /** Load-time roster validation and reservation reconciliation, each finding in the kingdom's journal. */
+    private void repairRoster(MinecraftServer server) {
+        var findings = com.swishhyy.artificialsovereignty.world.integrity.RosterValidator.validate(kingdoms);
+        integrity.roster(findings);
+        for (var finding : findings) {
+            ArtificialSovereignty.LOGGER.warn("Kingdom {} roster: {}", finding.kingdomId(), finding.summary());
+            appendEvent(server, finding.kingdomId(), finding.category(), finding.summary());
+        }
+        for (var entry : kingdoms.entrySet()) {
+            int dropped = com.swishhyy.artificialsovereignty.world.integrity.ReservationReconciler.reconcile(entry.getValue());
+            if (dropped > 0) appendEvent(server, entry.getKey(), "reservations_reconciled",
+                "Released " + dropped + " saved storage or build claims held by workers no longer on the roster.");
+        }
+    }
+
+    /** A villager tagged as a King that no loaded kingdom names as its King is retired to an ordinary villager. */
+    private void retireOrphanKing(MinecraftServer server, Entity entity) {
+        if (stateFile == null || !(entity instanceof Villager)) return;
+        var retired = com.swishhyy.artificialsovereignty.world.integrity.OrphanKingRetirement.retireIfOrphan(entity, kingdoms);
+        if (retired == null) return;
+        integrity.orphanKingRetired();
+        ArtificialSovereignty.LOGGER.warn(retired.summary());
+        if (retired.kingdom() != null && kingdoms.containsKey(retired.kingdom()))
+            appendEvent(server, retired.kingdom(), "orphan_king_retired", retired.summary());
     }
 
     /**
@@ -339,6 +384,7 @@ public final class SovereigntyGame {
             @Override public float tickRate() { return server.tickRateManager().tickrate(); }
             @Override public String providerHealth(ModConfiguration.King king) { return providers.healthReport(king); }
             @Override public String performanceReport() { return SovereigntyGame.this.performanceReport(server); }
+            @Override public String integrity() { return integrity.summary(journals.dropped()); }
             @Override public String inventory(String uuid) {
                 Villager villager = villagerEntity(server, uuid);
                 return villager == null ? null : WorldActions.describe(villager.getInventory());
@@ -348,6 +394,7 @@ public final class SovereigntyGame {
 
     String status() {
         StringBuilder status = new StringBuilder("Artificial Sovereignty:");
+        for (String line : integrity.lines(journals.dropped())) status.append("\n").append(line);
         for (var settings : config.kings()) {
             KingdomState state = kingdoms.get(settings.id());
             status.append("\n").append(settings.id())
@@ -1181,11 +1228,7 @@ public final class SovereigntyGame {
             state.eventMemory().record(day, category, summary);
         }
         if (stateFile == null) return;
-        try {
-            new EventJournal(stateFile.getParent().resolve(EventJournal.DIRECTORY), id).append(id, day, category, summary);
-        } catch (IOException exception) {
-            ArtificialSovereignty.LOGGER.warn("Cannot write King journal", exception);
-        }
+        journals.append(stateFile.getParent().resolve(EventJournal.DIRECTORY), id, day, category, summary);
     }
 
     static void broadcast(MinecraftServer server, String text) {

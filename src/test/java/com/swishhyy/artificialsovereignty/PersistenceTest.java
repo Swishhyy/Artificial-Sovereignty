@@ -36,7 +36,7 @@ class PersistenceTest {
     @Test void savesVersionedEnvelopeAndRoundTrips(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("artificial-sovereignty.json");
         WorldStateStore.save(file, kingdom("first"), 1_000);
-        assertTrue(Files.readString(file).contains("\"formatVersion\": " + WorldStateStore.FORMAT_VERSION));
+        assertTrue(Files.readString(file).contains("\"formatVersion\":" + WorldStateStore.FORMAT_VERSION));
         assertEquals("first", WorldStateStore.load(file, 2_000).kingdoms().get("king_1").objective);
     }
 

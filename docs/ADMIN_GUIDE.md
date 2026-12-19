@@ -8,7 +8,7 @@ Operators (permission level 2+) open the panel with `/sovereignty panel`. A clie
 
 | Page | Shows | Actions |
 | --- | --- | --- |
-| Dashboard | Kingdoms (active of total), population, server MSPT (avg/p95) and TPS from the server's last 100 tick times, pending King requests, one provider-health line per enabled King, the two latest events of each kingdom | none |
+| Dashboard | Kingdoms (active of total), population, server MSPT (avg/p95) and TPS from the server's last 100 tick times, pending King requests, integrity (load recovery, roster repairs, retired orphan Kings, rolled-back decisions, or why the mod is inactive; see [RELIABILITY.md](RELIABILITY.md)), one provider-health line per enabled King, the two latest events of each kingdom | none |
 | Kings | Per configured King (max 32): enabled, status, objective, generation, claim location, request/failure counts, citizen and template counts, and the editable settings | Enable/Disable (`/sovereignty configure <id> enabled <bool>`), Edit / add (field editor using `configure` and `addking`), Review all (`/sovereignty review`) |
 | Citizens | For the selected King: title, UUID, template, interpreter state, hunger days, inventory item counts (`unloaded` when the villager is not loaded, which never means it died) | paging |
 | Templates | For the selected King: template ID, report version, number of states, citizens assigned, outcome report summary | paging |

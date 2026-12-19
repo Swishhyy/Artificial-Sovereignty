@@ -52,7 +52,7 @@ The `construction` observation section (1500 characters) lists each project with
 
 | Action | Arguments / effect |
 |---|---|
-| build_project | `project`. Places the project's missing positions in blueprint order, one block per step from the builder's real inventory, with the blueprint's oriented facing. Each builder reserves the position it is working on, so two builders never take the same block. Reservations last 1200 ticks and are renewed each step, so a builder that dies or is unloaded frees its position. If the builder does not carry the needed item and the project has a storage, it walks there and takes up to 16 (bounded by the project's remaining need and what other workers have not reserved). The action stays running while blocks remain and succeeds when the project is complete. On a completed project it succeeds at once. |
+| build_project | `project`. Places the project's missing positions in blueprint order, one block per step from the builder's real inventory, with the blueprint's oriented facing. Each builder reserves the position it is working on, so two builders never take the same block. Reservations last 1200 ticks of world game time and are renewed each step, so a builder that dies or is unloaded frees its position. If the builder does not carry the needed item and the project has a storage, it walks there and takes up to 16 (bounded by the project's remaining need and what other workers have not reserved). The action stays running while blocks remain and succeeds when the project is complete. On a completed project it succeeds at once. |
 | repair_project | `project` of a completed project. It works like `build_project` and re-places blocks that were removed. It fails on a project still under construction. |
 
 Placement rules: the position must be loaded and editable (claim, protected areas, other kingdoms), air or replaceable, able to support the block, and free of creatures and colliding entities. The entity check happens after the builder arrives. Every failure reports its reason, for example "Not carrying oak_planks", a blocked position, or "every remaining position is reserved by another builder".
@@ -66,6 +66,6 @@ Placement rules: the position must be loaded and editable (claim, protected area
 - A builder whose candidate positions are all reserved by others waits (running) until a lease ends rather than failing.
 - A project at a y outside the build height reads as unloaded and is never surveyed.
 - Blocks whose default facing is up or down (end rods, lightning rods) keep it; only horizontal facings are turned.
-- Block reservations live in memory only. After a restart, builders simply reserve again.
+- Block reservations are saved with the project and measured in world game time, so a builder keeps its position across a restart. Leases of builders no longer on the roster are dropped at load.
 - Builders do not climb or scaffold. Each position must be reachable within 3 blocks by vanilla pathfinding.
 - None of this has been tested in game yet. Only the Minecraft-free math and bookkeeping are covered by unit tests.

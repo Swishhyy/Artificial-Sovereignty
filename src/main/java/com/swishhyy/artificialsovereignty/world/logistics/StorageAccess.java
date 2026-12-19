@@ -114,7 +114,7 @@ public final class StorageAccess {
         ItemReservations reservations = registry(context).reservations();
         String key = key(item);
         String holder = context.actor().getStringUUID();
-        long tick = context.server().getTickCount();
+        long tick = context.server().overworld().getGameTime();
         Container visible = peek(context.level(), site);
         int known = visible != null ? PhysicalInventory.count(visible, item) : site.indexed(key);
         int wanted = Math.min(maximum, known - reservations.reservedByOthers(name, key, holder, tick));

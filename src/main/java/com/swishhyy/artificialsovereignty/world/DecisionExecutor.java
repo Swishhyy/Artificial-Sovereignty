@@ -13,6 +13,7 @@ import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
+import com.swishhyy.artificialsovereignty.world.integrity.KingdomSnapshot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +34,9 @@ final class DecisionExecutor {
     Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
         boolean validated = false;
+        // Saved data of every kingdom before mutation; restored if anything fails before the commit point.
+        KingdomSnapshot snapshot = null;
+        boolean committed = false;
         try {
             JsonObject response = KingDecision.parse(raw);
             var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
@@ -63,6 +67,7 @@ final class DecisionExecutor {
                 if (handler != null) appliers.add(handler.prepare(context, entry.getValue()));
             }
             validated = true;
+            snapshot = KingdomSnapshot.capture(game.kingdoms());
             if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
                 StringBuilder notes = new StringBuilder();
@@ -123,30 +128,42 @@ final class DecisionExecutor {
                 for (var entry : response.getAsJsonObject("diplomacy").entrySet())
                     game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state));
             }
-            if (response.has("recruit") && response.get("recruit").getAsInt() > 0) {
+            appliers.forEach(Runnable::run);
+            committed = true;
+            // Entity and chat effects follow the commit point: a snapshot cannot undo them, and their failure
+            // must not skip the acknowledgement and save of the committed decision.
+            afterCommit(server, settings, "renaming titled citizens", () -> renameTitled(server, settings, state, response));
+            if (response.has("recruit") && response.get("recruit").getAsInt() > 0) afterCommit(server, settings, "recruitment", () -> {
                 if (!game.recruit(server, settings.id())) {
                     game.appendEvent(server, settings.id(), "recruitment_failed",
                         "Recruitment requires bread, room under population cap and safe unclaimed bed.");
                 } else if (response.has("recruitTemplate")) {
                     String template = response.get("recruitTemplate").getAsString();
                     if (state.templates.containsKey(template)) state.workers.getLast().assign(template);
+                    else skipped(server, settings, "recruitTemplate", template);
                 }
-            }
-            appliers.forEach(Runnable::run);
-            if (response.has("message") && response.get("message").isJsonPrimitive()) {
+            });
+            if (response.has("message") && response.get("message").isJsonPrimitive()) afterCommit(server, settings, "the King's message", () -> {
                 String speech = safe(response.get("message").getAsString(), 200);
                 if (!speech.isBlank()) {
                     if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
                         "[King " + settings.id() + "] " + speech));
                     else game.broadcast(server, "[King " + settings.id() + "] " + speech);
                 }
-            }
+            });
             Correspondence.acknowledge(state.inbox, sentInbox);
             if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
             return null;
         } catch (RuntimeException exception) {
+            boolean rolledBack = snapshot != null && !committed;
+            if (rolledBack) {
+                snapshot.restore(game.kingdoms());
+                game.integrity().decisionRolledBack();
+                game.appendEvent(server, settings.id(), "decision_rolled_back",
+                    "A validated decision failed while applying and every change was undone: " + safe(exception.getMessage(), 200));
+            }
             state.failedRequests++;
             state.nextReviewTick = server.getTickCount() + 1200;
             game.appendEvent(server, settings.id(), "decision_rejected", safe(exception.getMessage(), 200));
@@ -155,7 +172,7 @@ final class DecisionExecutor {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
                 "King " + settings.id() + " produced an invalid decision; inspect server logs."));
             return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
-                : safe(exception.getMessage(), 300), !validated);
+                : safe(exception.getMessage(), 300), !validated || rolledBack);
         }
     }
 
@@ -163,22 +180,46 @@ final class DecisionExecutor {
         if (response.has("kingBehavior")) {
             String template = response.get("kingBehavior").getAsString();
             if (state.templates.containsKey(template)) state.kingBehavior.assign(template);
+            else skipped(server, settings, "kingBehavior", template);
         }
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
             for (var citizen : state.workers) if (assignments.has(citizen.uuid)) {
                 String template = assignments.get(citizen.uuid).getAsString();
                 if (state.templates.containsKey(template)) citizen.assign(template);
+                else skipped(server, settings, "assignments." + citizen.uuid, template);
             }
         }
         if (response.has("titles") && response.get("titles").isJsonObject()) {
             var titles = response.getAsJsonObject("titles");
-            for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
+            for (var citizen : state.workers) if (titles.has(citizen.uuid))
                 citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
-                Villager entity = game.villagerEntity(server, citizen.uuid);
-                if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid)));
-            }
         }
+    }
+
+    /** Shows committed titles on loaded villagers' name tags. */
+    private void renameTitled(MinecraftServer server, ModConfiguration.King settings, KingdomState state, JsonObject response) {
+        if (!response.has("titles") || !response.get("titles").isJsonObject()) return;
+        var titles = response.getAsJsonObject("titles");
+        for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
+            Villager entity = game.villagerEntity(server, citizen.uuid);
+            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid)));
+        }
+    }
+
+    /** Runs one post-commit effect; a failure is logged and journaled, and the committed decision still stands. */
+    private void afterCommit(MinecraftServer server, ModConfiguration.King settings, String effect, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException failure) {
+            ArtificialSovereignty.LOGGER.error("King {}: {} failed after its decision was applied", settings.id(), effect, failure);
+            game.appendEvent(server, settings.id(), "decision_effect_failed", effect + " failed: " + safe(failure.getMessage(), 200));
+        }
+    }
+
+    /** Legacy assignment fields name a template that does not exist; tell the King instead of skipping silently. */
+    private void skipped(MinecraftServer server, ModConfiguration.King settings, String field, String template) {
+        game.appendEvent(server, settings.id(), "assignment_skipped", field + ": no template named " + safe(template, 64));
     }
 
 }

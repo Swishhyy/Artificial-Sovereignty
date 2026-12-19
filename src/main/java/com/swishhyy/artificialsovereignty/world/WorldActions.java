@@ -332,15 +332,10 @@ final class WorldActions {
                 if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
             if (!table) return Outcome.FAILURE;
         }
-        var inventory = actor.getInventory();
-        Item output = item(name);
-        if (PhysicalInventory.capacity(inventory, output) < recipe.output()) return Outcome.FAILURE;
-        for (var ingredient : recipe.inputs().entrySet())
-            if (PhysicalInventory.count(inventory, item(ingredient.getKey())) < ingredient.getValue()) return Outcome.FAILURE;
-        for (var ingredient : recipe.inputs().entrySet())
-            PhysicalInventory.take(inventory, item(ingredient.getKey()), ingredient.getValue());
-        PhysicalInventory.put(inventory, output, recipe.output());
-        return Outcome.SUCCESS;
+        Map<Item, Integer> inputs = new HashMap<>();
+        for (var ingredient : recipe.inputs().entrySet()) inputs.merge(item(ingredient.getKey()), ingredient.getValue(), Integer::sum);
+        return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
+            actor.getInventory()), inputs, item(name), recipe.output()) ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
     /**
@@ -376,13 +371,8 @@ final class WorldActions {
         var output = recipe.assemble(input);
         if (output.isEmpty() || !ItemStack.isSameItemSameComponents(output, new ItemStack(output.getItem()))) return Outcome.FAILURE;
         if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
-        var inventory = actor.getInventory();
-        if (PhysicalInventory.capacity(inventory, output.getItem()) < output.getCount()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet())
-            if (PhysicalInventory.count(inventory, ingredient.getKey()) < ingredient.getValue()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet()) PhysicalInventory.take(inventory, ingredient.getKey(), ingredient.getValue());
-        PhysicalInventory.put(inventory, output.getItem(), output.getCount());
-        return Outcome.SUCCESS;
+        return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
+            actor.getInventory()), ingredients, output.getItem(), output.getCount()) ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
     private Outcome furnace(Map<String, String> args) {

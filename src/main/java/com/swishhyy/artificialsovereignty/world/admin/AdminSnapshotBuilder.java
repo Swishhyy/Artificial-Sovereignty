@@ -78,6 +78,7 @@ public final class AdminSnapshotBuilder {
         overview.put("server MSPT", String.format(Locale.ROOT, "avg %.2f / p95 %.2f ms over %d ticks", ticks.averageMs(), ticks.p95Ms(), ticks.samples()));
         overview.put("TPS", String.format(Locale.ROOT, "~%.1f (target %.1f)", tps, world.tickRate()));
         overview.put("pending King requests", Long.toString(kingdoms.values().stream().filter(k -> k.requestPending).count()));
+        overview.put("integrity", world.integrity());
         List<Row> rows = new ArrayList<>();
         rows.add(row("overview", "Overview", overview, Map.of()));
         for (var king : kings) {

@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.crafting;
 
-import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
+import com.swishhyy.artificialsovereignty.economy.ContainerStock;
+import com.swishhyy.artificialsovereignty.economy.ItemExchange;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
@@ -33,10 +34,6 @@ final class Workstations {
 
     /** Consumes every input and stores the output atomically, or changes nothing. */
     static boolean exchange(Container inventory, Map<Item, Integer> inputs, ItemStack output) {
-        if (PhysicalInventory.capacity(inventory, output.getItem()) < output.getCount()) return false;
-        for (var input : inputs.entrySet())
-            if (PhysicalInventory.count(inventory, input.getKey()) < input.getValue()) return false;
-        for (var input : inputs.entrySet()) PhysicalInventory.take(inventory, input.getKey(), input.getValue());
-        return PhysicalInventory.put(inventory, output.getItem(), output.getCount());
+        return ItemExchange.exchange(new ContainerStock(inventory), inputs, output.getItem(), output.getCount());
     }
 }
