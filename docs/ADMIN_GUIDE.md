@@ -4,6 +4,8 @@
 
 Operators (permission level 2+) open the panel with `/sovereignty panel`. A client without the mod gets the text status instead. Every `/sovereignty` admin command, including `status`, `perf`, `inspect` and `provider`, and every panel page request needs level 2 (`COMMANDS_GAMEMASTER`); `update` needs level 3. Players use `/kingdom` and `/sovereignty laws <king>`.
 
+With Mod Menu installed, the mod's Configure button inside a world offers the same panel (it sends `/sovereignty panel`); from the title screen it edits the local config files instead ([CONFIGURATION.md](CONFIGURATION.md#mod-menu-configuration-screen)).
+
 ### Pages
 
 | Page | Shows | Actions |

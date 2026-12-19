@@ -19,6 +19,23 @@ Example multiple model configurations: copy an entry in the kings array, change 
 
 Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the King. Payment is voluntary and transfers actual bread once per day.
 
+## Mod Menu configuration screen
+
+Mod Menu is optional. With it installed, Artificial Sovereignty's **Configure** button opens a settings screen; without it, nothing changes. The mod is compiled against Mod Menu `22.0.0-rc.3` (the 26.4 line, still a release candidate) and declares it under `suggests`, not `depends`. **Not yet tested in a real client.**
+
+**Before a world is open (title screen)** the screen edits this installation's `config/artificial-sovereignty/` files. Pages: General (`updates.json`), AI Providers (each King's provider, model, endpoint and key variable name), AI Settings (`providers.json`), Kingdoms (add, remove, enable and starting settings of each King, plus `succession.json`), World (`config.json` world rules, `dimensions.json`, `navigation.json`, `construction.json`, `housing.json`), Performance (`config.json` limits, `performance.json`), Gameplay (`config.json` rules, `players.json`, `economy.json`, `farming.json`, `warfare.json`, `governance.json`) and Diagnostics (which files loaded, which drafts are invalid, and whether each King's key variable is set).
+
+- Edits are kept in a draft. **Save** checks every changed file with the same validation the server uses at load and writes nothing if any changed file is invalid; the problem is shown at the bottom. A value that cannot be parsed (text in a number field) turns red and never enters the draft. **Cancel** discards the draft. **Reset to defaults** restores the page's single values in the draft; Kings, lists and maps are kept.
+- Only single values can change. CLI commands, starting items, protected areas, provider fallbacks, prices and other lists or maps stay file-only. A King's ID cannot be renamed.
+- A file that fails to load is shown with its error and stays read-only; the screen never rewrites it.
+- Opening the screen creates any missing file with its defaults, as the server does at startup.
+- API keys: the screen stores only the **name** of an environment variable (`apiKeyEnvironmentVariable`); a value that does not look like a variable name, such as a pasted key, is rejected. The screen shows only whether that variable is set in this game's environment, never its value.
+- **Test connection** and **Discover models** ask the King's configured endpoint (as currently drafted) for its model list (Ollama `/api/tags`, OpenAI-compatible `<endpoint>/models`, Anthropic and Gemini listings), with a 10-second timeout, off the render thread. No tokens are spent. CLI Kings cannot be tested here; use `/sovereignty provider <king> test` in a world. An OpenAI-compatible server without a `/models` route fails the test even if chat works.
+- Saved files apply when a singleplayer world next starts (each world start reloads the files); `updates.json` is read each time the updater runs, and its startup check happens at the next game start. A world's own `serverconfig/artificial-sovereignty/` copy still overrides the global file. A dedicated server reads its own config folder; this screen does not edit it.
+- Removing a King only removes it from `config.json`; worlds that already hold its kingdom keep their saved state. Disabling is the gentler choice.
+
+**While a world is open** (singleplayer or multiplayer) the running server owns the settings in memory, so the screen does not edit files or show server values. It explains this and offers **Open operator panel**, which sends `/sovereignty panel`; the server checks operator permission and answers with its redacted panel (see ADMIN_GUIDE.md).
+
 ## Housing (`housing.json`)
 
 Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the bed recheck interval, fatigue, citizen characteristics, personal traits (loyalty, favourite food, history) and aging with natural death. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
