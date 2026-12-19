@@ -105,8 +105,10 @@ final class Accords {
             if (realm == null || !realm.succession().allowMergers()) throw new IllegalArgumentException("military.accords: the server does not allow mergers");
             KingdomState absorbed = Accord.PROPOSER.equals(accord.merge) ? proposer : partner;
             KingdomState absorber = absorbed == proposer ? partner : proposer;
-            if (absorbed.successionPending || absorbed.kingUuid == null || absorber.kingUuid == null)
+            if (absorbed.collapsed || absorbed.successionPending || absorbed.kingUuid == null || absorber.kingUuid == null)
                 throw new IllegalArgumentException("military.accords: both kingdoms need a reigning King to merge");
+            if (realm.loaded(context.server(), absorbed.kingUuid) == null)
+                throw new IllegalArgumentException("military.accords: the King who gives up its crown must be loaded to merge");
             int citizens = absorber.workers.size() + absorbed.workers.size() + 1;
             if (citizens > context.config().limits().maxVillagersPerKing() - 1)
                 throw new IllegalArgumentException("military.accords: the merged kingdom would exceed the server's citizen limit");
@@ -118,8 +120,21 @@ final class Accords {
         accord.changedDay = context.day();
         String self = context.kingId();
         String other = self.equals(accord.proposer) ? accord.partner : accord.proposer;
-        if (status == Accord.Status.ACCEPTED) apply(context, accord);
-        MilitaryHandler.announce(context, other, status.id() + " accord " + accord.key() + " [" + accord.effects() + "]");
+        if (status == Accord.Status.ACCEPTED) {
+            KingdomState proposer = context.kingdoms().get(accord.proposer);
+            KingdomState partner = context.kingdoms().get(accord.partner);
+            try {
+                if (proposer == null || partner == null || proposer.collapsed || partner.collapsed)
+                    throw new IllegalArgumentException("a party no longer stands");
+                // An earlier order in the same decision may have changed either kingdom since prepare.
+                checkEffects(context, accord, proposer, partner);
+                apply(context, accord);
+            } catch (IllegalArgumentException changed) {
+                accord.status = Accord.Status.FAILED;
+                accord.failure = changed.getMessage();
+            }
+        }
+        MilitaryHandler.announce(context, other, accord.status.id() + " accord " + accord.key() + " [" + accord.effects() + "]");
     }
 
     private static void apply(DecisionContext context, Accord accord) {
@@ -150,6 +165,7 @@ final class Accords {
         String formerKing = absorbed.kingUuid;
         List<String> moving = new ArrayList<>(absorbed.workers.stream().map((CitizenState worker) -> worker.uuid).toList());
         moving.add(formerKing);
+        Captivity.freeHeldBy(absorbed.military, moving);
         Realignment.merge(absorber, absorberId, absorbed, absorbedId);
         realm.reindex();
         for (String uuid : moving) {

@@ -13,8 +13,6 @@ public final class CombatState {
     BlockPos guardPost;
     /** Game tick of this citizen's last journaled war act (raze, plunder), or NEVER. */
     long lastWarRecordTick = NEVER;
-    /** Center of the current hold_formation or besiege watch. */
-    BlockPos heldPoint;
     int patrolLeg;
 
     static CombatState of(CitizenState citizen) {

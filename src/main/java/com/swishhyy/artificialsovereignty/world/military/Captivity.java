@@ -72,6 +72,17 @@ public final class Captivity {
         });
     }
 
+    /** Frees the prisoners {@code holder} keeps whose captor is one of {@code captors} (citizens leaving the kingdom). */
+    public static void freeHeldBy(Military holder, java.util.Collection<String> captors) {
+        if (holder == null) return;
+        holder.prisoners.entrySet().removeIf(entry -> {
+            if (!captors.contains(entry.getValue().captor())) return false;
+            CitizenState prisoner = citizen(entry.getKey());
+            if (prisoner != null) free(prisoner);
+            return true;
+        });
+    }
+
     /** Drops records of prisoners who died, escaped or changed kingdom since they were taken. */
     static void prune(Military military) {
         military.prisoners.entrySet().removeIf(entry -> {

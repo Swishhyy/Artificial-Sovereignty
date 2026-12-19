@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.military.Area;
 import com.swishhyy.artificialsovereignty.military.Military;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
+import com.swishhyy.artificialsovereignty.world.military.Captivity;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.npc.villager.Villager;
 import java.io.IOException;
@@ -27,6 +28,12 @@ public final class Secession {
      */
     public static KingdomState split(MinecraftServer server, Realm realm, String parentId, KingdomState parent, String slot,
                                      Villager ruler, Collection<String> followers, int radius, boolean carve, String how) {
+        String rulerId = ruler.getUUID().toString();
+        if (parent.collapsed || parent.kingUuid == null || parent.workers.stream().noneMatch(worker -> worker.uuid.equals(rulerId))
+            || !ReservedSlots.vacant(realm.succession(), realm.config(), realm.kingdoms(), slot)) {
+            realm.event(server, parentId, "succession", "A " + how + " did not happen: the realm, its would-be ruler or King slot " + slot + " changed");
+            return null;
+        }
         try {
             realm.enable(slot);
         } catch (IOException | IllegalArgumentException failure) {
@@ -34,7 +41,10 @@ public final class Secession {
             realm.event(server, parentId, "succession", "A " + how + " failed: the server could not open King slot " + slot);
             return null;
         }
-        KingdomState child = Realignment.secede(parent, ruler.getUUID().toString(), followers, how);
+        java.util.Set<String> leaving = new java.util.LinkedHashSet<>(followers);
+        leaving.add(rulerId);
+        Captivity.freeHeldBy(parent.military, leaving);
+        KingdomState child = Realignment.secede(parent, rulerId, followers, how);
         String dimension = ruler.level().dimension().identifier().toString();
         child.kingDimension = dimension;
         child.centerX = ruler.blockPosition().getX();

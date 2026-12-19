@@ -56,13 +56,6 @@ public final class SuccessionField implements DecisionField {
         return new Orders(json.has("heir"), heir, family, independence);
     }
 
-    /** The designated UUID, or null to clear. */
-    public static String heir(JsonElement value) {
-        if (!value.isJsonObject() || value.getAsJsonObject().size() != 1 || !value.getAsJsonObject().has("heir"))
-            throw new IllegalArgumentException("succession must be {\"heir\":\"citizen UUID\"} or {\"heir\":null}");
-        return heirValue(value.getAsJsonObject().get("heir"));
-    }
-
     private static String heirValue(JsonElement heir) {
         if (heir.isJsonNull()) return null;
         if (!heir.isJsonPrimitive() || !heir.getAsJsonPrimitive().isString() || !UUID.matcher(heir.getAsString()).matches())

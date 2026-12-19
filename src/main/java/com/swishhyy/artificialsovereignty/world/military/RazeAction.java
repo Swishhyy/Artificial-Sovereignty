@@ -20,6 +20,7 @@ public final class RazeAction implements WorldAction {
         if (!WarfareSettings.active().allowWarDestruction()) throw new IllegalArgumentException("the server does not allow destruction in war");
         BlockPos pos = GatheringSupport.position(context, arguments);
         String enemy = WarZone.enemyClaim(context, pos);
+        if (!GatheringSupport.loaded(context.level(), pos)) return Outcome.FAILURE;
         BlockState state = context.level().getBlockState(pos);
         if (state.isAir() || state.getDestroySpeed(context.level(), pos) < 0 || context.level().getBlockEntity(pos) != null)
             throw new IllegalArgumentException(pos.toShortString() + " holds nothing raze can break");

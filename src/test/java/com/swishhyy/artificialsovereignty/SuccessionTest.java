@@ -255,8 +255,8 @@ class SuccessionTest {
 
     @Test void decisionFieldAcceptsOnlyAHeirOrNull() {
         SuccessionField field = new SuccessionField();
-        assertEquals(A, SuccessionField.heir(JsonParser.parseString("{\"heir\":\"" + A + "\"}")));
-        assertNull(SuccessionField.heir(JsonParser.parseString("{\"heir\":null}")));
+        assertEquals(A, SuccessionField.parse(JsonParser.parseString("{\"heir\":\"" + A + "\"}")).heir());
+        assertTrue(SuccessionField.parse(JsonParser.parseString("{\"heir\":null}")).heirGiven());
         for (String bad : List.of("{}", "[]", "{\"heir\":5}", "{\"heir\":\"king\"}", "{\"heir\":\"" + A.toUpperCase() + "\"}",
                 "{\"heir\":\"" + A + "\",\"extra\":1}"))
             assertThrows(IllegalArgumentException.class, () -> field.validate(JsonParser.parseString(bad)), bad);

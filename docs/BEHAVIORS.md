@@ -52,7 +52,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | guard | optional x,y,z post, radius 4–24, watch 10–120 steps; engages permitted hostiles near the post, then returns |
 | patrol | route=x,z;x,z;... or places=a,b,...; walks one lap engaging permitted hostiles it sees |
 | rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
-| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
+| hold_formation, escort, scout, request_reinforcement, answer_alert, equip_offhand, drink, throw_potion, hand_over, raze, plunder, besiege, capture | squad formations, escorts, scouting, reinforcement alerts, shields, potions, equipment hand-over and the war-only acts; see [WARFARE.md](WARFARE.md#primitives) |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also alert (optional radius) and objective (optional place/king) for military orders |
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
