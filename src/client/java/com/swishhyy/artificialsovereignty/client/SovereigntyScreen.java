@@ -2,13 +2,18 @@ package com.swishhyy.artificialsovereignty.client;
 
 import com.swishhyy.artificialsovereignty.client.gui.AdminPanelState;
 import com.swishhyy.artificialsovereignty.client.gui.FieldEditorScreen;
+import com.swishhyy.artificialsovereignty.client.gui.ListEditorScreen;
+import com.swishhyy.artificialsovereignty.client.gui.TemplateGraphScreen;
 import com.swishhyy.artificialsovereignty.client.gui.RowList;
 import com.swishhyy.artificialsovereignty.network.AdminPage;
 import com.swishhyy.artificialsovereignty.network.AdminView;
+import com.swishhyy.artificialsovereignty.world.admin.AdminSnapshotBuilder;
+import com.swishhyy.artificialsovereignty.world.admin.SettingsScopes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -36,6 +41,10 @@ final class SovereigntyScreen extends Screen {
     private static final int DONE_WIDTH = 120;
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int STATUS_COLOR = 0xFFA0A0A0;
+    private static final int SETTINGS_PER_ROW = 4;
+    private static final int MAX_DAY_DIGITS = 9;
+    private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    private static final Pattern PROTECTED_AREA = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+ -?\\d{1,8} -?\\d{1,8} \\d{1,5}");
 
     private record Action(String label, Runnable run, boolean active) {
         Action(String label, Runnable run) { this(label, run, true); }
@@ -102,24 +111,39 @@ final class SovereigntyScreen extends Screen {
                 y = kingSelector(y, view);
                 AdminView.Row king = selectedKing(view);
                 boolean enabled = king != null && "true".equals(king.fields().get("enabled"));
+                String id = AdminPanelState.king();
                 row(y, new Action(enabled ? "Disable" : "Enable",
-                        () -> command("configure " + AdminPanelState.king() + " enabled " + !enabled), king != null),
+                        () -> command("configure " + id + " enabled " + !enabled), king != null),
                     new Action("Edit / add", () -> minecraft.setScreenAndShow(kingEditor(king))),
-                    new Action("Review all", () -> command("review")));
+                    new Action("Review", () -> command("review " + id), enabled),
+                    new Action("Review all", () -> command("review")),
+                    new Action("Inspect", () -> switchTab(AdminPage.CIVILIZATION), king != null));
                 return y + ROW;
             }
-            case CITIZENS, TEMPLATES -> { return kingSelector(y, view); }
+            case PROVIDERS -> {
+                y = kingSelector(y, view);
+                String id = AdminPanelState.king();
+                row(y, new Action("Test connection", () -> command("provider " + id + " test"), !id.isEmpty()),
+                    new Action("Health to chat", () -> command("provider " + id + " health"), !id.isEmpty()));
+                return y + ROW;
+            }
+            case CITIZENS, CIVILIZATION -> { return kingSelector(y, view); }
+            case TEMPLATES -> {
+                y = kingSelector(y, view);
+                String template = AdminPanelState.template();
+                if (template.isEmpty()) return y;
+                boolean ready = view != null && template.equals(view.subject());
+                row(y, new Action("All templates", () -> showTemplate("")),
+                    new Action("Draw graph", () -> minecraft.setScreenAndShow(new TemplateGraphScreen(this, template, view)), ready));
+                return y + ROW;
+            }
             case JOURNAL -> {
                 y = kingSelector(y, view);
                 journalFilters(y, view);
-                return y + ROW;
+                journalRange(y + ROW);
+                return y + 2 * ROW;
             }
-            case SETTINGS -> {
-                Map<String, Map<String, String>> settings = view == null ? Map.of() : view.settings();
-                row(y, settingsAction("Rules", "rules", settings), settingsAction("Limits", "limits", settings),
-                    settingsAction("World", "world", settings));
-                return y + ROW;
-            }
+            case SETTINGS -> { return settingsControls(y, view == null ? Map.of() : view.settings()); }
             default -> { return y; }
         }
     }
@@ -165,6 +189,74 @@ final class SovereigntyScreen extends Screen {
             .bounds(left + contentWidth - APPLY_WIDTH, y, APPLY_WIDTH, BUTTON_HEIGHT).build());
     }
 
+    /** Importance, day range and citizen filters; Apply on the row above sends them. */
+    private void journalRange(int y) {
+        int cell = (contentWidth - 3 * GAP) / 4;
+        String importance = AdminPanelState.journalImportance();
+        addRenderableWidget(Button.builder(Component.literal(importance.isEmpty() ? "Any importance" : importance), b -> {
+            AdminPanelState.cycleJournalImportance();
+            page(0);
+            rebuildWidgets();
+        }).bounds(left, y, cell, BUTTON_HEIGHT).build());
+        EditBox from = dayBox(left + cell + GAP, y, cell, "From day", AdminPanelState.journalFromDay());
+        EditBox to = dayBox(left + 2 * (cell + GAP), y, cell, "To day", AdminPanelState.journalToDay());
+        from.setResponder(text -> AdminPanelState.journalDays(text, to.getValue()));
+        to.setResponder(text -> AdminPanelState.journalDays(from.getValue(), text));
+        EditBox citizen = new EditBox(font, left + 3 * (cell + GAP), y, contentWidth - 3 * (cell + GAP), BUTTON_HEIGHT, Component.literal("Citizen UUID"));
+        citizen.setMaxLength(com.swishhyy.artificialsovereignty.network.AdminRequest.MAX_SUBJECT_CHARS);
+        citizen.setValue(AdminPanelState.journalCitizen());
+        citizen.setHint(Component.literal("Citizen UUID"));
+        citizen.setResponder(text -> AdminPanelState.journalCitizen(text.replaceAll("[^a-zA-Z0-9_-]", "")));
+        addRenderableWidget(citizen);
+    }
+
+    private EditBox dayBox(int x, int y, int boxWidth, String hint, int day) {
+        EditBox box = new EditBox(font, x, y, boxWidth, BUTTON_HEIGHT, Component.literal(hint));
+        box.setMaxLength(MAX_DAY_DIGITS);
+        box.setValue(day == AdminPanelState.NO_DAY ? "" : Integer.toString(day));
+        box.setHint(Component.literal(hint));
+        addRenderableWidget(box);
+        return box;
+    }
+
+    /** One button per settings scope (config.json sections and the other files), then the list editors. */
+    private int settingsControls(int y, Map<String, Map<String, String>> settings) {
+        List<Action> actions = new ArrayList<>();
+        actions.add(settingsAction("Rules", "rules", settings));
+        actions.add(settingsAction("Limits", "limits", settings));
+        actions.add(settingsAction("World", "world", settings));
+        for (var scope : SettingsScopes.FILES) actions.add(settingsAction(capitalized(scope.name()), scope.name(), settings));
+        Map<String, String> areas = new LinkedHashMap<>(settings.getOrDefault(AdminSnapshotBuilder.PROTECTED_AREAS, Map.of()));
+        areas.remove("more");
+        actions.add(new Action("Protected areas", () -> minecraft.setScreenAndShow(new ListEditorScreen(this, "Protected areas", areas,
+            index -> command("protect remove " + index), "minecraft:overworld <x> <z> <radius>", PROTECTED_AREA,
+            text -> command("protect add " + text), null)), settings.containsKey(AdminSnapshotBuilder.PROTECTED_AREAS)));
+        String allowed = settings.getOrDefault(AdminSnapshotBuilder.DIMENSIONS, Map.of()).getOrDefault("allowedDimensions", "all");
+        Map<String, String> dimensions = new LinkedHashMap<>();
+        if (!allowed.equals("all")) for (String dimension : allowed.split(" ")) dimensions.put(dimension, dimension);
+        actions.add(new Action("Dimensions", () -> minecraft.setScreenAndShow(new ListEditorScreen(this,
+            dimensions.isEmpty() ? "Dimensions: all allowed; adding one allows only listed ones" : "Allowed dimensions", dimensions,
+            dimension -> command("dimension deny " + dimension), "minecraft:the_nether", DIMENSION,
+            dimension -> command("dimension allow " + dimension), new ListEditorScreen.Extra("Allow all", () -> command("dimension all")))),
+            settings.containsKey(AdminSnapshotBuilder.DIMENSIONS)));
+        for (int i = 0; i < actions.size(); i += SETTINGS_PER_ROW) {
+            row(y, actions.subList(i, Math.min(actions.size(), i + SETTINGS_PER_ROW)).toArray(Action[]::new));
+            y += ROW;
+        }
+        return y;
+    }
+
+    private static String capitalized(String name) {
+        return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    private void showTemplate(String id) {
+        AdminPanelState.template(id);
+        list.scrollToTop();
+        rebuildWidgets();
+        AdminPanelState.request(0);
+    }
+
     private Action settingsAction(String label, String scope, Map<String, Map<String, String>> settings) {
         Map<String, String> values = settings.get(scope);
         return new Action(label, () -> minecraft.setScreenAndShow(new FieldEditorScreen(this, label + " settings",
@@ -192,6 +284,10 @@ final class SovereigntyScreen extends Screen {
             return;
         }
         List<AdminView.Row> rows = view.rows();
+        if (tab == AdminPage.TEMPLATES && !AdminPanelState.template().equals(view.subject())) {
+            list.message("Loading...");
+            return;
+        }
         if (tab == AdminPage.SETTINGS) {
             rows = new ArrayList<>();
             for (var scope : view.settings().entrySet())
@@ -201,7 +297,7 @@ final class SovereigntyScreen extends Screen {
         else list.show(rows);
         if (view.total() > 0 && tab != AdminPage.SETTINGS)
             statusLine = "Rows " + (view.offset() + 1) + "-" + (view.offset() + view.rows().size()) + " of " + view.total()
-                + ". Click a row for full text.";
+                + (tab == AdminPage.TEMPLATES && view.subject().isEmpty() ? ". Click a template to inspect its graph." : ". Click a row for full text.");
     }
 
     private void row(int y, Action... actions) {
@@ -231,6 +327,7 @@ final class SovereigntyScreen extends Screen {
         if (ids.isEmpty()) return;
         int index = Math.max(0, ids.indexOf(AdminPanelState.king()));
         AdminPanelState.king(ids.get(Math.floorMod(index + delta, ids.size())));
+        AdminPanelState.template("");
         list.scrollToTop();
         rebuildWidgets();
         if (AdminPanelState.tab() != AdminPage.KINGS) AdminPanelState.request(0);
@@ -251,6 +348,14 @@ final class SovereigntyScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
+        AdminView view = AdminPanelState.view(AdminPanelState.tab());
+        if (AdminPanelState.tab() == AdminPage.TEMPLATES && AdminPanelState.template().isEmpty() && view != null && view.subject().isEmpty()) {
+            String id = list.idAt(event.x(), event.y());
+            if (id != null && !id.isEmpty()) {
+                showTemplate(id);
+                return true;
+            }
+        }
         String detail = list.detailAt(event.x(), event.y());
         if (detail == null) return false;
         minecraft.setScreenAndShow(new DiagnosticsScreen(this, detail.lines().findFirst().orElse(""), detail));

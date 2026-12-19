@@ -13,7 +13,7 @@ import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 public final class ContractsHandler implements DecisionHandler {
 
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
-        PlayerSettings settings = PlayerSettings.active();
+        PlayerSettings settings = PlayerSettings.forKing(context.kingId());
         if (!settings.allowContracts()) throw new IllegalArgumentException("Contracts are disabled on this server; omit the contracts field");
         ContractOrders orders = ContractOrders.parse(value);
         for (Contract contract : orders.post()) {

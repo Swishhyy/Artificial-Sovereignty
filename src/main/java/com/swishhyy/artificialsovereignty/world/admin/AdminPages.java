@@ -36,6 +36,6 @@ public final class AdminPages {
     }
 
     private static AdminView withRows(AdminView view, List<AdminView.Row> rows, Map<String, Map<String, String>> settings) {
-        return new AdminView(view.page(), view.king(), view.kingIds(), view.offset(), view.total(), rows, view.categories(), settings);
+        return new AdminView(view.page(), view.king(), view.subject(), view.kingIds(), view.offset(), view.total(), rows, view.categories(), settings);
     }
 }

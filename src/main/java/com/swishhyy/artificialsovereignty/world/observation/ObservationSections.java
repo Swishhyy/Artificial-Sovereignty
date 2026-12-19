@@ -97,6 +97,26 @@ public final class ObservationSections {
         SECTIONS.add(new Section(label, maxCharacters, renderer));
     }
 
+    /**
+     * The same non-empty, truncated sections by label, in order, for the operator panel. The panel may
+     * ask while the King is unloaded, so a section that fails is reported as unavailable, not thrown.
+     */
+    public static java.util.Map<String, String> labelled(ObservationContext context) {
+        var sections = new java.util.LinkedHashMap<String, String>();
+        for (Section section : SECTIONS) {
+            String value;
+            try {
+                value = section.renderer().apply(context);
+            } catch (RuntimeException failure) {
+                com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.warn("Panel could not render section {}", section.label(), failure);
+                value = "unavailable: " + failure.getClass().getSimpleName();
+            }
+            if (value == null || value.isBlank()) continue;
+            sections.put(section.label(), value.length() > section.maxCharacters() ? value.substring(0, section.maxCharacters()) : value);
+        }
+        return sections;
+    }
+
     /** Rendered as "; label: text" pairs; empty sections are omitted. */
     public static String render(ObservationContext context) {
         StringBuilder text = new StringBuilder();

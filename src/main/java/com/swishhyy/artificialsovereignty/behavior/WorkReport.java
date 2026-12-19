@@ -91,6 +91,9 @@ public final class WorkReport {
 
     public int revision() { return revision; }
 
+    /** Failures and timeouts per state in the current revision, for operator inspection. */
+    public Map<String, Long> failedStates() { return java.util.Collections.unmodifiableMap(failedStates); }
+
     public void revise() {
         revise(revision + 1);
     }

@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "recruitmentBread": 5,
+    "dailyUpkeepBread": 1,
+    "minimumBedLight": 5,
+    "requireDedicatedBed": true,
+    "requireSafeBed": true,
+    "allowPlayerHostility": false,
+    "allowKingWarfare": true,
+    "allowPlayerJoining": true
+  },
+  "limits": {
+    "maxTotalVillagers": 12,
+    "maxVillagersPerKing": 12,
+    "maxRequestsPerMinute": 1,
+    "reviewIntervalDays": 2,
+    "maxBehaviorStepsPerTick": 2
+  },
+  "kings": [
+    {
+      "id": "king_1",
+      "enabled": true,
+      "provider": "ollama",
+      "model": "llama3.2",
+      "endpoint": "http://127.0.0.1:11434",
+      "apiKeyEnvironmentVariable": "",
+      "cliCommand": [],
+      "startingVillagers": 1,
+      "startingBread": 10,
+      "deathPolicy": "succession",
+      "startingItems": {
+        "oak_log": 8,
+        "wheat_seeds": 8,
+        "cobblestone": 12,
+        "coal": 4
+      },
+      "starterBeds": 1
+    }
+  ],
+  "world": {
+    "allowWorldEdits": true,
+    "maxClaimRadius": 64,
+    "inheritHistory": true,
+    "automaticSpawn": true,
+    "communication": "instant",
+    "protectedAreas": [],
+    "membershipMode": "invitation"
+  },
+  "configVersion": 1
+}

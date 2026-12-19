@@ -27,8 +27,8 @@ public final class PlayerCounter {
     }
 
     /** {@code king} is the King's entity if it is loaded, within reach and willing to deal with this player, else null. */
-    public static Outcome deliver(KingdomState kingdom, Villager king, ServerPlayer player, String contractId, long day) {
-        if (!PlayerSettings.active().allowContracts()) return Outcome.refused("Contracts are disabled on this server.");
+    public static Outcome deliver(PlayerSettings settings, KingdomState kingdom, Villager king, ServerPlayer player, String contractId, long day) {
+        if (!settings.allowContracts()) return Outcome.refused("Contracts are disabled on this server.");
         Contract contract = kingdom.contracts == null ? null : kingdom.contracts.open(contractId, day);
         if (contract == null) return Outcome.refused("No open contract " + contractId + ". See /kingdom info for open contracts.");
         if (contract.type().tracked())
@@ -54,8 +54,8 @@ public final class PlayerCounter {
     }
 
     /** Moves exactly the named plain items from the player to a nearby King ({@code king} as for deliver). */
-    public static Outcome donate(Villager king, ServerPlayer player, String arguments) {
-        if (!PlayerSettings.active().allowDonations()) return Outcome.refused("Donations are disabled on this server.");
+    public static Outcome donate(PlayerSettings settings, Villager king, ServerPlayer player, String arguments) {
+        if (!settings.allowDonations()) return Outcome.refused("Donations are disabled on this server.");
         Exchange gift;
         try {
             gift = Exchange.donation(arguments);

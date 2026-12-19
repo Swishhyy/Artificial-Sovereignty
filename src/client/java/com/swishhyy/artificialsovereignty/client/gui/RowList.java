@@ -25,6 +25,7 @@ public final class RowList {
 
     private final List<Line> lines = new ArrayList<>();
     private final List<String> details = new ArrayList<>();
+    private final List<String> ids = new ArrayList<>();
     private int x, y, width, height, scroll;
 
     public void layout(int x, int y, int width, int height) {
@@ -38,6 +39,7 @@ public final class RowList {
     public void show(List<AdminView.Row> rows) {
         lines.clear();
         details.clear();
+        ids.clear();
         for (AdminView.Row row : rows) {
             StringBuilder detail = new StringBuilder(row.title());
             int index = details.size();
@@ -50,6 +52,7 @@ public final class RowList {
                 }
             }
             details.add(detail.toString());
+            ids.add(row.id());
         }
         scrollBy(0);
     }
@@ -57,6 +60,7 @@ public final class RowList {
     public void message(String text) {
         lines.clear();
         details.clear();
+        ids.clear();
         lines.add(new Line(text, -1, FIELD_COLOR));
         scroll = 0;
     }
@@ -75,6 +79,12 @@ public final class RowList {
     public String detailAt(double mouseX, double mouseY) {
         Line line = lineAt(mouseX, mouseY);
         return line == null || line.row() < 0 ? null : details.get(line.row());
+    }
+
+    /** ID of the row under the mouse, or null. */
+    public String idAt(double mouseX, double mouseY) {
+        Line line = lineAt(mouseX, mouseY);
+        return line == null || line.row() < 0 ? null : ids.get(line.row());
     }
 
     public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {

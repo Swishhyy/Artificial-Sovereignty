@@ -6,6 +6,8 @@ import java.util.Locale;
 public enum AdminPage {
     DASHBOARD("Dashboard"),
     KINGS("Kings"),
+    PROVIDERS("Providers"),
+    CIVILIZATION("Civilization"),
     CITIZENS("Citizens"),
     TEMPLATES("Templates"),
     JOURNAL("Journal"),

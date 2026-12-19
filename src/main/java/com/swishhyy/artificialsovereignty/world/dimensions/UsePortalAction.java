@@ -25,6 +25,8 @@ public final class UsePortalAction implements WorldAction {
     private static final int ARRIVAL_SEARCH = 2;
     private static final int STEP_OUT = 2;
     private static final double WALK_SPEED = 0.9;
+    private static final String NETHER = "minecraft:the_nether";
+    private static final String OVERWORLD = "minecraft:overworld";
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
@@ -32,6 +34,10 @@ public final class UsePortalAction implements WorldAction {
         ServerLevel level = context.level();
         String here = Portals.dimension(level);
         if (context.actionTicks() == 1 || citizen.portalDeparture == null) {
+            // Nether portals link the overworld and the nether; world-access.json may forbid the far side.
+            String destination = here.equals(NETHER) ? OVERWORLD : NETHER;
+            if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(destination))
+                return fail(context, "use_portal: this server does not allow kingdoms into " + destination + ".");
             BlockPos portal = locate(context, args);
             if (portal == null) return Outcome.FAILURE;
             citizen.portalDeparture = here;

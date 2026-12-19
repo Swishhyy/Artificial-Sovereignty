@@ -1,0 +1,7 @@
+{
+  "allowTrading": true,
+  "allowContracts": false,
+  "allowDonations": true,
+  "maxContracts": 0,
+  "configVersion": 1
+}

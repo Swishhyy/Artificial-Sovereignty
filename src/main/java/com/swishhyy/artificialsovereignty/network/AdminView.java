@@ -9,6 +9,7 @@ import java.util.Map;
  *
  * @param page       wire name of the {@link AdminPage} this view answers
  * @param king       King the page is scoped to (citizens, templates, journal), or empty
+ * @param subject    row the page is narrowed to (a template's graph, a citizen's journal), or empty
  * @param kingIds    configured King IDs, for the client's King selector
  * @param offset     index of the first row within the full list
  * @param total      size of the full list before paging
@@ -16,7 +17,7 @@ import java.util.Map;
  * @param categories journal categories known for the King (journal page only)
  * @param settings   editable global settings by scope (settings page only)
  */
-public record AdminView(String page, String king, List<String> kingIds, int offset, int total, List<Row> rows,
+public record AdminView(String page, String king, String subject, List<String> kingIds, int offset, int total, List<Row> rows,
                         List<String> categories, Map<String, Map<String, String>> settings) {
     /** A labelled record; {@code editable} holds values an operator may change through server commands. */
     public record Row(String id, String title, Map<String, String> fields, Map<String, String> editable) {
@@ -33,7 +34,7 @@ public record AdminView(String page, String king, List<String> kingIds, int offs
     public AdminView normalized() {
         AdminPage.parse(page);
         List<Row> safeRows = rows == null ? List.of() : rows.stream().filter(java.util.Objects::nonNull).map(Row::normalized).toList();
-        return new AdminView(page, text(king), kingIds == null ? List.of() : kingIds, Math.max(0, offset), Math.max(0, total),
+        return new AdminView(page, text(king), text(subject), kingIds == null ? List.of() : kingIds, Math.max(0, offset), Math.max(0, total),
             safeRows, categories == null ? List.of() : categories, settings == null ? Map.of() : settings);
     }
 
