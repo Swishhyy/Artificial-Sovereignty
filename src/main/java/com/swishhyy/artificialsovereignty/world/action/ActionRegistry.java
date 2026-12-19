@@ -49,6 +49,10 @@ public final class ActionRegistry {
         register("patrol", new com.swishhyy.artificialsovereignty.world.military.PatrolAction());
         register("rally", new com.swishhyy.artificialsovereignty.world.military.RallyAction());
         register("follow_leader", new com.swishhyy.artificialsovereignty.world.military.FollowLeaderAction());
+        register("build_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(false));
+        register("repair_project", new com.swishhyy.artificialsovereignty.world.construction.ProjectWorkAction(true));
+        register("haul", new com.swishhyy.artificialsovereignty.world.logistics.HaulAction());
+        register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
     }
 
     private ActionRegistry() {}

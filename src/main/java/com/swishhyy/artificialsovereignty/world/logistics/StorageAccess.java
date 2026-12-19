@@ -1,0 +1,146 @@
+package com.swishhyy.artificialsovereignty.world.logistics;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.construction.Materials;
+import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
+import com.swishhyy.artificialsovereignty.logistics.ItemReservations;
+import com.swishhyy.artificialsovereignty.logistics.StorageRegistry;
+import com.swishhyy.artificialsovereignty.logistics.StorageRegistry.StorageSite;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import com.swishhyy.artificialsovereignty.world.construction.Sites;
+import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Walking to, counting and taking from registered storage with real containers. Only loaded chunks
+ * are read; a loaded position without a container marks the storage destroyed.
+ */
+public final class StorageAccess {
+    private static final double MAX_WALK = 64;
+
+    private StorageAccess() {}
+
+    public static StorageRegistry registry(ActionContext context) {
+        return context.kingdom().construction().storage();
+    }
+
+    public static long day(ActionContext context) {
+        return context.server().overworld().getGameTime() / 24000L;
+    }
+
+    public static String key(Item item) {
+        return Materials.key(BuiltInRegistries.ITEM.getKey(item).toString());
+    }
+
+    /** The named site in the actor's dimension; reports and throws when there is none. */
+    public static StorageSite site(ActionContext context, String name) {
+        StorageSite site = name == null ? null : registry(context).sites.get(name);
+        if (site == null) return reject(context, "No registered storage named " + name);
+        if (!site.dimension.equals(Sites.dimension(context.level())))
+            return reject(context, "Storage " + name + " is in " + site.dimension + ", not this dimension");
+        return site;
+    }
+
+    private static StorageSite reject(ActionContext context, String reason) {
+        context.report().accept(reason);
+        throw new IllegalArgumentException(reason);
+    }
+
+    public static BlockPos pos(StorageSite site) {
+        return new BlockPos(site.x, site.y, site.z);
+    }
+
+    /** The container there if its chunk is loaded, without walking or recording anything. */
+    public static Container peek(ServerLevel level, StorageSite site) {
+        BlockPos pos = pos(site);
+        return GatheringSupport.loaded(level, pos) && level.getBlockEntity(pos) instanceof Container container ? container : null;
+    }
+
+    /** Walks within reach of the storage; FAILURE with a report when it is unloaded, too far or not editable. */
+    public static Outcome walkTo(ActionContext context, String name, StorageSite site) {
+        BlockPos pos = pos(site);
+        if (!GatheringSupport.loaded(context.level(), pos)) {
+            context.report().accept("Storage " + name + " is in an unloaded area; it cannot be reached or counted.");
+            return Outcome.FAILURE;
+        }
+        if (!context.mayEdit().test(pos)) {
+            context.report().accept("Storage " + name + " is not where your kingdom may work (claim or protection).");
+            return Outcome.FAILURE;
+        }
+        if (!GatheringSupport.near(context, pos, MAX_WALK)) {
+            context.report().accept("Storage " + name + " is more than " + (int) MAX_WALK + " blocks away; travel closer first.");
+            return Outcome.FAILURE;
+        }
+        Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);
+        if (approach == Outcome.FAILURE) context.report().accept("No path to storage " + name + ".");
+        return approach;
+    }
+
+    /** At the storage: re-counts and returns its container, or marks it destroyed and returns null. */
+    public static Container open(ActionContext context, String name, StorageSite site) {
+        Container container = peek(context.level(), site);
+        if (container == null) {
+            registry(context).markDestroyed(name, day(context));
+            context.report().accept("Storage " + name + " at " + pos(site).toShortString() + " no longer holds a container.");
+            return null;
+        }
+        registry(context).record(name, count(container), day(context));
+        return container;
+    }
+
+    /** Ordinary (component-free) stacks only, the same ones physical transfers can move. */
+    public static Map<String, Integer> count(Container container) {
+        Map<String, Integer> counts = new TreeMap<>();
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack stack = container.getItem(slot);
+            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem())))
+                counts.merge(key(stack.getItem()), stack.getCount(), Integer::sum);
+        }
+        return counts;
+    }
+
+    /**
+     * Reserves, walks to the storage and moves between {@code minimum} and {@code maximum} of the item into
+     * the actor's inventory. RUNNING while walking; the reservation stops other workers claiming the same items.
+     */
+    public static Outcome take(ActionContext context, String name, StorageSite site, Item item, int minimum, int maximum) {
+        ItemReservations reservations = registry(context).reservations();
+        String key = key(item);
+        String holder = context.actor().getStringUUID();
+        long tick = context.server().getTickCount();
+        Container visible = peek(context.level(), site);
+        int known = visible != null ? PhysicalInventory.count(visible, item) : site.indexed(key);
+        int wanted = Math.min(maximum, known - reservations.reservedByOthers(name, key, holder, tick));
+        if (wanted < minimum || !reservations.reserve(name, key, holder, wanted, known, tick)) {
+            context.report().accept("Storage " + name + " has fewer than " + minimum + " " + key
+                + " not reserved by other workers (last known " + known + ").");
+            return Outcome.FAILURE;
+        }
+        Outcome walk = walkTo(context, name, site);
+        if (walk != Outcome.SUCCESS) {
+            if (walk == Outcome.FAILURE) reservations.release(holder);
+            return walk;
+        }
+        reservations.release(holder);
+        Container source = open(context, name, site);
+        if (source == null) return Outcome.FAILURE;
+        int free = PhysicalInventory.count(source, item) - reservations.reservedByOthers(name, key, holder, tick);
+        int amount = Math.min(wanted, Math.min(free, PhysicalInventory.capacity(context.actor().getInventory(), item)));
+        if (amount < minimum) {
+            context.report().accept("At storage " + name + ": " + Math.max(0, free) + " " + key
+                + " free of other reservations, room to carry " + PhysicalInventory.capacity(context.actor().getInventory(), item) + ".");
+            return Outcome.FAILURE;
+        }
+        if (!PhysicalInventory.transfer(source, context.actor().getInventory(), item, amount)) return Outcome.FAILURE;
+        registry(context).record(name, count(source), day(context));
+        context.citizen().actionTicks = 0;
+        return Outcome.SUCCESS;
+    }
+}

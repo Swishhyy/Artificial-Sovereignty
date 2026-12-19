@@ -87,5 +87,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession() {
         if (succession == null) succession = new com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord();
         return succession;
+    /** Construction projects and registered storage; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction;
+
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction() {
+        if (construction == null) construction = new com.swishhyy.artificialsovereignty.construction.ConstructionRecords();
+        return construction;
     }
 }

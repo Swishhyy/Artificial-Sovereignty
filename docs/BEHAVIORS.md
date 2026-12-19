@@ -56,7 +56,10 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
-| build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
+| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| build_project / repair_project | project ID; places (or re-places) a project's missing blocks with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| haul | from, to (storage or project:ID), item, count 1–64; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
+| inventory_storage | name; counts a registered storage's real contents |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
 | travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
@@ -69,7 +72,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | shear | optional radius 1–16; held shears, nearest woolly sheep |
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 
-A blueprint is a reusable relative block list (max 256 positions). Example:
+A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 
 ```json
 {"id":"wall","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"},{"x":0,"y":1,"z":0,"item":"oak_planks"}]}
@@ -168,7 +171,7 @@ A King may request its own saved designs with `{"knowledge":["template:harvester
 
 After `find_block`, use optional string offsets `dx`, `dy` and `dz` (each from -16 to 16) relative to the remembered block. Explicit x,y,z coordinates take priority. A worker can now till soil then plant directly on that same position with `interact` operations plant_wheat, plant_carrot, plant_potato or plant_beetroot.
 
-Use `place_block` with a door or bed item and optional cardinal `facing`. Hand-operated doors support `interact` with open or close. Both halves must be editable.
+Use `place_block` with a door or bed item and optional cardinal `facing`; `facing` also turns stairs, furnaces and other blocks with a horizontal facing. Hand-operated doors support `interact` with open or close. Both halves must be editable.
 
 Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action; `attack`, `shoot`, `guard` and `patrol` only choose targets they can see within 24 blocks. Permissions are checked during pursuit and on every blow or shot. Squads, war declarations and combat details are in [WARFARE.md](WARFARE.md).
 

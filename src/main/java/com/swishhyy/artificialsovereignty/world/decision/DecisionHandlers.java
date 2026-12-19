@@ -22,6 +22,8 @@ public final class DecisionHandlers {
         register("departments", new com.swishhyy.artificialsovereignty.world.management.DepartmentsDecision());
         register(com.swishhyy.artificialsovereignty.military.MilitaryField.NAME, new com.swishhyy.artificialsovereignty.world.military.MilitaryHandler());
         register(com.swishhyy.artificialsovereignty.world.succession.SuccessionField.NAME, new com.swishhyy.artificialsovereignty.world.succession.SuccessionHandler());
+        register("projects", new com.swishhyy.artificialsovereignty.world.construction.ProjectsHandler());
+        register("storage", new com.swishhyy.artificialsovereignty.world.logistics.StorageHandler());
     }
 
     private DecisionHandlers() {}
