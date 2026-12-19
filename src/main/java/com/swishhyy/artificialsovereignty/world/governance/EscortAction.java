@@ -29,7 +29,7 @@ public final class EscortAction implements WorldAction {
         if (!prison.dimension().equals(dimension)) throw new IllegalArgumentException("the prison is in another dimension");
         ServerPlayer prisoner = ArrestAction.nearestSuspect(context, arguments.get("name"), SEARCH_RADIUS, true);
         if (prisoner == null) {
-            context.report().accept("escort: no arrested player within " + SEARCH_RADIUS + " blocks.");
+            context.report().accept("escort_prisoner: no arrested player within " + SEARCH_RADIUS + " blocks.");
             return Outcome.FAILURE;
         }
         Villager actor = context.actor();

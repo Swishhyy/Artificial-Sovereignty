@@ -5,33 +5,41 @@ Update after each milestone. Read this and IMPLEMENTATION_TRACKER.md first when 
 ## Where things are
 
 - `main` = 7083365 (foundation + wave 1, PR #6). CI green.
-- `integration/wave-2` (pushed, worktree `../as-wave2`): wave 2 (military, succession modes, construction/logistics, housing, memory/recall, identity/skins, admin GUI pages, player interaction/contracts, nether portals), review fixes, live-model fixes from `fix/live-session`. 218 unit tests pass. `scripts/server-smoke-wave2.sh` passed 30 checks once; its one marked known bug (light_portal carried the lighter to the nether) was fixed afterwards in 5653334, marker not yet removed.
-- Wave 3 running: 14 parallel clusters on branches `feature/w3-<key>` based on abdcadb, closing every partial/missing item of the requirement audit (keys: reliability, behavior-management, navigation, gathering-mining, farming-housing, crafting-knowledge, construction-settlement, logistics-economy, government-law, players-diplomacy, military-succession, dimensions-identity, providers-performance, admin-config).
+- `integration/wave-2` (pushed, worktree `../as-wave2`): wave 2 plus the user's client-mixin fix d1e89b2. Superseded by wave 3.
+- `integration/wave-3` (pushed, worktree `../as-wave3`): wave 2 + all 14 wave-3 clusters + `feature/w3b-updater` (#14) + `feature/w3b-client-smoke` (CI client start under Xvfb). `gradlew build` passes, 455 unit tests. Nothing run in a server or client since wave 2.
 
-## Added 2026-12-19 (after wave 3 started)
+## Merge decisions (wave 3)
 
-- User fix d1e89b2 on integration/wave-2: client mixins live in `client.mixin` (the whole `client` package had been registered as a mixin package and crashed client start). Wave 3 branches predate it: keep `client.mixin` when merging, move any new client mixins there.
-- Wave 3b (on top of the merged wave 3, coordinated with the admin-config output): optional Mod Menu integration (ModMenuApi/ConfigScreenFactory, categories General, AI Providers, AI Settings, Kingdoms, World, Performance, Gameplay, Diagnostics; add/remove/enable Kings; connection test + model discovery; Save/Cancel/Reset/tooltips/validation; local editing before a world; server authority in multiplayer; never send credentials); GitHub issues #7 survival/self-protection, #8 zero-citizen stall, #9 kingdom separation, #10 settlement scouting, #11 diplomatic stances from events, #12 jobs section, #13 admin console + short chat, #14 opt-in release updater, #15 persistent names and identities; a build-time check that registered mixin packages hold only mixin classes; a CI client-startup smoke test (Xvfb on Linux). Ignore branch hotfix/client-mixin-package.
+- One journal writer (`memory/JournalWriter`); the duplicate batcher wrote events twice.
+- Item and block reservations use overworld game time and are saved.
+- Grid crafting uses `world/crafting/GridCraft` (real stacks, remainders).
+- `ConditionCatalog` validates every condition at publish; `ConditionCoverageTest` keeps it in step with runtime conditions and loads ActionRegistry/DecisionHandlers/ObservationSections so duplicate names fail the build.
+- Duplicate primitives resolved: `escort` = navigation follow-and-guard (military copy removed); law escort = `escort_prisoner`; `equip_offhand` = crafting set (military copy removed); diplomacy reconnaissance = `reconnoiter`, `scout` = military intel; one `use_bucket` (dimensions, water and lava).
+- Edit claims = main claim adjusted by ceded/annexed areas, plus outposts.
+- Governance settings are owned by `CivicAuthority`; admin reads the game through `GameAdminWorld`.
+- `MixinConfigTest`: each mixin package holds exactly its listed mixins.
+
+## Wave 3b (next; code only)
+
+1. King prompt size: system prompt is ~57k chars (primitives 27.6k, decision fields 22.8k) plus up to 43 observation sections. Compact it: one-line primitive/field index, details via knowledge queries (`primitive:NAME`, `field:NAME`), budget test.
+2. Mod Menu integration (optional dependency; categories General, AI Providers, AI Settings, Kingdoms, World, Performance, Gameplay, Diagnostics; reuse admin-config scopes; local edit before a world; server authority; no credentials to clients).
+3. GitHub issues #7, #8, #9, #10, #11, #12, #13, #15 (check what wave 3 already covers first).
+4. Ponytail audit findings (docs/development/AUDIT_2026-12-19.md, written against wave 2; re-verify each).
+5. Unify overlaps: trade embargo (`TradeLog.embargoed`) vs diplomatic sanctions (`Relations.foreign().sanctioned`); `scout` vs `reconnoiter`.
+
+Then: adversarial review of waves 3/3b, docs and example configs, then the single comprehensive test pass (all smoke scripts incl. removing the light_portal known_bug marker, new wave-3 scenarios, client start, live qwen3:8b sessions, benchmarks), PR to main, release JAR, final report.
 
 ## Working agreement
 
-The user asked (2026-12-19) to finish ALL code first and then do one comprehensive test pass. Per merge, only `gradlew build` (compile + unit tests). No smoke runs, live model sessions or in-game checks until the code is complete.
-
-## Next steps
-
-1. Integrate wave 3 into `integration/wave-3` (from integration/wave-2): merge each `feature/w3-*`, union-resolve registry conflicts, hand-check SovereigntyGame/KingdomState/CitizenState/DecisionExecutor/client hunks, build.
-2. Adversarial code review of wave 3, fix findings.
-3. Documentation set, example configurations, tracker and known issues.
-4. Test pass: remove the light_portal `known_bug` marker in server-smoke-wave2.sh; run all smoke scripts; new scenarios for wave 3; live sessions with `scripts/live-model-session.py` (qwen3:8b; needs JAVA_HOME = JDK 25); benchmarks; client checks.
-5. PR to main, CI, release JAR and notes, final report.
+The user asked (2026-12-19) to finish ALL code first and then do one comprehensive test pass. Per merge, only `gradlew build`. On leaving for work the user gave full authority to continue until done.
 
 ## Environment notes
 
 - JDK 25: `export JAVA_HOME="$(cygpath -w ~/.gradle/jdks/eclipse_adoptium-25-amd64-windows.2)"` (default is 21 and fails).
-- Python: `python` (C:\Python315). Ollama local with qwen3:8b (num_ctx 16384 fits the RTX 4070 fully).
+- Python: `python` (C:\Python315). Ollama local with qwen3:8b.
 - Commits carry no AI co-author trailers (user directive and AGENTS.md).
 
 ## Known problems
 
-- First real-model sessions: every King decision was rejected (blueprint, argument and state-name errors, "Invalid text field"). Messages improved; wave 3 audits all decision error messages. Real-model behaviour is unverified.
+- First real-model sessions: every King decision was rejected. Messages improved since; real-model behaviour is unverified.
 - Nothing from waves 1–3 has been played in a real client.

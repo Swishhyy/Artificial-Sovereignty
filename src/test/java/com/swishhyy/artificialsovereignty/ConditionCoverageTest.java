@@ -22,5 +22,9 @@ class ConditionCoverageTest {
     /** Loading the registry runs its duplicate and catalog checks, so two clusters cannot claim one primitive name. */
     @Test void actionRegistryLoadsWithoutDuplicates() {
         assertNotNull(com.swishhyy.artificialsovereignty.world.action.ActionRegistry.get("travel"));
+        assertFalse(com.swishhyy.artificialsovereignty.llm.DecisionFields.reference().isBlank());
+        assertNotNull(com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers.class.getName());
+        assertDoesNotThrow(() -> Class.forName("com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers"));
+        assertDoesNotThrow(() -> Class.forName("com.swishhyy.artificialsovereignty.world.observation.ObservationSections"));
     }
 }

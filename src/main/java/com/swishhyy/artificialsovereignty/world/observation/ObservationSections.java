@@ -94,6 +94,8 @@ public final class ObservationSections {
     private ObservationSections() {}
 
     private static void register(String label, int maxCharacters, Function<ObservationContext, String> renderer) {
+        if (SECTIONS.stream().anyMatch(section -> section.label().equals(label)))
+            throw new IllegalStateException("Duplicate observation section " + label);
         SECTIONS.add(new Section(label, maxCharacters, renderer));
     }
 

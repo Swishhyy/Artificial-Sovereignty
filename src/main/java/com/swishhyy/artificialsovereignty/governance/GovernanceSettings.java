@@ -15,7 +15,7 @@ import java.util.Set;
  * @param playerDetention          "record" (default): detention is a sentence the player is asked to serve in the prison,
  *                                 and leaving it is an "escape" law event; "effects": additionally a detained player outside
  *                                 the prison but inside the claim gets brief Slowness; "off": the detain response skips players
- * @param allowArrests             citizens (arrest and escort primitives) and player officers with the arrest power may arrest players
+ * @param allowArrests             citizens (arrest and escort_prisoner primitives) and player officers with the arrest power may arrest players
  * @param allowBounties            Kings may post bounties (also needs allowPlayerHostility in config.json)
  * @param allowRebellion           disloyal citizens may strike
  * @param allowLeadershipChallenge a long majority rebellion may crown its leader in place of the King

@@ -163,7 +163,7 @@ Responses: `warn`, `report`, `hostile` (stance only, needs `allowPlayerHostility
 Arrest targets only players who are wanted, exiled or awaiting trial, inside the claim, in survival. A
 citizen running `arrest` walks up to them; an officer with the arrest power uses `@king arrest <name>` within 8
 blocks. The arrest is a record and a summons: it opens a trial and asks the player to walk into the prison and
-say `@king surrender`, or to follow a citizen running `escort`. Only then are they held, until the verdict
+say `@king surrender`, or to follow a citizen running `escort_prisoner`. Only then are they held, until the verdict
 (at most one day before the King must decide, after which the hold lapses). The King's verdict
 (`civics.verdicts`) is innocent, or guilty with any of detention (≤ 7 days), fine, exile (≤ 30 days) and
 restitution; a sentence part the server disabled (see `disabledResponses`, `playerDetention`) rejects the decision
