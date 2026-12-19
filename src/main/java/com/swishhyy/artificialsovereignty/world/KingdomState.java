@@ -132,4 +132,12 @@ public final class KingdomState {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
         return portals;
     }
+
+    /** Player petitions, agreements, contract progress and foreign affairs; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations;
+
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations() {
+        if (relations == null) relations = new com.swishhyy.artificialsovereignty.diplomacy.Relations();
+        return relations;
+    }
 }
