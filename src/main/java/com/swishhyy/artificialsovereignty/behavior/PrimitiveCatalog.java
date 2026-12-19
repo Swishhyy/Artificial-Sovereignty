@@ -72,6 +72,8 @@ public final class PrimitiveCatalog {
         add("escort", "like follow, plus radius 4-24 (default 12): engages permitted hostiles it can see near the escorted target.");
         add("pursue", "name (e.g. Zombie or a player), range 16-64 (default 48). Chases one permitted hostile first seen in sight\n"
             + "  beyond attack's 24 blocks and strikes when close; succeeds when a blow fells it, fails if it escapes range.");
+        add("climb", "remembered position or x,y,z of any ladder/vine block; direction=up (default) or down. Walks to the foot (or top)\n"
+            + "  and climbs the column by vanilla ladder physics to a landing; vanilla pathing never routes up ladders.");
         add("bridge", "direction=north/south/east/west, length 1-16 (server may lower), item=<full block, e.g. cobblestone>. Walks a\n"
             + "  level line, placing a carried block under each step whose floor is air, water or plants; refuses lava, blocked\n"
             + "  steps and places you may not edit. Only when the server allows navigation building.");

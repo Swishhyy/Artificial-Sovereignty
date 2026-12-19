@@ -33,6 +33,7 @@ public final class ActionRegistry {
         register("follow", new com.swishhyy.artificialsovereignty.world.navigation.FollowAction(false));
         register("escort", new com.swishhyy.artificialsovereignty.world.navigation.FollowAction(true));
         register("pursue", new com.swishhyy.artificialsovereignty.world.navigation.PursueAction());
+        register("climb", new com.swishhyy.artificialsovereignty.world.navigation.ClimbAction());
         register("bridge", new com.swishhyy.artificialsovereignty.world.navigation.BridgeAction());
         register("scaffold", new com.swishhyy.artificialsovereignty.world.navigation.ScaffoldAction());
         register("dismantle", new com.swishhyy.artificialsovereignty.world.navigation.DismantleAction());
