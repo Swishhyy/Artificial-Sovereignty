@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
+import com.swishhyy.artificialsovereignty.config.WorldAccessSettings;
+import com.swishhyy.artificialsovereignty.llm.ProviderSettings;
+import com.swishhyy.artificialsovereignty.memory.KingdomMemory;
+import com.swishhyy.artificialsovereignty.world.succession.SuccessionSettings;
 import com.swishhyy.artificialsovereignty.network.AdminPage;
 import com.swishhyy.artificialsovereignty.network.AdminView;
 import com.swishhyy.artificialsovereignty.world.CitizenState;
@@ -47,10 +51,18 @@ class AdminPanelTest {
         @Override public float tickRate() { return 20f; }
         @Override public String providerHealth(ModConfiguration.King king) { return "primary ok\nno fallback configured"; }
         @Override public String performanceReport() { return "Artificial Sovereignty performance:\nServer MSPT avg 1.00"; }
-        @Override public String inventory(String uuid) {
+        @Override public Map<String, String> citizenEntity(String uuid) {
             inventoryLookups.add(uuid);
-            return uuid.endsWith("0") ? null : "{minecraft:bread=3}";
+            return uuid.endsWith("0") ? null : Map.of("name", "Farmer", "health", "20.0/20.0", "equipment", "none",
+                "inventory", "{minecraft:bread=3}");
         }
+        @Override public Map<String, String> civilization(String kingId) { return Map.of("food", "bread 3"); }
+        @Override public ProviderSettings providerSettings() { return ProviderSettings.defaults(); }
+        @Override public boolean environmentVariableSet(String name) { return true; }
+        @Override public long providerDay() { return 0; }
+        @Override public SuccessionSettings succession(String kingId) { return SuccessionSettings.defaults(); }
+        @Override public Map<String, Map<String, String>> settingsFiles() { return Map.of("housing", Map.of("roofHeight", "4")); }
+        @Override public WorldAccessSettings worldAccess() { return WorldAccessSettings.defaults(); }
     }
 
     private static ModConfiguration.King king(String id, boolean enabled, String endpoint) {
@@ -59,21 +71,21 @@ class AdminPanelTest {
     }
 
     private static AdminView build(FakeWorld world, String page, String king, int offset, String text, String category) {
-        return AdminSnapshotBuilder.build(AdminQuery.of(page, king, offset, text, category), world);
+        return AdminSnapshotBuilder.build(AdminQuery.of(page, king, offset, text, category, "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY), world);
     }
 
     @Test
     void queryValidationRejectsOutOfBoundsFields() {
-        var query = AdminQuery.of("journal", "king_1", 20, " spawn ", "visitor");
+        var query = AdminQuery.of("journal", "king_1", 20, " spawn ", "visitor", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY);
         assertEquals(AdminPage.JOURNAL, query.page());
         assertEquals("spawn", query.text());
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("admin", "", 0, "", ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "../etc", 0, "", ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", -1, "", ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", AdminQuery.MAX_OFFSET + 1, "", ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "x".repeat(AdminQuery.MAX_TEXT_CHARS + 1), ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "a\u0000b", ""));
-        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "", "spawn; drop"));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("admin", "", 0, "", "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "../etc", 0, "", "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", -1, "", "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", AdminQuery.MAX_OFFSET + 1, "", "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "x".repeat(AdminQuery.MAX_TEXT_CHARS + 1), "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "a\u0000b", "", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
+        assertThrows(IllegalArgumentException.class, () -> AdminQuery.of("kings", "", 0, "", "spawn; drop", "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY));
     }
 
     @Test
@@ -91,23 +103,28 @@ class AdminPanelTest {
     }
 
     @Test
-    void journalParsesNewestFirstAndFiltersServerSide() {
-        String history = "\nspawn: King entered the world\nvisitor: Steve entered territory\ncontinued line"
-            + "\ndiplomacy: north sent STEVE a note";
-        var entries = JournalEntries.parse(history);
-        assertEquals(3, entries.size());
+    void journalReadsRememberedEventsNewestFirstAndFiltersServerSide() {
+        var memory = new KingdomMemory();
+        memory.record(1, "spawn", "King entered the world");
+        memory.record(2, "visitor", "Steve entered territory");
+        memory.record(3, "diplomacy", "north sent STEVE a note");
+        var entries = JournalEntries.of(memory.events());
+        assertEquals(3, entries.size(), "notable events kept in both logs are listed once");
         assertEquals("diplomacy", entries.getFirst().category());
-        assertEquals("Steve entered territory continued line", entries.get(1).summary());
-        assertEquals(2, JournalEntries.filter(entries, "steve", "").size());
-        assertEquals(1, JournalEntries.filter(entries, "steve", "visitor").size());
+        assertEquals(2, JournalEntries.filter(entries, filter("steve", "")).size());
+        assertEquals(1, JournalEntries.filter(entries, filter("steve", "visitor")).size());
         assertEquals(List.of("diplomacy", "spawn", "visitor"), JournalEntries.categories(entries));
+    }
+
+    private static JournalEntries.Filter filter(String text, String category) {
+        return new JournalEntries.Filter(text, category, "", "", AdminQuery.NO_DAY, AdminQuery.NO_DAY);
     }
 
     @Test
     void oversizedViewsDropTrailingRowsToFitThePayload() {
         var rows = new ArrayList<AdminView.Row>();
         for (int i = 0; i < 200; i++) rows.add(new AdminView.Row("r" + i, "row " + i, Map.of("text", "y".repeat(300)), Map.of()));
-        var view = new AdminView("citizens", "k", List.of("k"), 40, 500, rows, List.of(), Map.of());
+        var view = new AdminView("citizens", "k", "", List.of("k"), 40, 500, rows, List.of(), Map.of());
         String json = AdminPages.toJson(view);
         assertTrue(json.length() <= AdminPages.MAX_JSON_CHARS);
         var parsed = new Gson().fromJson(json, AdminView.class).normalized();
@@ -177,7 +194,9 @@ class AdminPanelTest {
     void dashboardJournalPerformanceAndSettingsPagesAreBuilt() {
         var world = new FakeWorld(king("north", true, ""));
         var state = new KingdomState();
-        state.history = "spawn: King entered\nvisitor: Alex entered territory\nvisitor: Steve entered territory";
+        state.eventMemory().record(1, "spawn", "King entered");
+        state.eventMemory().record(2, "visitor", "Alex entered territory");
+        state.eventMemory().record(3, "visitor", "Steve entered territory");
         world.kingdoms.put("north", state);
         var dashboard = build(world, "dashboard", "", 0, "", "");
         var overview = dashboard.rows().getFirst().fields();
@@ -197,6 +216,8 @@ class AdminPanelTest {
         assertEquals(Map.of(), build(world, "kings", "", 0, "", "").settings());
         assertTrue(settings.get("limits").containsKey("maxTotalVillagers"));
         assertFalse(settings.get("world").containsKey("protectedAreas"));
+        assertEquals("4", settings.get("housing").get("roofHeight"));
+        assertEquals("all", settings.get(AdminSnapshotBuilder.DIMENSIONS).get("allowedDimensions"));
     }
 
     @Test

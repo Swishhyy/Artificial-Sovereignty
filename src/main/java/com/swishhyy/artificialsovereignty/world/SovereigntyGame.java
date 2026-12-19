@@ -227,6 +227,7 @@ public final class SovereigntyGame {
     Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
 
     ProviderGateway providers() { return providers; }
+    SuccessionSettings successionSettings() { return successionSettings; }
 
     void reloadConfiguration() {
         // Load every file before applying any, so one invalid file leaves all settings unchanged.
@@ -327,7 +328,8 @@ public final class SovereigntyGame {
             || !adminRequests.allow(player.getUUID(), server.getTickCount())) return;
         AdminQuery query;
         try {
-            query = AdminQuery.of(request.page(), request.king(), request.offset(), request.text(), request.category());
+            query = AdminQuery.of(request.page(), request.king(), request.offset(), request.text(), request.category(),
+                request.subject(), request.importance(), request.fromDay(), request.toDay());
         } catch (IllegalArgumentException invalid) {
             player.sendSystemMessage(Component.literal("Panel request rejected: " + invalid.getMessage()));
             return;
@@ -336,19 +338,7 @@ public final class SovereigntyGame {
     }
 
     private AdminWorld adminWorld(MinecraftServer server) {
-        return new AdminWorld() {
-            @Override public ModConfiguration configuration() { return config; }
-            @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
-            @Override public int population() { return SovereigntyGame.this.population(); }
-            @Override public long[] serverTickNanos() { return server.getTickTimesNanos(); }
-            @Override public float tickRate() { return server.tickRateManager().tickrate(); }
-            @Override public String providerHealth(ModConfiguration.King king) { return providers.healthReport(king); }
-            @Override public String performanceReport() { return SovereigntyGame.this.performanceReport(server); }
-            @Override public String inventory(String uuid) {
-                Villager villager = villagerEntity(server, uuid);
-                return villager == null ? null : WorldActions.describe(villager.getInventory());
-            }
-        };
+        return new GameAdminWorld(this, server);
     }
 
     String status() {
@@ -646,7 +636,7 @@ public final class SovereigntyGame {
         }
     }
 
-    private int population() {
+    int population() {
         return kingdoms.values().stream().mapToInt(k -> k.workers.size() + (k.kingUuid == null ? 0 : 1)).sum();
     }
 

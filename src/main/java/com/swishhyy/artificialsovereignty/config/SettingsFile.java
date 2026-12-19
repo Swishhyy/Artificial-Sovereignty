@@ -63,7 +63,8 @@ public final class SettingsFile {
                 return created;
             }
             var migrated = ConfigVersions.migrate(JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)));
-            T loaded = GSON.fromJson(migrated.tree(), type);
+            // Read from text, not the tree: the tree reader would silently truncate 1.5 into an int field.
+            T loaded = GSON.fromJson(GSON.toJson(migrated.tree()), type);
             if (loaded == null) throw new IllegalArgumentException("Empty settings");
             loaded.validate();
             if (migrated.changed()) upgrade(file, migrated);

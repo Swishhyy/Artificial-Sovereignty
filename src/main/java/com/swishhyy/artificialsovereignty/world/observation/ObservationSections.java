@@ -51,6 +51,17 @@ public final class ObservationSections {
         SECTIONS.add(new Section(label, maxCharacters, renderer));
     }
 
+    /** The same non-empty, truncated sections by label, in order, for the operator panel. */
+    public static java.util.Map<String, String> labelled(ObservationContext context) {
+        var sections = new java.util.LinkedHashMap<String, String>();
+        for (Section section : SECTIONS) {
+            String value = section.renderer().apply(context);
+            if (value == null || value.isBlank()) continue;
+            sections.put(section.label(), value.length() > section.maxCharacters() ? value.substring(0, section.maxCharacters()) : value);
+        }
+        return sections;
+    }
+
     /** Rendered as "; label: text" pairs; empty sections are omitted. */
     public static String render(ObservationContext context) {
         StringBuilder text = new StringBuilder();

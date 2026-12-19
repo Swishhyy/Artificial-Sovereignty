@@ -43,6 +43,11 @@ public final class TemplateHistory {
         history.set(0, new Version(revision, history.getFirst().machine()));
     }
 
+    /** Kept versions of a template, oldest first; empty when it has no recorded history. */
+    public List<Version> versions(String id) {
+        return List.copyOf(versions().getOrDefault(id, List.of()));
+    }
+
     public void forget(String id) {
         versions().remove(id);
     }

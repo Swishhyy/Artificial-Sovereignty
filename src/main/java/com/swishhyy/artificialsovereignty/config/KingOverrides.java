@@ -80,7 +80,8 @@ public record KingOverrides(Map<String, Map<String, JsonObject>> kings) implemen
                     + "' is not a single-value setting of " + section);
             merged.add(field.getKey(), field.getValue());
         }
-        T resolved = GSON.fromJson(merged, type);
+        // Read from text, not the tree: the tree reader would silently truncate 1.5 into an int field.
+        T resolved = GSON.fromJson(GSON.toJson(merged), type);
         try {
             resolved.validate();
         } catch (IllegalArgumentException invalid) {

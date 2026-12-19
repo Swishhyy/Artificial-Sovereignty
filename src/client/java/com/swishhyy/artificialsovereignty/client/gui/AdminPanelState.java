@@ -20,12 +20,21 @@ public final class AdminPanelState {
     private static final int REQUEST_SPACING_TICKS = AdminRequestLimiter.MIN_INTERVAL_TICKS + 2;
     /** A reply older than this no longer counts as answering a request, so a later unsolicited view opens the panel. */
     private static final long REPLY_WINDOW_MILLIS = 5_000;
+    /** Day filter value meaning "no bound", as the server expects. */
+    public static final int NO_DAY = -1;
+    /** Journal importance filters in cycling order; empty means all. */
+    public static final String[] IMPORTANCE = {"", "important", "critical", "notable", "routine"};
 
     private static final Map<AdminPage, AdminView> VIEWS = new EnumMap<>(AdminPage.class);
     private static AdminPage tab = AdminPage.DASHBOARD;
     private static String king = "";
     private static String journalText = "";
     private static String journalCategory = "";
+    private static String journalCitizen = "";
+    private static String journalImportance = "";
+    private static int journalFromDay = NO_DAY;
+    private static int journalToDay = NO_DAY;
+    private static String template = "";
     private static int autoRefreshIndex;
     private static AdminRequest queued;
     private static int ticksSinceSend = REQUEST_SPACING_TICKS;
@@ -52,13 +61,32 @@ public final class AdminPanelState {
     public static void journalText(String text) { journalText = text; }
     public static String journalCategory() { return journalCategory; }
     public static void journalCategory(String category) { journalCategory = category; }
+    public static String journalCitizen() { return journalCitizen; }
+    public static void journalCitizen(String uuid) { journalCitizen = uuid; }
+    public static String journalImportance() { return journalImportance; }
+    public static void cycleJournalImportance() {
+        int index = java.util.Arrays.asList(IMPORTANCE).indexOf(journalImportance);
+        journalImportance = IMPORTANCE[(index + 1) % IMPORTANCE.length];
+    }
+    public static int journalFromDay() { return journalFromDay; }
+    public static int journalToDay() { return journalToDay; }
+    /** Sets the day range; blank or unparsable text clears that bound. */
+    public static void journalDays(String from, String to) {
+        journalFromDay = day(from);
+        journalToDay = day(to);
+    }
+    /** Template drawn as a graph on the Templates tab, or empty for the template list. */
+    public static String template() { return template; }
+    public static void template(String id) { template = id; }
     public static int autoRefreshSeconds() { return AUTO_REFRESH_SECONDS[autoRefreshIndex]; }
     public static void cycleAutoRefresh() { autoRefreshIndex = (autoRefreshIndex + 1) % AUTO_REFRESH_SECONDS.length; }
 
     /** Asks for the current tab from {@code offset}; sent at once or on the next allowed tick. */
     public static void request(int offset) {
         boolean journal = tab == AdminPage.JOURNAL;
-        queued = new AdminRequest(tab.wireName(), king, offset, journal ? journalText : "", journal ? journalCategory : "");
+        String subject = journal ? journalCitizen : tab == AdminPage.TEMPLATES ? template : "";
+        queued = new AdminRequest(tab.wireName(), king, offset, journal ? journalText : "", journal ? journalCategory : "",
+            subject, journal ? journalImportance : "", journal ? journalFromDay : NO_DAY, journal ? journalToDay : NO_DAY);
         ticksSinceRefresh = 0;
         flush();
     }
@@ -73,6 +101,15 @@ public final class AdminPanelState {
             request(current == null ? 0 : current.offset());
         }
         flush();
+    }
+
+    private static int day(String text) {
+        try {
+            int day = Integer.parseInt(text.strip());
+            return day < 0 ? NO_DAY : day;
+        } catch (NumberFormatException blank) {
+            return NO_DAY;
+        }
     }
 
     private static void flush() {

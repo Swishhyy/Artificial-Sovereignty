@@ -67,14 +67,14 @@ final class SovereigntyCommands {
                     .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
                         if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                         try {
-                            var next = game.configuration().editGlobal(StringArgumentType.getString(ctx, "scope"),
+                            AdminCommands.editSetting(game, StringArgumentType.getString(ctx, "scope"),
                                 StringArgumentType.getString(ctx, "field"), StringArgumentType.getString(ctx, "value"));
-                            game.updateConfiguration(next);
                             ctx.getSource().sendSuccess(() -> Component.literal("Settings saved."), false);
                             if (ctx.getSource().getPlayer() != null) game.panel(ctx.getSource().getServer(), ctx.getSource().getPlayer());
                             return 1;
                         } catch (Exception e) {
-                            ctx.getSource().sendFailure(Component.literal("Invalid setting: " + safe(e.getMessage(), 160)));
+                            ctx.getSource().sendFailure(Component.literal("Invalid setting: " + safe(
+                                com.swishhyy.artificialsovereignty.config.SettingsFile.reason(e), 160)));
                             return 0;
                         }
                     })))))
@@ -143,6 +143,7 @@ final class SovereigntyCommands {
                 }))
             ));
         KingdomCommand.register(game);
+        AdminCommands.register(game);
     }
 
 }
