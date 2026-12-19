@@ -35,6 +35,8 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::blueprintMaterials);
         register("storage", com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation.MAX_STORAGE_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.construction.ConstructionObservation::storage);
+        register("housing", 1200, context -> context.kingdom().housing().render(context.kingdom().workers));
+        register("citizen condition", 900, context -> context.kingdom().housing().conditions);
     }
 
     private ObservationSections() {}

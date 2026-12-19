@@ -39,6 +39,10 @@ public final class CitizenState {
     public String taskId;
     /** Melee cooldown, aiming and guard/patrol progress of military primitives. */
     public transient com.swishhyy.artificialsovereignty.world.military.CombatState combat;
+    /** Game day of the last completed sleep primitive; -1 until the housing check first sees the citizen. */
+    public long lastSleptDay = -1;
+    /** Successful actions per template, when housing.json enables characteristics; null otherwise. */
+    public Map<String, Integer> experience;
 
     public void assign(String template) {
         assign(template, null);

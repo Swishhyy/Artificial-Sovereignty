@@ -93,5 +93,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction() {
         if (construction == null) construction = new com.swishhyy.artificialsovereignty.construction.ConstructionRecords();
         return construction;
+    /** Bed census and housing problems; null in saves made before housing checks existed. */
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing;
+
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing() {
+        if (housing == null) housing = new com.swishhyy.artificialsovereignty.world.housing.HousingRecord();
+        return housing;
     }
 }

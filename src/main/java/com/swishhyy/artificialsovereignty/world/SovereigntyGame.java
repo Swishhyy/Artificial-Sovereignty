@@ -25,6 +25,8 @@ import com.swishhyy.artificialsovereignty.performance.SimulationTier;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import com.swishhyy.artificialsovereignty.world.housing.Housing;
+import com.swishhyy.artificialsovereignty.world.housing.HousingSettings;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationSections;
 import com.swishhyy.artificialsovereignty.world.succession.Succession;
@@ -55,7 +57,6 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -128,6 +129,7 @@ public final class SovereigntyGame {
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
     private final PerformanceMonitor performance;
+    private final Housing housing;
     /** Last dimension each managed entity was found in; only a search hint, never evidence of death. */
     private final Map<UUID, ResourceKey<Level>> entityLevels = new HashMap<>();
     private final AsyncStateWriter stateWriter = new AsyncStateWriter(
@@ -139,6 +141,7 @@ public final class SovereigntyGame {
         this.config = config;
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
+        this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
     }
 
@@ -208,9 +211,11 @@ public final class SovereigntyGame {
         var performanceSettings = PerformanceSettings.load(configDirectory);
         var providerSettings = ProviderSettings.load(configDirectory);
         var succession = SuccessionSettings.load(configDirectory);
+        var housingSettings = HousingSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
+        housing.apply(housingSettings);
         providers.configure(providerSettings);
         invalidatePendingDecisions();
     }
@@ -472,6 +477,7 @@ public final class SovereigntyGame {
             }
             reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
             if (!king.isAlive() || state.kingUuid == null) continue;
+            if (housing.due(server.getTickCount())) checkHousing(server, settings.id(), state, king);
             if (state.startingRecruitRemaining > 0 && state.startingRecruitAttempts > 0) {
                 state.startingRecruitAttempts--;
                 if (recruit(server, settings.id())) state.startingRecruitRemaining--;
@@ -562,6 +568,7 @@ public final class SovereigntyGame {
                     citizen.actionTicks++;
                     var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
                         : SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
+                    if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
                         if (result == BehaviorInterpreter.Outcome.FAILURE && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
@@ -577,7 +584,8 @@ public final class SovereigntyGame {
                     return SovereigntyGame.this.perform(server, settings, state, citizen, villager, "check_condition", condition)
                         == BehaviorInterpreter.Outcome.SUCCESS;
                 }
-            }, Math.min(8, config.limits().maxBehaviorStepsPerTick()), server.getTickCount(), TemplateLifecycle.report(state, machine.id()));
+            }, housing.steps(server, state, citizen, Math.min(8, config.limits().maxBehaviorStepsPerTick()), config.limits().maxBehaviorStepsPerTick()),
+                server.getTickCount(), TemplateLifecycle.report(state, machine.id()));
             var notices = citizen.interpreter.drainNotices();
             // Same throttle as action failures so a misbehaving template cannot flood the King's event log.
             if (!notices.isEmpty() && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
@@ -877,39 +885,23 @@ public final class SovereigntyGame {
     }
 
     private BlockPos availableBed(Villager king, KingdomState state) {
-        var used = new java.util.HashSet<String>();
-        for (var kingdom : kingdoms.values()) {
-            var sovereign = kingdom.kingBehavior;
-            if (sovereign.bed != null && dimension((ServerLevel) king.level()).equals(sovereign.bedDimension))
-                used.add(sovereign.bed);
-            for (CitizenState worker : kingdom.workers)
-                if (worker.bed != null && (worker.bedDimension == null || worker.bedDimension.equals(dimension((ServerLevel) king.level())))) used.add(worker.bed);
-        }
-        BlockPos center = king.blockPosition();
         // The King only recruits around its actual location and may not fabricate housing.
-        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-12, -5, -12),
-                center.offset(12, 5, 12))) {
-            BlockPos pos = probe.immutable();
-            if (!((ServerLevel) king.level()).hasChunkAt(pos)) continue;
-            var block = king.level().getBlockState(pos);
-            if (!(block.getBlock() instanceof BedBlock) || !block.hasProperty(BedBlock.PART)
-                    || block.getValue(BedBlock.PART) != BedPart.FOOT
-                    || (config.rules().requireDedicatedBed() && used.contains(Long.toString(pos.asLong())))) continue;
-            if (king.level().getBrightness(LightLayer.BLOCK, pos) < config.rules().minimumBedLight()) continue;
-            BlockPos head = pos.relative(block.getValue(BedBlock.FACING));
-            if (!((ServerLevel) king.level()).hasChunkAt(head)
-                || !(king.level().getBlockState(head).getBlock() instanceof BedBlock)) continue;
-            if (config.rules().requireSafeBed()
-                    && (!king.level().getBlockState(pos.above()).isAir()
-                    || !king.level().getBlockState(head.above()).isAir()
-                    || !king.level().getBlockState(pos.below()).isSolid()
-                    || !king.level().getBlockState(head.below()).isSolid()
-                    || block.getValue(BedBlock.OCCUPIED)
-                    || king.level().getBlockState(head).getValue(BedBlock.OCCUPIED))) continue;
-            if (!mayEdit(state, (ServerLevel) king.level(), pos)) continue;
-            return pos;
-        }
-        return null;
+        ServerLevel level = (ServerLevel) king.level();
+        return housing.findBed(level, king.blockPosition(), config.rules(), Housing.reservations(config.rules(), kingdoms.values()),
+            pos -> mayEdit(state, level, pos));
+    }
+
+    private void checkHousing(MinecraftServer server, String id, KingdomState state, Villager king) {
+        housing.check(server, state, config.rules(), king, kingdoms.values(), new Housing.KingdomAccess() {
+            @Override public boolean inClaim(ServerLevel level, BlockPos pos) { return SovereigntyGame.this.inClaim(state, level, pos); }
+            @Override public boolean mayHouse(ServerLevel level, BlockPos pos) { return mayEdit(state, level, pos); }
+            @Override public Villager loaded(String uuid) { return villagerEntity(server, uuid); }
+            @Override public void event(String category, String summary) {
+                appendEvent(server, id, category, summary);
+                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+                upkeepChanged = true;
+            }
+        });
     }
 
     private BehaviorInterpreter.Outcome perform(MinecraftServer server, ModConfiguration.King settings,

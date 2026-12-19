@@ -487,6 +487,7 @@ final class WorldActions {
         if (actor.isSleeping()) {
             if (citizen.actionTicks < 20) return Outcome.RUNNING;
             actor.stopSleeping();
+            citizen.lastSleptDay = level.getServer().overworld().getGameTime() / 24000L;
             return Outcome.SUCCESS;
         }
         return actor.startSleeping(head) ? Outcome.RUNNING : Outcome.FAILURE;
