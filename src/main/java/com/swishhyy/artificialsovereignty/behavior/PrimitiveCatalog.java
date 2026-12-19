@@ -1,0 +1,72 @@
+package com.swishhyy.artificialsovereignty.behavior;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The single list of behavior primitives a King may use, with the reference text the King reads.
+ * Validation and the prompt both derive from this list so they cannot drift apart.
+ * Deliberately free of Minecraft classes so it stays unit-testable.
+ */
+public final class PrimitiveCatalog {
+    private static final Map<String, String> PRIMITIVES = new LinkedHashMap<>();
+
+    static {
+        add("observe", "scan nearby blocks and inventory, report facts.");
+        add("find_block", "block ID, radius 1–16, optional mature=true for crops; remembers position.");
+        add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
+            + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
+        add("furnace", "remembered furnace or x,y,z, item ID and operation input, fuel or collect.\n"
+            + "  Each step moves one item. Collect waits for the named output. Vanilla furnace time applies.");
+        add("harvest", "remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,\n"
+            + "  reserve one seed to replant and carry the drops. Overflow falls at the crop.");
+        add("trade", "king and offer IDs. Approach the other King first and carry payment.\n"
+            + "  Publish or replace all standing offers using \"offers\":{\"sale\":{\"give\":\"bread\",\"quantity\":1,\"receive\":\"wheat\",\"price\":3}}.\n"
+            + "  Use {} to withdraw. Both participants must have real goods and space.");
+        add("mine_block", "remembered block or x,y,z; optional block ID verification. Appropriate equipped tool required for hard blocks; produces actual drops.");
+        add("collect_items", "optional item ID, picks up nearby dropped items physically.");
+        add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
+            + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
+        add("craft", "item ID (see recipe reference); consumes physical materials, nearby crafting table for larger recipes.\n"
+            + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
+            + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
+            + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
+        add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
+            + "  Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors.");
+        add("transfer_items", "item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.");
+        add("equip", "item ID, equips from inventory into empty main hand.");
+        add("unequip", "return the main hand item to inventory.");
+        add("build", "blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,\n"
+            + "  x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.");
+        add("eat", "consume bread and recover.");
+        add("sleep", "travel to assigned safe bed.");
+        add("attack", "optional target name; only permitted hostile targets; approaches and attacks in melee.");
+        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).");
+        add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
+        add("send_message", "text, optionally king=destination; communication can require travel.");
+        add("wait", "ticks 20–2400.");
+    }
+
+    private PrimitiveCatalog() {}
+
+    private static void add(String name, String reference) {
+        if (PRIMITIVES.put(name, reference) != null) throw new IllegalStateException("Duplicate primitive " + name);
+    }
+
+    public static Set<String> names() {
+        return Collections.unmodifiableSet(PRIMITIVES.keySet());
+    }
+
+    public static boolean contains(String name) {
+        return PRIMITIVES.containsKey(name);
+    }
+
+    /** Reference lines for the King's system prompt, one bullet per primitive. */
+    public static String reference() {
+        StringBuilder text = new StringBuilder();
+        PRIMITIVES.forEach((name, reference) -> text.append("- ").append(name).append(": ").append(reference).append('\n'));
+        return text.toString();
+    }
+}

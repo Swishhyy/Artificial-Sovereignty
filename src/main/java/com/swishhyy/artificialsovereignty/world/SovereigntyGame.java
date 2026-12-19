@@ -15,6 +15,9 @@ import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingPrompt;
 import com.swishhyy.artificialsovereignty.llm.RequestBudget;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
+import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.world.entity.LivingEntity;
@@ -153,6 +156,7 @@ public final class SovereigntyGame {
 
     ModConfiguration configuration() { return config; }
     KingdomState kingdom(String id) { return kingdoms.get(id); }
+    Map<String, KingdomState> kingdoms() { return java.util.Collections.unmodifiableMap(kingdoms); }
 
     void reloadConfiguration() {
         config = ModConfiguration.load(configDirectory);
@@ -179,13 +183,17 @@ public final class SovereigntyGame {
         lastSavedTick = 0;
         kingdoms = new HashMap<>();
         stateFile = server.getWorldPath(LevelResource.ROOT).resolve("data/artificial-sovereignty.json");
+        String recovery;
         try {
-            kingdoms = WorldStateStore.load(stateFile);
+            var loaded = WorldStateStore.load(stateFile, System.currentTimeMillis());
+            kingdoms = loaded.kingdoms();
+            recovery = loaded.recovery();
         } catch (IOException | RuntimeException exception) {
-            ArtificialSovereignty.LOGGER.error("Could not load world King state; refusing to overwrite it.", exception);
+            ArtificialSovereignty.LOGGER.error("Could not load world King state; the mod is inactive for this world and will not overwrite it.", exception);
             stateFile = null;
             return;
         }
+        if (recovery != null) ArtificialSovereignty.LOGGER.error("Artificial Sovereignty recovered world state: {}", recovery);
         for (var king : config.kings()) kingdoms.computeIfAbsent(king.id(), unused -> new KingdomState());
         for (var state : kingdoms.values()) {
             state.nextReviewTick = 100;
@@ -194,6 +202,7 @@ public final class SovereigntyGame {
             if (state.generation < 1) state.generation = 1;
         }
         indexEntities();
+        if (recovery != null) for (String id : kingdoms.keySet()) appendEvent(server, id, "state_recovered", recovery);
     }
 
     int panel(MinecraftServer server, ServerPlayer player) {
@@ -817,13 +826,21 @@ public final class SovereigntyGame {
                 subordinate.assign(template);
                 yield BehaviorInterpreter.Outcome.SUCCESS;
             }
-            default -> worldAction(server, settings, state, worker, villager, action, args);
+            default -> {
+                WorldAction extension = ActionRegistry.get(action);
+                if (extension == null) yield worldAction(server, settings, state, worker, villager, action, args);
+                try {
+                    yield extension.perform(actionContext(server, settings, state, worker, villager), args);
+                } catch (IllegalArgumentException invalidArguments) {
+                    yield BehaviorInterpreter.Outcome.FAILURE;
+                }
+            }
         };
     }
 
-    private BehaviorInterpreter.Outcome worldAction(MinecraftServer server, ModConfiguration.King settings,
-            KingdomState state, CitizenState worker, Villager villager, String action, Map<String, String> args) {
-        return new WorldActions(villager, worker, kingEntity(server, state),
+    private ActionContext actionContext(MinecraftServer server, ModConfiguration.King settings,
+                                        KingdomState state, CitizenState worker, Villager villager) {
+        return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos),
             entity -> mayAttack(state, entity),
             summary -> {
@@ -831,7 +848,14 @@ public final class SovereigntyGame {
                     worker.lastObservation = server.getTickCount();
                     appendEvent(server, settings.id(), "observation", summary);
                 }
-            }, state.blueprints).perform(action, args);
+            });
+    }
+
+    private BehaviorInterpreter.Outcome worldAction(MinecraftServer server, ModConfiguration.King settings,
+            KingdomState state, CitizenState worker, Villager villager, String action, Map<String, String> args) {
+        var context = actionContext(server, settings, state, worker, villager);
+        return new WorldActions(villager, worker, context.king(), context.mayEdit(), context.mayAttack(),
+            context.report(), state.blueprints).perform(action, args);
     }
 
     private static int boundedInt(String input, int fallback, int minimum, int maximum) {
@@ -950,7 +974,7 @@ public final class SovereigntyGame {
     void save() {
         if (stateFile == null) return;
         try {
-            WorldStateStore.save(stateFile, kingdoms);
+            WorldStateStore.save(stateFile, kingdoms, System.currentTimeMillis());
         } catch (IOException exception) {
             ArtificialSovereignty.LOGGER.error("Failed saving civilization state", exception);
         }

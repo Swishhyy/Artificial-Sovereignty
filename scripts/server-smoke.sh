@@ -5,8 +5,10 @@ if [ -e smoke-run ]; then echo "Refusing to overwrite smoke-run; remove or renam
 mkdir -p smoke-run/config/artificial-sovereignty
 printf 'eula=true\n' > smoke-run/eula.txt
 printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains","structure_overrides":[],"features":false,"lakes":false}\n' > smoke-run/server.properties
-python3 - <<'PY'
-import http.server, json, pathlib, queue, socket, struct, subprocess, threading, time
+PYTHON=python3
+if ! python3 -c 1 >/dev/null 2>&1; then PYTHON=python; fi
+"$PYTHON" - <<'PY'
+import http.server, json, os, pathlib, queue, socket, struct, subprocess, threading, time
 
 run = pathlib.Path("smoke-run")
 config = {
@@ -79,16 +81,23 @@ def command(cmd):
         return packet(s,12,2,cmd)[1]
 
 def launch():
-    p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+    gradle = str(pathlib.Path("gradlew.bat").resolve()) if os.name == "nt" else "./gradlew"
+    p = subprocess.Popen([gradle,"runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
+                         start_new_session=True)
     q=queue.Queue()
     def read():
-        with (run/"smoke.log").open("a") as f:
+        with (run/"smoke.log").open("a", encoding="utf-8") as f:
             for line in p.stdout:
                 print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
         q.put(None)
     threading.Thread(target=read,daemon=True).start()
     return p,q
+
+def saved():
+    data = json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    assert data["formatVersion"] >= 2
+    return data["kingdoms"]
 
 def ready():
     deadline=time.monotonic()+180
@@ -139,7 +148,7 @@ try:
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0
-    snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    snapshot=saved()
     assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
     assert "smoke_craft" in snapshot["smoke"]["templates"]
     assert snapshot["smoke"]["reports"]["smoke_craft"]["successes"] >= 8
@@ -162,7 +171,7 @@ try:
     command("stop")
     p.wait(timeout=60)
     assert p.returncode == 0
-    restored=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    restored=saved()
     for name in ("smoke","rival"):
         assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
         assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
@@ -190,7 +199,7 @@ try:
     command("stop")
     p.wait(timeout=60)
     assert p.returncode == 0
-    final=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    final=saved()
     heir=final["smoke"]
     assert heir["generation"] == 2 and heir["kingUuid"] == restored["smoke"]["workers"][0]["uuid"]
     assert not heir["workers"] and not heir["objective"] and not heir["memory"]
@@ -201,6 +210,9 @@ try:
 finally:
     mock.shutdown()
     if p.poll() is None:
-        import os,signal
-        os.killpg(p.pid,signal.SIGTERM)
+        if os.name == "nt":
+            subprocess.run(["taskkill","/F","/T","/PID",str(p.pid)])
+        else:
+            import signal
+            os.killpg(p.pid,signal.SIGTERM)
 PY

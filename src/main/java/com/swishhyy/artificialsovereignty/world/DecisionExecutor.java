@@ -10,6 +10,9 @@ import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
+import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,18 +37,27 @@ final class DecisionExecutor {
                 throw new IllegalArgumentException("Template limit reached");
             if (blueprint != null && state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
                 throw new IllegalArgumentException("Blueprint limit reached");
+            java.util.Map<String, Barter> validatedOffers = null;
             if (response.has("offers")) {
                 var offers = response.getAsJsonObject("offers");
                 if (offers.size() > 12) throw new IllegalArgumentException("Too many offers");
-                var validated = new java.util.LinkedHashMap<String, Barter>();
+                validatedOffers = new java.util.LinkedHashMap<>();
                 for (var entry : offers.entrySet()) {
                     if (!entry.getKey().matches("[a-z0-9_-]{1,32}")) throw new IllegalArgumentException("Invalid offer ID");
                     Barter offer = GSON.fromJson(entry.getValue(), Barter.class);
                     offer.validate();
-                    validated.put(entry.getKey(), offer);
+                    validatedOffers.put(entry.getKey(), offer);
                 }
-                state.offers = validated;
             }
+            // Every extension field is prepared before anything is mutated, so one bad field rejects the whole decision.
+            var context = new DecisionContext(server, game.configuration(), settings, state, game.kingdoms(),
+                (id, category, summary) -> game.appendEvent(server, id, category, summary));
+            var appliers = new java.util.ArrayList<Runnable>();
+            for (var entry : response.entrySet()) {
+                DecisionHandler handler = DecisionHandlers.get(entry.getKey());
+                if (handler != null) appliers.add(handler.prepare(context, entry.getValue()));
+            }
+            if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
                 StringBuilder notes = new StringBuilder();
                 for (var query : response.getAsJsonArray("knowledge")) {
@@ -115,6 +127,7 @@ final class DecisionExecutor {
                     if (state.templates.containsKey(template)) state.workers.getLast().assign(template);
                 }
             }
+            appliers.forEach(Runnable::run);
             if (response.has("message") && response.get("message").isJsonPrimitive()) {
                 String speech = safe(response.get("message").getAsString(), 200);
                 if (!speech.isBlank()) {
