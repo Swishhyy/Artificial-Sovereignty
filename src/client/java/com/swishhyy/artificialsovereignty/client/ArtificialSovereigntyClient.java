@@ -36,6 +36,8 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
                 context.client().setScreenAndShow(new SovereigntyScreen());
         });
         ClientPlayNetworking.registerGlobalReceiver(AppearancePayload.TYPE, (payload, context) -> AppearanceBook.accept(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.swishhyy.artificialsovereignty.network.AppearanceDetailPayload.TYPE,
+            (payload, context) -> AppearanceBook.accept(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             AppearanceBook.clear();
             CitizenAppearance.clear();

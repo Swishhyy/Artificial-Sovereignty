@@ -45,6 +45,7 @@ public final class ObservationSections {
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
         register("citizens abroad", com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.dimensions.ExpeditionObservation::render);
+        register("citizen names", 600, com.swishhyy.artificialsovereignty.world.identity.CitizenNamesObservation::render);
         register("ender eye bearings", 600, context -> context.kingdom().eyeBearings == null ? null
             : context.kingdom().eyeBearings.render(context.day()));
     }

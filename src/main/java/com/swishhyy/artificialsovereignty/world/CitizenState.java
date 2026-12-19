@@ -46,6 +46,8 @@ public final class CitizenState {
     /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
     public transient String portalDeparture;
     public transient Long portalBlock;
+    /** Personal name the King gave this citizen; null when none (and in older saves). */
+    public String givenName;
 
     public void assign(String template) {
         assign(template, null);

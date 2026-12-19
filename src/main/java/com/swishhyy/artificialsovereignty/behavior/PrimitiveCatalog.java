@@ -116,6 +116,11 @@ public final class PrimitiveCatalog {
             + "  travel/explore stand near the walker's own height under the nether roof and skip End void; explore also records\n"
             + "  structure blocks (fortress, bastion, end_portal_frame, end_city, spawner, ruined_portal). The End is one-way until its\n"
             + "  exit portal is active (after the dragon dies); use_portal ignores end gateways (they stay inside the End).");
+        add("loom_banner", "optional pattern (vanilla loom pattern) and color (dye); without them, the next layer of your identity\n"
+            + "  banner. At a loom (x,y,z or nearest within radius 1-8, default 6), uses one carried dye of that color on a carried banner\n"
+            + "  (max 6 layers); patterns such as creeper, skull, flower, globe need their pattern item carried (not used up).");
+        add("place_banner", "x,y,z or remembered position; places one carried banner (your finished identity banner if you have one,\n"
+            + "  else any; any=true allows any) standing on a floor or hung on a wall beside it. Needs edit rights.");
     }
 
     private PrimitiveCatalog() {}

@@ -14,9 +14,13 @@ public final class IdentityField implements DecisionField {
     @Override public String reference() {
         return "{\"name\":\"<=" + KingdomIdentity.MAX_NAME + " chars\",\"colors\":{\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"},"
             + "\"emblem\":\"<=" + KingdomIdentity.MAX_EMBLEM + " chars\",\"settlementNames\":{\"place_id\":\"name\"},"
-            + "\"citizenNaming\":\"<=" + KingdomIdentity.MAX_CITIZEN_NAMING + " chars\"}. Replaces your whole identity;"
-            + " name and colors are required, the rest optional (at most " + KingdomIdentity.MAX_SETTLEMENTS + " settlement names)."
-            + " Name tags show the name; clothing uses the colors. Purely cosmetic and record-keeping.";
+            + "\"citizenNaming\":\"<=" + KingdomIdentity.MAX_CITIZEN_NAMING + " chars\",\"banner\":{\"base\":\"white\",\"layers\":[{\"pattern\":\"stripe_center\",\"color\":\"red\"}]},"
+            + "\"districts\":{\"market\":{\"name\":\"Market Ward\",\"x\":0,\"z\":0,\"radius\":24}}}. Replaces your whole identity;"
+            + " name and colors are required, the rest optional (at most " + KingdomIdentity.MAX_SETTLEMENTS + " settlement names, "
+            + KingdomIdentity.MAX_DISTRICTS + " districts in your home dimension, " + BannerDesign.MAX_LAYERS + " banner layers using vanilla loom\n"
+            + "  pattern names and dye colors). Name tags show the name; clothing uses the colors; players entering your claim see the\n"
+            + "  name and the district or settlement (a named place within " + SettlementLabels.SETTLEMENT_RADIUS + " blocks). The banner is only a design:\n"
+            + "  loom_banner and place_banner make and raise real ones. Purely cosmetic and record-keeping.";
     }
 
     @Override public void validate(JsonElement value) {

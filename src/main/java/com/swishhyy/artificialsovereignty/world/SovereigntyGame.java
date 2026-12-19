@@ -164,6 +164,8 @@ public final class SovereigntyGame {
         PayloadTypeRegistry.clientboundPlay().register(AdminSnapshot.TYPE, AdminSnapshot.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.AppearancePayload.TYPE,
             com.swishhyy.artificialsovereignty.network.AppearancePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.AppearanceDetailPayload.TYPE,
+            com.swishhyy.artificialsovereignty.network.AppearanceDetailPayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(game.appearance::startTracking);
         PayloadTypeRegistry.serverboundPlay().register(AdminRequest.TYPE, AdminRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(AdminRequest.TYPE,

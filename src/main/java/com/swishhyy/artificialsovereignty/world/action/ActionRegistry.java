@@ -59,6 +59,8 @@ public final class ActionRegistry {
         register("fill_end_portal", new com.swishhyy.artificialsovereignty.world.dimensions.FillEndPortalAction());
         register("use_bucket", new com.swishhyy.artificialsovereignty.world.dimensions.UseBucketAction());
         register("barter_piglin", new com.swishhyy.artificialsovereignty.world.dimensions.BarterPiglinAction());
+        register("loom_banner", new com.swishhyy.artificialsovereignty.world.identity.LoomBannerAction());
+        register("place_banner", new com.swishhyy.artificialsovereignty.world.identity.PlaceBannerAction());
     }
 
     private ActionRegistry() {}

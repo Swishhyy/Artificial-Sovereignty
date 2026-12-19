@@ -14,7 +14,13 @@ public final class NameTags {
     }
 
     public static String citizen(String kingId, KingdomIdentity identity, String title, String uuid) {
-        return "AS " + title + " [" + realm(kingId, identity) + "] " + uuid.substring(0, Math.min(SHORT_UUID, uuid.length()));
+        return citizen(kingId, identity, title, uuid, null);
+    }
+
+    /** With a King-given personal name after the title, e.g. "AS Smith Aldric [Ashen Vale] 01234567". */
+    public static String citizen(String kingId, KingdomIdentity identity, String title, String uuid, String givenName) {
+        return "AS " + title + (givenName == null ? "" : " " + givenName) + " [" + realm(kingId, identity) + "] "
+            + uuid.substring(0, Math.min(SHORT_UUID, uuid.length()));
     }
 
     private static String realm(String kingId, KingdomIdentity identity) {

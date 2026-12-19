@@ -16,7 +16,12 @@ public final class KingdomIdentity {
     public static final int MAX_SETTLEMENT_NAME = 48;
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
     private static final Pattern PLACE = Pattern.compile("[a-z0-9_-]{1,32}");
-    private static final Set<String> KEYS = Set.of("name", "colors", "emblem", "settlementNames", "citizenNaming");
+    public static final int MAX_DISTRICTS = 8;
+    public static final int MIN_DISTRICT_RADIUS = 4;
+    public static final int MAX_DISTRICT_RADIUS = 128;
+    private static final int MAX_COORDINATE = 30_000_000;
+    private static final Set<String> KEYS = Set.of("name", "colors", "emblem", "settlementNames", "citizenNaming", "banner", "districts");
+    private static final Set<String> DISTRICT_KEYS = Set.of("name", "x", "z", "radius");
     private static final Set<String> COLOR_KEYS = Set.of("primary", "secondary");
 
     public String name;
@@ -25,6 +30,16 @@ public final class KingdomIdentity {
     public String emblem;
     public Map<String, String> settlementNames = new LinkedHashMap<>();
     public String citizenNaming;
+    /** Null when the King chose no banner. */
+    public BannerDesign banner;
+    /** Named square areas (centre x,z and radius) in the kingdom's home dimension; null in older saves. */
+    public Map<String, District> districts = new LinkedHashMap<>();
+
+    public record District(String name, int x, int z, int radius) {
+        public boolean contains(int px, int pz) {
+            return Math.abs(px - x) <= radius && Math.abs(pz - z) <= radius;
+        }
+    }
 
     /** 0xRRGGBB, or Palette.NO_COLOR when a hand-edited save holds something else, so the tick never fails on it. */
     public int primaryRgb() {
@@ -69,7 +84,41 @@ public final class KingdomIdentity {
                     text(entry.getValue(), "identity.settlementNames." + entry.getKey(), MAX_SETTLEMENT_NAME));
             }
         }
+        if (object.has("banner")) identity.banner = BannerDesign.parse(object.get("banner"));
+        if (object.has("districts")) parseDistricts(object.get("districts"), identity.districts);
         return identity;
+    }
+
+    private static void parseDistricts(JsonElement value, Map<String, District> into) {
+        if (!value.isJsonObject()) throw new IllegalArgumentException("identity.districts must be an object of id to {name,x,z,radius}");
+        var districts = value.getAsJsonObject();
+        if (districts.size() > MAX_DISTRICTS) throw new IllegalArgumentException("identity.districts allows at most " + MAX_DISTRICTS + " entries");
+        for (var entry : districts.entrySet()) {
+            String field = "identity.districts." + entry.getKey();
+            if (!PLACE.matcher(entry.getKey()).matches()) throw new IllegalArgumentException(field + " key must match " + PLACE);
+            if (!entry.getValue().isJsonObject()) throw new IllegalArgumentException(field + " must be {name,x,z,radius}");
+            JsonObject district = entry.getValue().getAsJsonObject();
+            for (String key : district.keySet()) if (!DISTRICT_KEYS.contains(key)) throw new IllegalArgumentException(field + " has unknown key " + key);
+            into.put(entry.getKey(), new District(text(district.get("name"), field + ".name", MAX_SETTLEMENT_NAME),
+                integer(district.get("x"), field + ".x", -MAX_COORDINATE, MAX_COORDINATE),
+                integer(district.get("z"), field + ".z", -MAX_COORDINATE, MAX_COORDINATE),
+                integer(district.get("radius"), field + ".radius", MIN_DISTRICT_RADIUS, MAX_DISTRICT_RADIUS)));
+        }
+    }
+
+    /** Name of the first district containing the column, or null. */
+    public String districtAt(int x, int z) {
+        if (districts == null) return null;
+        for (District district : districts.values()) if (district.contains(x, z)) return district.name();
+        return null;
+    }
+
+    private static int integer(JsonElement element, String field, int min, int max) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber())
+            throw new IllegalArgumentException(field + " must be a whole number");
+        double number = element.getAsDouble();
+        if (number != Math.rint(number) || number < min || number > max) throw new IllegalArgumentException(field + " must be a whole number " + min + "-" + max);
+        return (int) number;
     }
 
     /** Compact one-line summary for the King's own observation. */
@@ -78,6 +127,11 @@ public final class KingdomIdentity {
         if (emblem != null) text.append(" emblem ").append(emblem);
         if (citizenNaming != null) text.append(" citizen naming: ").append(citizenNaming);
         if (settlementNames != null && !settlementNames.isEmpty()) text.append(" settlements ").append(settlementNames);
+        if (banner != null) text.append(" banner ").append(banner);
+        if (districts != null && !districts.isEmpty()) {
+            text.append(" districts");
+            districts.forEach((id, d) -> text.append(' ').append(id).append('=').append(d.name()).append('@').append(d.x()).append(',').append(d.z()).append('r').append(d.radius()));
+        }
         return text.toString();
     }
 
@@ -88,7 +142,7 @@ public final class KingdomIdentity {
     }
 
     /** Printable text only: control characters and the legacy formatting sign would corrupt name tags. */
-    private static String text(JsonElement element, String field, int maxLength) {
+    public static String text(JsonElement element, String field, int maxLength) {
         if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
             throw new IllegalArgumentException(field + " must be a string");
         String value = element.getAsString().strip();
