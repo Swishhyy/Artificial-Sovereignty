@@ -27,6 +27,7 @@ final class KingdomState {
     public Map<String, BehaviorMachine> templates = new HashMap<>();
     public List<CitizenState> workers = new ArrayList<>();
     public CitizenState kingBehavior = new CitizenState();
+    public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
     public transient long lastRequestTick = -10000;
     public transient int requests;

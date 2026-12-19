@@ -146,8 +146,13 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
             if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
                 throw new IllegalArgumentException("CLI Kings require a configured command");
             }
-            if (!king.provider.equals("cli") && (king.endpoint == null || king.endpoint.isBlank())) {
-                throw new IllegalArgumentException("HTTP Kings require an endpoint");
+            if (!king.provider.equals("cli")) {
+                if (king.endpoint == null || king.endpoint.isBlank() || king.endpoint.length() > 256)
+                    throw new IllegalArgumentException("HTTP Kings require an endpoint");
+                var uri = java.net.URI.create(king.endpoint);
+                if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
+                    || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null)
+                    throw new IllegalArgumentException("Use an HTTP(S) base URL without credentials or query");
             }
         }
     }

@@ -8,11 +8,15 @@ import net.minecraft.world.item.ItemStack;
 public final class PhysicalInventory {
     private PhysicalInventory() {}
 
+    private static boolean ordinary(ItemStack stack, Item item) {
+        return stack.is(item) && ItemStack.isSameItemSameComponents(stack, new ItemStack(item));
+    }
+
     public static int count(Container source, Item item) {
         int total = 0;
         for (int i = 0; i < source.getContainerSize(); i++) {
             ItemStack stack = source.getItem(i);
-            if (stack.is(item)) total += stack.getCount();
+            if (ordinary(stack, item)) total += stack.getCount();
         }
         return total;
     }
@@ -21,7 +25,7 @@ public final class PhysicalInventory {
         if (count < 0 || count(source, item) < count) return false;
         for (int i = 0; i < source.getContainerSize() && count > 0; i++) {
             var stack = source.getItem(i);
-            if (!stack.is(item)) continue;
+            if (!ordinary(stack, item)) continue;
             int removed = Math.min(stack.getCount(), count);
             stack.shrink(removed);
             count -= removed;
@@ -34,8 +38,11 @@ public final class PhysicalInventory {
         int capacity = 0;
         for (int i = 0; i < target.getContainerSize(); i++) {
             var stack = target.getItem(i);
-            if (stack.isEmpty()) capacity += new ItemStack(item).getMaxStackSize();
-            else if (stack.is(item)) capacity += stack.getMaxStackSize() - stack.getCount();
+            ItemStack candidate = new ItemStack(item);
+            if (!target.canPlaceItem(i, candidate)) continue;
+            int max = Math.min(candidate.getMaxStackSize(), target.getMaxStackSize(candidate));
+            if (stack.isEmpty()) capacity += max;
+            else if (ordinary(stack, item)) capacity += Math.max(0, max - stack.getCount());
         }
         return capacity;
     }
@@ -44,12 +51,15 @@ public final class PhysicalInventory {
         if (count < 0 || capacity(target, item) < count) return false;
         for (int i = 0; i < target.getContainerSize() && count > 0; i++) {
             var stack = target.getItem(i);
+            ItemStack candidate = new ItemStack(item);
+            if (!target.canPlaceItem(i, candidate)) continue;
+            int max = Math.min(candidate.getMaxStackSize(), target.getMaxStackSize(candidate));
             if (stack.isEmpty()) {
-                int amount = Math.min(count, new ItemStack(item).getMaxStackSize());
+                int amount = Math.min(count, max);
                 target.setItem(i, new ItemStack(item, amount));
                 count -= amount;
-            } else if (stack.is(item)) {
-                int amount = Math.min(count, stack.getMaxStackSize() - stack.getCount());
+            } else if (ordinary(stack, item)) {
+                int amount = Math.min(count, Math.max(0, max - stack.getCount()));
                 stack.grow(amount);
                 count -= amount;
             }

@@ -31,11 +31,14 @@ public final class KingPrompt {
             Primitives:
             - observe: scan nearby blocks and inventory, report facts.
             - find_block: block ID, radius 1–16, optional mature=true for crops; remembers position.
-            - move_to: target king, nearest_player, bed, block (remembered); or x,y,z.
+            - move_to: target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.
             - mine_block: remembered block or x,y,z; optional block ID verification. Appropriate equipped tool required for hard blocks; produces actual drops.
             - collect_items: optional item ID, picks up nearby dropped items physically.
             - place_block: item ID and remembered block or x,y,z; requires physical block item and valid placement.
             - craft: item ID (see recipe reference); consumes physical materials, nearby crafting table for larger recipes.
+              Advanced recipes: grid as comma-separated item IDs row-major, "-" for empty, size=2 or 3,
+              with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.
+              Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.
             - interact: operation=till or plant_wheat, remembered position or x,y,z.
             - transfer_items: item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.
             - equip: item ID, equips from inventory into empty main hand. unequip: return to inventory.

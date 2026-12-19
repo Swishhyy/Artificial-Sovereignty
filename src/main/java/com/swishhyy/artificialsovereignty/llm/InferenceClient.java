@@ -64,7 +64,7 @@ public final class InferenceClient {
             String secret = secretVariable == null || secretVariable.isBlank()
                 ? null : System.getenv(secretVariable);
             if (!format.equals("ollama")) {
-                if (secret == null || secret.isBlank()) {
+                if ((secret == null || secret.isBlank()) && !king.provider().equals("openai_compatible")) {
                     throw new IllegalArgumentException(
                         "Missing provider key environment variable for King: " + king.id());
                 }
@@ -74,21 +74,23 @@ public final class InferenceClient {
                         request.header("anthropic-version", "2023-06-01");
                     }
                     case "gemini" -> request.header("x-goog-api-key", secret);
-                    default -> request.header("Authorization", "Bearer " + secret);
+                    default -> { if (secret != null && !secret.isBlank()) request.header("Authorization", "Bearer " + secret); }
                 }
             }
             return http.sendAsync(request.POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                HttpResponse.BodyHandlers.ofInputStream())
                 .thenApply(response -> {
-                    if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                        throw new CompletionException(new IOException(
-                            "Provider HTTP " + response.statusCode() + " (response redacted)"));
+                    try (var stream = response.body()) {
+                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                            throw new IOException("Provider HTTP " + response.statusCode() + " (response redacted)");
+                        }
+                        byte[] result = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
+                        if (result.length > MAX_RESPONSE_BYTES) throw new IOException("Provider response too large");
+                        return extract(format, new String(result, StandardCharsets.UTF_8));
+                    } catch (IOException exception) {
+                        throw new CompletionException(exception);
                     }
-                    if (response.body().length() > MAX_RESPONSE_BYTES) {
-                        throw new IllegalArgumentException("Provider response too large");
-                    }
-                    return extract(format, response.body());
-                });
+                }).orTimeout(100, TimeUnit.SECONDS);
         } catch (RuntimeException exception) {
             return CompletableFuture.failedFuture(exception);
         }
@@ -115,6 +117,10 @@ public final class InferenceClient {
     private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user) {
         JsonObject root = openAiBody(king, system, user);
         root.addProperty("stream", false);
+        root.addProperty("format", "json");
+        JsonObject options = new JsonObject();
+        options.addProperty("num_predict", 4096);
+        root.add("options", options);
         return root;
     }
 
@@ -138,7 +144,7 @@ public final class InferenceClient {
     private static JsonObject anthropicBody(ModConfiguration.King king, String system, String user) {
         JsonObject root = new JsonObject();
         root.addProperty("model", king.model());
-        root.addProperty("max_tokens", 2048);
+        root.addProperty("max_tokens", 4096);
         root.addProperty("system", system);
         JsonArray messages = new JsonArray();
         messages.add(message("user", user));
@@ -165,6 +171,10 @@ public final class InferenceClient {
         JsonArray contents = new JsonArray();
         contents.add(content);
         root.add("contents", contents);
+        JsonObject generation = new JsonObject();
+        generation.addProperty("maxOutputTokens", 4096);
+        generation.addProperty("responseMimeType", "application/json");
+        root.add("generationConfig", generation);
         return root;
     }
 

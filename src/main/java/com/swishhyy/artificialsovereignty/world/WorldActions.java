@@ -19,6 +19,10 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import java.util.ArrayList;
+import java.util.HashMap;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -162,15 +166,20 @@ final class WorldActions {
     }
 
     private Outcome observe() {
+        report.accept(scan(actor));
+        return Outcome.SUCCESS;
+    }
+
+    static String scan(Villager actor) {
+        ServerLevel level = (ServerLevel) actor.level();
         Map<String, Integer> blocks = new TreeMap<>();
         BlockPos origin = actor.blockPosition();
         for (BlockPos p : BlockPos.betweenClosed(origin.offset(-6,-2,-6), origin.offset(6,3,6))) {
-            if (!loaded(p)) continue;
+            if (!level.hasChunkAt(p) || level.isOutsideBuildHeight(p)) continue;
             var state = level.getBlockState(p);
             if (!state.isAir()) blocks.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), 1, Integer::sum);
         }
-        report.accept("At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory()));
-        return Outcome.SUCCESS;
+        return "At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory());
     }
 
     static String describe(Container inventory) {
@@ -194,7 +203,10 @@ final class WorldActions {
         // Mining is paced, never an instantaneous bulk edit.
         if (citizen.actionTicks < Math.max(1, Math.min(15, (int) Math.ceil(state.getDestroySpeed(level, pos) * 2)))) return Outcome.RUNNING;
         boolean removed = level.destroyBlock(pos, false, actor);
-        if (removed) Block.dropResources(state, level, pos, null, actor, actor.getMainHandItem());
+        if (removed) {
+            Block.dropResources(state, level, pos, null, actor, actor.getMainHandItem());
+            actor.getMainHandItem().hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
+        }
         return removed ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
@@ -246,6 +258,7 @@ final class WorldActions {
     }
 
     private Outcome craft(Map<String, String> args) {
+        if (args.containsKey("grid")) return craftGrid(args);
         String name = id(args.get("item")).getPath();
         var recipe = SurvivalRecipes.RECIPES.get(name);
         if (recipe == null) return Outcome.FAILURE;
@@ -263,6 +276,48 @@ final class WorldActions {
         for (var ingredient : recipe.inputs().entrySet())
             PhysicalInventory.take(inventory, item(ingredient.getKey()), ingredient.getValue());
         PhysicalInventory.put(inventory, output, recipe.output());
+        return Outcome.SUCCESS;
+    }
+
+    /**
+     * Advanced crafting uses Minecraft's live recipe manager (including data packs).
+     * The King supplies a 2x2 or 3x3 row-major grid; special component recipes are rejected.
+     */
+    private Outcome craftGrid(Map<String, String> args) {
+        int size = number(args, "size", 3, 2, 3);
+        if (size == 3) {
+            boolean table = false;
+            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
+                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
+            if (!table) return Outcome.FAILURE;
+        }
+        String[] cells = args.get("grid").split(",", -1);
+        if (cells.length != size * size) return Outcome.FAILURE;
+        Map<Item, Integer> ingredients = new HashMap<>();
+        var stacks = new ArrayList<ItemStack>();
+        for (String cell : cells) {
+            String name = cell.trim();
+            if (name.equals("-") || name.isEmpty()) stacks.add(ItemStack.EMPTY);
+            else {
+                Item ingredient = item(name);
+                ingredients.merge(ingredient, 1, Integer::sum);
+                stacks.add(new ItemStack(ingredient));
+            }
+        }
+        var input = CraftingInput.of(size, size, stacks);
+        var match = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+        if (match.isEmpty()) return Outcome.FAILURE;
+        var recipe = match.get().value();
+        if (recipe.isSpecial() || recipe.getRemainingItems(input).stream().anyMatch(stack -> !stack.isEmpty())) return Outcome.FAILURE;
+        var output = recipe.assemble(input);
+        if (output.isEmpty() || !ItemStack.isSameItemSameComponents(output, new ItemStack(output.getItem()))) return Outcome.FAILURE;
+        if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
+        var inventory = actor.getInventory();
+        if (PhysicalInventory.capacity(inventory, output.getItem()) < output.getCount()) return Outcome.FAILURE;
+        for (var ingredient : ingredients.entrySet())
+            if (PhysicalInventory.count(inventory, ingredient.getKey()) < ingredient.getValue()) return Outcome.FAILURE;
+        for (var ingredient : ingredients.entrySet()) PhysicalInventory.take(inventory, ingredient.getKey(), ingredient.getValue());
+        PhysicalInventory.put(inventory, output.getItem(), output.getCount());
         return Outcome.SUCCESS;
     }
 
@@ -361,8 +416,10 @@ final class WorldActions {
         if (approach != Outcome.SUCCESS) return approach;
         String operation = args.get("operation");
         if ("till".equals(operation)) {
-            if (!level.getBlockState(pos.above()).isAir() || !(level.getBlockState(pos).is(Blocks.DIRT) || level.getBlockState(pos).is(Blocks.GRASS_BLOCK))) return Outcome.FAILURE;
-            return level.setBlock(pos, Blocks.FARMLAND.defaultBlockState(), 3) ? Outcome.SUCCESS : Outcome.FAILURE;
+            if (!level.getBlockState(pos.above()).isAir() || !(level.getBlockState(pos).is(Blocks.DIRT) || level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) || !BuiltInRegistries.ITEM.getKey(actor.getMainHandItem().getItem()).getPath().endsWith("_hoe")) return Outcome.FAILURE;
+            if (!level.setBlock(pos, Blocks.FARMLAND.defaultBlockState(), 3)) return Outcome.FAILURE;
+            actor.getMainHandItem().hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
+            return Outcome.SUCCESS;
         }
         if ("plant_wheat".equals(operation)) {
             if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)
