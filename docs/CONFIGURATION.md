@@ -40,7 +40,7 @@ Limits: actions are paced in steps of one worker update, so a far or throttled w
 | `disabledEvents` | `[]` | Law events that never fire on this server, e.g. `["sprint","curfew"]`. |
 | `disabledResponses` | `[]` | Law responses that are skipped, e.g. `["exile","detain"]`. |
 | `playerDetention` | `record` | `off`: players are never detained. `record`: detention is a recorded sentence the player is asked to serve in the King's prison; leaving it is an `escape` law event. `effects`: additionally, a detained player outside the prison but inside the claim gets brief Slowness II (not in creative). Players are never teleported, enclosed or held. |
-| `allowArrests` | `false` | Citizens (`arrest`/`escort` primitives) and player officers with the `arrest` power may arrest players. |
+| `allowArrests` | `false` | Citizens (`arrest`/`escort` primitives) and player officers with the `arrest` power may arrest players. Arrests also need `playerDetention` other than `off` and the `trial` response enabled. |
 | `allowBounties` | `false` | Kings may post bounties. Also needs `allowPlayerHostility` in config.json. |
 | `allowRebellion` | `false` | Disloyal citizens may go on strike. |
 | `allowLeadershipChallenge` | `false` | A long majority rebellion may crown a rebel leader in place of the King (needs `allowRebellion`). |

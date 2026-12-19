@@ -109,6 +109,11 @@ public final class Justice {
         return record != null && record.wantedUntilDay >= day;
     }
 
+    /** A fine with no demand day; it never lapses under fineExpiryDays. */
+    public void demandFine(String uuid, int bread) {
+        demandFine(uuid, bread, -1);
+    }
+
     public void demandFine(String uuid, int bread, long day) {
         CriminalRecord record = records.get(uuid);
         if (record == null) return;

@@ -8,6 +8,11 @@ public final class GovernmentPlan {
     private static final Gson GSON = new Gson();
     private GovernmentPlan() {}
 
+    /** Law revisions are dated day 0; prefer the overload with the current day. */
+    public static Government preview(Government current, JsonObject response, int maxRadius) {
+        return preview(current, response, maxRadius, 0);
+    }
+
     /** {@code day} dates law revisions and expiry. */
     public static Government preview(Government current, JsonObject response, int maxRadius, long day) {
         if (!response.has("government") || !response.get("government").isJsonObject()) return current;

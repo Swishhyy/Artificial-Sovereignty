@@ -19,8 +19,8 @@ public final class PlayerLedger {
     public static final int MAX_DETAIL = 80;
     public static final Set<String> KINDS = Set.of("entered", "left", "broke_block", "harmed_citizen", "harmed_king",
         "traded", "donated", "joined", "left_kingdom", "paid_tax", "law_violation", "fine_paid", "pardoned",
-        "restitution_paid", "exiled", "detained", "released", "acquitted", "convicted", "bounty_claimed", "appointed", "applied",
-        "membership_revoked", "took_items", "arrested", "surrendered");
+        "restitution_paid", "exiled", "detained", "acquitted", "convicted", "bounty_claimed", "appointed", "applied",
+        "took_items", "arrested", "surrendered");
 
     public record Fact(long day, String kind, String detail) {
         @Override public String toString() {

@@ -21,7 +21,7 @@ public final class EscortAction implements WorldAction {
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         CivicAuthority civic = CivicAuthority.active();
-        if (!civic.settings().allowArrests()) throw new IllegalArgumentException("arrests are disabled on this server");
+        if (!civic.custody().arrestsAllowed()) throw new IllegalArgumentException(Custody.ARRESTS_DISABLED);
         ArrestAction.requirePower(context, "arrest");
         Polity.Prison prison = context.kingdom().government.polity().prison;
         if (prison == null) throw new IllegalArgumentException("no prison; define one with civics.prison");

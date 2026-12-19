@@ -21,6 +21,8 @@ final class CivicCommands {
     /** An officer arrests in person: the target must be this close. */
     private static final double ARREST_DISTANCE_SQR = 64;
     private static final int MAX_INBOX = 32;
+    /** Same membership cap as the existing join flow. */
+    private static final int MAX_MEMBERS = 128;
     private static final int MAX_ENVOY_TEXT = 300;
     private final CivicWorld world;
     private final Payments payments;
@@ -66,6 +68,7 @@ final class CivicCommands {
         if (refusal != null) return refusal;
         boolean open = world.config().world().membershipMode().equals("allow");
         if (!open && !"invited".equals(state.members.get(name))) return apply(server, id, state, player);
+        if (state.members.size() >= MAX_MEMBERS && !state.members.containsKey(name)) return "The kingdom has no room for more members.";
         Polity.MembershipRules rules = state.government.polity().membershipRules;
         if (rules != null && !payments.payFee(server, id, state, player, rules.feeItem(), rules.feeCount()))
             return "Joining " + id + " costs " + rules.feeCount() + " " + rules.feeItem() + ", paid in person near the King.";

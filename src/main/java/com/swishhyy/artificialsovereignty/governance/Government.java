@@ -96,6 +96,24 @@ public final class Government {
             return false;
         }
 
+        /** Only the parts that are set, for law listings shown to players, operators and the King. */
+        @Override public String toString() {
+            StringBuilder text = new StringBuilder(event).append(" -> ").append(String.join("+", responses()));
+            if (!exemptGroups().isEmpty()) text.append(", except ").append(exemptGroups());
+            if (item != null) text.append(", item ").append(item);
+            if (zone != null) text.append(", in ").append(zone).append(" radius ").append(effectiveZoneRadius());
+            if (warnings > 0) text.append(", ").append(warnings).append(" warnings first");
+            if (repeatAfter > 0) text.append(", ").append(repeatResponse).append(" from offense ").append(repeatAfter);
+            if (fineBread > 0) text.append(", fine ").append(fineBread).append(" bread");
+            if (wantedDays > 0) text.append(", wanted ").append(wantedDays).append(" days");
+            if (exileDays > 0) text.append(", exile ").append(exileDays).append(" days");
+            if (detainDays > 0) text.append(", detention ").append(detainDays).append(" days");
+            if (restitutionItem != null) text.append(", restitution ").append(restitutionCount).append(' ').append(restitutionItem);
+            if (severity > 1) text.append(", severity ").append(severity);
+            if (authority != null) text.append(", enforced by ").append(authority);
+            return text.toString();
+        }
+
         public List<String> exemptGroups() {
             List<String> groups = new ArrayList<>(exceptions == null ? List.of() : exceptions);
             if (membersExempt && !groups.contains("members")) groups.add("members");
@@ -206,6 +224,26 @@ public final class Government {
             if (laws.containsKey(entry.getKey()) && entry.getValue().expired(day)) expired.add(entry.getKey());
         for (String id : expired) setLaw(id, "", day);
         return expired;
+    }
+
+    /**
+     * The King's view of its own government: core fields as JSON with each enforcement rule in its compact
+     * form. Polity and law history are reported in the civic affairs observation instead.
+     */
+    public String observation() {
+        var gson = new com.google.gson.Gson();
+        var view = new com.google.gson.JsonObject();
+        view.addProperty("name", name);
+        view.addProperty("constitution", constitution);
+        view.addProperty("radius", radius);
+        view.add("laws", gson.toJsonTree(laws));
+        view.add("relationships", gson.toJsonTree(relationships));
+        view.add("offices", gson.toJsonTree(offices));
+        var rules = new com.google.gson.JsonObject();
+        enforcement.forEach((law, rule) -> rules.addProperty(law, rule.toString()));
+        view.add("enforcement", rules);
+        view.addProperty("taxBread", taxBread);
+        return view.toString();
     }
 
     public Polity polity() {

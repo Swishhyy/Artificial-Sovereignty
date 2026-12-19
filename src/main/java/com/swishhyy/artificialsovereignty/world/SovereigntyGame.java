@@ -674,6 +674,7 @@ public final class SovereigntyGame {
             + " hurt " + entity.getName().getString());
         if (attacker instanceof ServerPlayer player) {
             playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
+            playerPolicies.enforceLaw(server, id, state, player, "harm");
             civic.harmed(server, id, state, player, entity.getUUID().toString().equals(state.kingUuid));
         }
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
@@ -690,7 +691,7 @@ public final class SovereigntyGame {
             if (!visit.allow("block_break", level.getServer().getTickCount())) continue;
             appendEvent(level.getServer(), entry.getKey(), "territory_activity", player + " broke a block at " + pos);
             playerPolicies.note(level.getServer(), state, actor, "broke_block", pos.toShortString());
-            civic.enforce(level.getServer(), entry.getKey(), state, actor, "block_break", pos);
+            playerPolicies.enforceLaw(level.getServer(), entry.getKey(), state, actor, "block_break");
             state.nextReviewTick = Math.min(state.nextReviewTick, level.getServer().getTickCount() + 20);
         }
     }
@@ -828,6 +829,7 @@ public final class SovereigntyGame {
                 visit.entered = true;
                 player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
                 playerPolicies.note(server, state, player, "entered", "");
+                playerPolicies.enforceLaw(server, id, state, player, "entry");
                 civic.entered(server, id, state, player);
                 appendEvent(server, id, "visitor", player.getName().getString() + " entered territory");
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
@@ -1086,7 +1088,7 @@ public final class SovereigntyGame {
             + "; memory: " + safe(state.memory, 1500)
             + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
-            + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
+            + "; government: " + safe(state.government.observation(), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
             + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
                 .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)

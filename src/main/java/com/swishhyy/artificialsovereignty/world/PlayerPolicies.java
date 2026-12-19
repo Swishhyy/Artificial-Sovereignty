@@ -161,23 +161,8 @@ final class PlayerPolicies {
         game.save();
     }
 
-    private static boolean weapon(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return path.endsWith("_sword") || path.endsWith("_axe") || path.endsWith("_spear")
-            || path.equals("bow") || path.equals("crossbow") || path.equals("trident") || path.equals("mace");
-    }
-
     void observe(MinecraftServer server, String id, KingdomState state, ServerPlayer player, Visit visit) {
         game.civic().observe(server, id, state, player, visit);
-        if (state.government.enforcement.isEmpty()) return;
-        long tick = server.getTickCount();
-        if (visit.started("armed", weapon(player.getMainHandItem()) || weapon(player.getOffhandItem()), tick))
-            enforceLaw(server, id, state, player, "armed");
-        if (visit.started("sprint", player.isSprinting(), tick))
-            enforceLaw(server, id, state, player, "sprint");
-        if (visit.started("blocking", player.isBlocking(), tick))
-            enforceLaw(server, id, state, player, "blocking");
     }
 
     void enforceLaw(MinecraftServer server, String id, KingdomState state, ServerPlayer player, String event) {

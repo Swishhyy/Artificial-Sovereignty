@@ -42,10 +42,13 @@ public final class CivicsHandler implements DecisionHandler {
                 String uuid = citizen(entry.getKey(), citizens);
                 if (verdict.fineBread() > 0 || verdict.exileDays() > 0 || verdict.restitutionItem() != null)
                     throw new IllegalArgumentException("A citizen's sentence can only be detainDays");
+                if (verdict.detainDays() > 0 && !CivicAuthority.active().settings().responseEnabled("detain"))
+                    throw new IllegalArgumentException("This server does not allow detention");
                 steps.add(() -> judgeCitizen(context, uuid, verdict, day));
             } else {
                 String uuid = player(civic, entry.getKey());
                 if (!civic.trials.pending(uuid)) throw new IllegalArgumentException("No pending trial for " + entry.getKey());
+                requireAllowed(verdict);
                 steps.add(() -> judgePlayer(context, uuid, verdict, day));
             }
         }
@@ -128,6 +131,17 @@ public final class CivicsHandler implements DecisionHandler {
         return () -> steps.forEach(Runnable::run);
     }
 
+    /** Sentences use the same server switches as law responses. */
+    private static void requireAllowed(CivicOrders.Verdict verdict) {
+        var settings = CivicAuthority.active().settings();
+        if (verdict.detainDays() > 0 && (!settings.responseEnabled("detain") || settings.playerDetention().equals("off")))
+            throw new IllegalArgumentException("This server does not allow detaining players");
+        if (verdict.fineBread() > 0 && !settings.responseEnabled("fine")) throw new IllegalArgumentException("This server does not allow fines");
+        if (verdict.exileDays() > 0 && !settings.responseEnabled("exile")) throw new IllegalArgumentException("This server does not allow exile");
+        if (verdict.restitutionItem() != null && !settings.responseEnabled("restitution"))
+            throw new IllegalArgumentException("This server does not allow restitution");
+    }
+
     private static void judgePlayer(DecisionContext context, String uuid, CivicOrders.Verdict verdict, long day) {
         CivicRecords civic = context.kingdom().civic();
         String name = civic.playerName(uuid);
@@ -136,8 +150,7 @@ public final class CivicsHandler implements DecisionHandler {
         List<String> sentence = new ArrayList<>();
         if (!verdict.guilty()) civic.justice.release(uuid);
         else {
-            boolean detention = verdict.detainDays() > 0 && !CivicAuthority.active().settings().playerDetention().equals("off");
-            if (detention) {
+            if (verdict.detainDays() > 0) {
                 civic.justice.detain(uuid, day + verdict.detainDays());
                 sentence.add("detention until day " + (day + verdict.detainDays()));
             } else civic.justice.release(uuid);

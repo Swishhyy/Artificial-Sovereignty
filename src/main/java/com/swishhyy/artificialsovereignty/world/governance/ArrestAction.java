@@ -21,7 +21,7 @@ public final class ArrestAction implements WorldAction {
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         CivicAuthority civic = CivicAuthority.active();
-        if (!civic.settings().allowArrests()) throw new IllegalArgumentException("arrests are disabled on this server");
+        if (!civic.custody().arrestsAllowed()) throw new IllegalArgumentException(Custody.ARRESTS_DISABLED);
         requirePower(context, "arrest");
         int radius = GatheringSupport.number(arguments, "radius", DEFAULT_RADIUS, 4, MAX_RADIUS);
         ServerPlayer target = nearestSuspect(context, arguments.get("name"), radius, false);

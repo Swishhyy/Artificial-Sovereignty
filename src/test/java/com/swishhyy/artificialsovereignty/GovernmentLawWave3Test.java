@@ -299,5 +299,10 @@ class GovernmentLawWave3Test {
         assertEquals(List.of("warn"), legacy.responsesFor(5));
         assertEquals(List.of("members"), legacy.exemptGroups());
         assertEquals(Government.DEFAULT_ZONE_RADIUS, legacy.effectiveZoneRadius());
+        assertEquals("armed -> warn, except [members]", legacy.toString());
+        var government = withLaw("{\"event\":\"entry\",\"response\":\"fine\",\"fineBread\":2,\"authority\":\"marshal\"}");
+        String view = government.observation();
+        assertTrue(view.contains("entry -> fine, fine 2 bread, enforced by marshal"), view);
+        assertFalse(view.contains("zoneRadius"), view);
     }
 }

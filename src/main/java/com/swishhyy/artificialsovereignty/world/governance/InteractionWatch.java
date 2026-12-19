@@ -89,7 +89,7 @@ final class InteractionWatch {
             int lost = before - after.getOrDefault(item, 0);
             if (lost > 0) missing.put(item, lost);
         });
-        if (missing.isEmpty()) return;
+        if (missing.isEmpty() || !visits.apply(opened.kingId() + ":" + player.getUUID()).allow("item_taken", server.getTickCount())) return;
         Payments.note(server, state, player, "took_items", missing + " at " + opened.pos().toShortString());
         world.event(server, opened.kingId(), "territory_activity", player.getName().getString() + " took " + missing
             + " from a container at " + opened.pos().toShortString());

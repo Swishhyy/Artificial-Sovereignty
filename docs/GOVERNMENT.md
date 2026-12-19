@@ -121,7 +121,8 @@ blocks. The arrest is a record and a summons: it opens a trial and asks the play
 say `@king surrender`, or to follow a citizen running `escort`. Only then are they held, until the verdict
 (at most one day before the King must decide, after which the hold lapses). The King's verdict
 (`civics.verdicts`) is innocent, or guilty with any of detention (≤ 7 days), fine, exile (≤ 30 days) and
-restitution. Detention is served in the prison; walking out is an `escape` event. With `playerDetention:
+restitution; a sentence part the server disabled (see `disabledResponses`, `playerDetention`) rejects the decision
+with the reason. Detention is served in the prison; walking out is an `escape` event. With `playerDetention:
 effects`, a detained player outside the prison but inside the claim is slowed briefly. Citizens can be judged
 directly: a detained citizen stops working and walks to the prison.
 
@@ -153,6 +154,9 @@ lives on as a citizen, both entities must be loaded, and the new ruler starts wi
 ### Limits
 
 - `block_place` fires when a block item is used on a block, whether or not vanilla then places it.
+- A zoned law judges `block_break`, `harm`, `entry` and `exit` by where the player stands, and block placement,
+  containers and taken items by the block's position.
+- `item_taken` is limited to one law event per player and kingdom every five seconds, like other repeated events.
 - `item_taken` compares the container when the menu closes; if two players use it at once, the closing
   player is credited with everything missing. Hoppers or citizens emptying it meanwhile also count.
 - Exile is enforced as a law event on entry; nobody is escorted out.

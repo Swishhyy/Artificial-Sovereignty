@@ -26,6 +26,14 @@ final class Custody {
         this.settings = settings;
     }
 
+    static final String ARRESTS_DISABLED = "arrests are disabled on this server (they need allowArrests, player detention and trials)";
+
+    /** An arrest opens a trial and ends in detention, so it needs all three server switches. */
+    boolean arrestsAllowed() {
+        GovernanceSettings current = settings.get();
+        return current.allowArrests() && !current.playerDetention().equals("off") && current.responseEnabled("trial");
+    }
+
     /** Wanted, exiled or awaiting trial: the only players an arrest may name. */
     static boolean arrestable(KingdomState state, String uuid, long day) {
         Justice justice = state.civic().justice;
@@ -34,7 +42,7 @@ final class Custody {
 
     /** Returns a reply for whoever made the arrest; the target is told separately. */
     String arrest(MinecraftServer server, String id, KingdomState state, ServerPlayer target, String by) {
-        if (!settings.get().allowArrests()) return "Arrests are disabled on this server.";
+        if (!arrestsAllowed()) return ARRESTS_DISABLED;
         String uuid = target.getUUID().toString();
         long day = CivicWorld.day(server);
         if (!arrestable(state, uuid, day)) return target.getName().getString() + " is not wanted, exiled or awaiting trial.";
@@ -71,7 +79,7 @@ final class Custody {
     void imprison(MinecraftServer server, String id, KingdomState state, ServerPlayer player, String manner) {
         String uuid = player.getUUID().toString();
         long day = CivicWorld.day(server);
-        // Detention ends the arrest; where the server keeps players out of detention, submitting ends it instead.
+        // Detention ends the arrest; where the server has since turned player detention off, submitting ends it instead.
         if (settings.get().playerDetention().equals("off")) state.civic().justice.release(uuid);
         else laws.detain(server, id, state, player, day + PRETRIAL_DAYS);
         Payments.note(server, state, player, "surrendered", manner);

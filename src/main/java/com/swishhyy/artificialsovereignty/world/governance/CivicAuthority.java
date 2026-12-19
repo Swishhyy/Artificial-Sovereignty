@@ -105,15 +105,13 @@ public final class CivicAuthority {
         laws.enforce(server, id, state, player, event, where);
     }
 
-    /** Harm to the King or a citizen: the general "harm" event plus the specific one. */
+    /** Harm to the King or a citizen, beyond the general "harm" event: "harm_king" or "harm_citizen". */
     public void harmed(MinecraftServer server, String id, KingdomState state, ServerPlayer player, boolean king) {
-        laws.enforce(server, id, state, player, "harm", null);
         laws.enforce(server, id, state, player, king ? "harm_king" : "harm_citizen", null);
     }
 
-    /** First entry into the claim on a visit: "entry", plus "trespass" for players who are neither members nor invited. */
+    /** First entry into the claim on a visit, beyond the "entry" event: "trespass" for players neither members nor invited. */
     public void entered(MinecraftServer server, String id, KingdomState state, ServerPlayer player) {
-        laws.enforce(server, id, state, player, "entry", null);
         String status = state.members.get(player.getName().getString());
         if (!"member".equals(status) && !"invited".equals(status)) laws.enforce(server, id, state, player, "trespass", null);
     }
