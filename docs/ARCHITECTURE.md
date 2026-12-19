@@ -10,6 +10,7 @@ Fabric integrated/dedicated server
   ├─ world/SovereigntyGame: lifecycle, commands, event scheduling, coordination
   │    ├─ KingdomState / CitizenState: separate world-scoped state
   │    ├─ WorldStateStore: persistent atomic snapshots
+  │    └─ performance/: staggered citizen scheduler, simulation tiers, MSPT throttle, async state writer
   │    └─ WorldActions: actual bounded Minecraft primitives
   ├─ behavior/: declarative state machine, interpreter, building blueprint
   ├─ economy/: physical inventory transactions, survival recipe knowledge
@@ -27,6 +28,12 @@ Fabric integrated/dedicated server
 4. Decision JSON is validated, then applied on the server thread only if the world session and sovereign are still current.
 5. Assigned citizens run local state machines. A state may succeed, fail or remain running. STOP is terminal until reassigned.
 6. Resource effects occur in the actual Minecraft world. Templates, citizen identities and history are persisted separately from vanilla entity inventories.
+
+## Tick scheduling and saves
+
+Every 20 ticks the kingdom pass handles spawning, succession, Kings, territory, reviews and the periodic save. Every tick, the citizen scheduler steps the workers that are due, oldest first, up to `citizenUpdatesPerTick`. Each worker's next due tick comes from its tier (distance to the nearest player), hunger and the MSPT throttle. Entity lookups try the dimension an entity was last found in first; a miss falls back to scanning all levels, and a total miss only means the entity is unloaded.
+
+`save()` serializes the state on the server thread and hands the text to a single background writer. Only the newest unwritten snapshot is kept, and backups and the envelope are unchanged. On server stop the final snapshot is written and the server thread waits for it.
 
 ## Invariants
 
