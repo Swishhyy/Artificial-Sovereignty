@@ -5,7 +5,6 @@ import com.google.gson.GsonBuilder;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
-import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.llm.CorrectionPrompt;
 import com.swishhyy.artificialsovereignty.llm.ProviderGateway;
@@ -27,6 +26,10 @@ import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationSections;
+import com.swishhyy.artificialsovereignty.world.succession.Succession;
+import com.swishhyy.artificialsovereignty.world.succession.SuccessionLine;
+import com.swishhyy.artificialsovereignty.world.succession.SuccessionMode;
+import com.swishhyy.artificialsovereignty.world.succession.SuccessionSettings;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.world.entity.LivingEntity;
@@ -77,6 +80,8 @@ public final class SovereigntyGame {
     /** How often a King whose daily provider budget is spent re-checks it (one minute). */
     private static final long BUDGET_RECHECK_TICKS = 1200;
     private static final int MAX_CONCURRENT_REQUESTS = 2;
+    /** Kingdoms, including interregnums, are processed once per this many ticks. */
+    private static final int KINGDOM_PASS_TICKS = 20;
     private static SovereigntyGame active;
     private final Map<UUID, String> managed = new HashMap<>();
 
@@ -109,6 +114,7 @@ public final class SovereigntyGame {
     private final DecisionExecutor decisions = new DecisionExecutor(this);
     private final Path configDirectory;
     private ModConfiguration config;
+    private SuccessionSettings successionSettings;
     private Map<String, KingdomState> kingdoms = new HashMap<>();
     private Path stateFile;
     private long lastSavedTick;
@@ -131,6 +137,7 @@ public final class SovereigntyGame {
         this.configDirectory = configDirectory;
         this.config = config;
         this.performance = new PerformanceMonitor(performanceSettings);
+        this.successionSettings = SuccessionSettings.load(configDirectory);
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
     }
 
@@ -199,7 +206,9 @@ public final class SovereigntyGame {
         // Load every file before applying any, so one invalid file leaves all settings unchanged.
         var performanceSettings = PerformanceSettings.load(configDirectory);
         var providerSettings = ProviderSettings.load(configDirectory);
+        var succession = SuccessionSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
+        successionSettings = succession;
         performance.apply(performanceSettings);
         providers.configure(providerSettings);
         invalidatePendingDecisions();
@@ -429,7 +438,7 @@ public final class SovereigntyGame {
     private void onTick(MinecraftServer server) {
         if (stateFile == null) return;
         long started = System.nanoTime();
-        if (server.getTickCount() % 20 == 0) {
+        if (server.getTickCount() % KINGDOM_PASS_TICKS == 0) {
             performance.updateThrottle(server.getTickTimesNanos());
             tickKingdoms(server);
         }
@@ -639,16 +648,9 @@ public final class SovereigntyGame {
         entityLevels.remove(entity.getUUID());
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
-            if (uuid.equals(state.kingUuid)) {
-                state.kingUuid = null;
-                state.startingRecruitRemaining = 0;
-                state.kingBehavior = new CitizenState();
-                state.requestPending = false;
-                var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
-                state.successionPending = settings != null && settings.deathPolicy().equals("succession");
-                state.collapsed = !state.successionPending;
+            var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
+            if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
                 appendEvent(server, entry.getKey(), "king_death", "The sovereign died.");
-                if (state.collapsed) for (CitizenState citizen : state.workers) citizen.assign(null);
                 save();
                 return;
             }
@@ -660,40 +662,32 @@ public final class SovereigntyGame {
         }
     }
 
+    /** One kingdom pass of an interregnum: crown a loaded successor, keep waiting, or collapse when no citizen is left. */
     private void succeed(MinecraftServer server, ModConfiguration.King settings, KingdomState state) {
-        for (CitizenState citizen : List.copyOf(state.workers)) {
-            Villager successor = villagerEntity(server, citizen.uuid);
-            if (successor == null || !successor.isAlive()) continue;
-            state.workers.remove(citizen);
-            successor.removeTag("artificial_sovereignty_worker");
-            successor.addTag("artificial_sovereignty_king");
-            state.generation++;
-            successor.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
-            successor.setCustomNameVisible(true);
-            state.kingUuid = citizen.uuid;
-            state.kingBehavior = citizen;
-            state.kingBehavior.bedDimension = dimension((ServerLevel) successor.level());
-            citizen.assign(null);
-            state.objective = "";
-            state.memory = "";
-            state.knowledgeNotes = "";
-            if (!config.world().inheritHistory()) {
-                state.history = "";
-                state.chronicle = new Chronicle();
-                state.reports.clear();
+        SuccessionMode mode = successionSettings.successionMode();
+        var choice = SuccessionLine.of(mode, settings.id(), state).choose(uuid -> {
+            Villager candidate = villagerEntity(server, uuid);
+            return candidate != null && candidate.isAlive();
+        }, state.succession().waitedTicks, successionSettings.maxPendingTicks());
+        switch (choice.outcome()) {
+            case WAIT -> state.succession().waitedTicks += KINGDOM_PASS_TICKS;
+            case COLLAPSE -> {
+                Succession.collapse(state);
+                save();
             }
-            state.offers.clear();
-            state.government = new Government();
-            state.successionPending = false;
-            state.nextReviewTick = server.getTickCount() + 20;
-            appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + "; devise your own ideals.");
-            save();
-            return;
-        }
-        if (state.workers.isEmpty()) {
-            state.collapsed = true;
-            state.successionPending = false;
-            save();
+            case PROMOTE -> {
+                Villager successor = villagerEntity(server, choice.heir());
+                var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
+                successor.removeTag("artificial_sovereignty_worker");
+                successor.addTag("artificial_sovereignty_king");
+                successor.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
+                successor.setCustomNameVisible(true);
+                king.bedDimension = dimension((ServerLevel) successor.level());
+                state.nextReviewTick = server.getTickCount() + 20;
+                appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + " chosen by "
+                    + mode.id() + (choice.fallback() ? " (the preferred successor stayed unloaded)" : "") + "; devise your own ideals.");
+                save();
+            }
         }
     }
 

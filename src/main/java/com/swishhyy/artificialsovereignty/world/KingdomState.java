@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Designated heir and interregnum progress; null in saves made before configurable succession. */
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession;
+
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession() {
+        if (succession == null) succession = new com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord();
+        return succession;
+    }
 }

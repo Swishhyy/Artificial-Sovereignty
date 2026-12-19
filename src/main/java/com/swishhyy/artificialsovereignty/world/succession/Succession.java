@@ -1,0 +1,91 @@
+package com.swishhyy.artificialsovereignty.world.succession;
+
+import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.memory.Chronicle;
+import com.swishhyy.artificialsovereignty.management.Department;
+import com.swishhyy.artificialsovereignty.world.CitizenState;
+import com.swishhyy.artificialsovereignty.world.KingdomState;
+import java.util.List;
+
+/**
+ * Minecraft-free state transitions of a reign ending and a successor taking the throne. These are the
+ * single place that guards against a second King: promotion requires an open interregnum and a living citizen.
+ */
+public final class Succession {
+    private Succession() {}
+
+    /**
+     * Ends the reign if {@code deceased} is this kingdom's King. Returns false for anyone else, including a
+     * repeated death event for a King already handled. With {@code succeed} false the kingdom collapses.
+     */
+    public static boolean kingDied(KingdomState kingdom, String deceased, boolean succeed) {
+        if (kingdom.kingUuid == null || !kingdom.kingUuid.equals(deceased)) return false;
+        kingdom.kingUuid = null;
+        kingdom.startingRecruitRemaining = 0;
+        kingdom.kingBehavior = new CitizenState();
+        kingdom.requestPending = false;
+        kingdom.successionPending = succeed;
+        kingdom.collapsed = !succeed;
+        kingdom.succession().waitedTicks = 0;
+        if (kingdom.collapsed) for (CitizenState citizen : kingdom.workers) citizen.assign(null);
+        return true;
+    }
+
+    /** Ends an interregnum with no citizens left to succeed. */
+    public static void collapse(KingdomState kingdom) {
+        kingdom.collapsed = true;
+        kingdom.successionPending = false;
+    }
+
+    /**
+     * Crowns {@code heir}, which must still be a citizen of this kingdom, keeping its persistent state (bed,
+     * variables) as the King's. Throws IllegalStateException when no interregnum is open, so a stale or
+     * repeated call can never produce a second King.
+     */
+    public static CitizenState promote(KingdomState kingdom, String heir, SuccessionMode mode,
+                                       SuccessionSettings settings, boolean inheritHistory) {
+        if (!kingdom.successionPending || kingdom.collapsed || kingdom.kingUuid != null)
+            throw new IllegalStateException("No interregnum is open; refusing to crown " + heir);
+        CitizenState successor = kingdom.workers.stream().filter(worker -> worker.uuid.equals(heir)).findFirst()
+            .orElseThrow(() -> new IllegalStateException(heir + " is not a citizen of this kingdom"));
+        kingdom.workers.remove(successor);
+        leaveDepartments(kingdom, heir);
+        successor.assign(null);
+        kingdom.kingUuid = heir;
+        kingdom.kingBehavior = successor;
+        kingdom.generation++;
+        kingdom.objective = "";
+        kingdom.memory = "";
+        if (!settings.inheritFacts()) kingdom.knowledgeNotes = "";
+        if (!inheritHistory) {
+            kingdom.history = "";
+            kingdom.chronicle = new Chronicle();
+            kingdom.reports.clear();
+        }
+        kingdom.offers.clear();
+        if (!settings.inheritGovernment()) kingdom.government = new Government();
+        if (!settings.inheritTemplates()) {
+            kingdom.templates.clear();
+            for (CitizenState citizen : kingdom.workers) citizen.assign(null);
+        }
+        kingdom.successionPending = false;
+        SuccessionRecord record = kingdom.succession();
+        record.heir = null;
+        record.waitedTicks = 0;
+        record.lastMode = mode.id();
+        return successor;
+    }
+
+    /** The King is never a department member or officer. Department lists may be immutable, so they are replaced. */
+    private static void leaveDepartments(KingdomState kingdom, String uuid) {
+        if (kingdom.management == null) return;
+        for (Department department : kingdom.management.departments.values()) {
+            department.members = without(department.members, uuid);
+            department.officers = without(department.officers, uuid);
+        }
+    }
+
+    private static List<String> without(List<String> list, String uuid) {
+        return list.stream().filter(entry -> !entry.equals(uuid)).toList();
+    }
+}

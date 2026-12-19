@@ -84,7 +84,7 @@ Status: `[ ]` pending · `[~]` in progress · `[x]` implemented and verified · 
 
 - [ ] Equipment-aware combat (weapon damage, cooldowns, armor equip)
 - [ ] Squads / patrol / guard primitives
-- [ ] Succession modes (heir, officer, random, election)
+- [x] Succession modes (heir, officer, longest serving, random; see docs/GOVERNMENT.md). Elections, civil war and secession not implemented
 - [ ] Portal travel and cross-dimension tasks
 
 ## 17–18. Identity, memory, knowledge

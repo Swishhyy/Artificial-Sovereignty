@@ -25,6 +25,8 @@ public final class ObservationSections {
         register("food", 600, FoodSection::render);
         register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
+        register("succession", com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.MAX_CHARACTERS,
+            context -> com.swishhyy.artificialsovereignty.world.succession.SuccessionObservation.render(context.kingdom()));
     }
 
     private ObservationSections() {}
