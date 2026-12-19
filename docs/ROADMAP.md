@@ -17,7 +17,7 @@ Implemented code is not the same as live gameplay verification.
 ## Remaining / verification required
 
 - [ ] Live client/server integration testing with real providers and multi-King worlds (including skin rendering, navigation, succession and save reload).
-- [ ] Fully generalized Minecraft interaction, path planning for multi-block structures, automatic door routing, portals, modded dimensions/content, advanced crafting and redstone.
+- [ ] Fully generalized Minecraft interaction, path planning for multi-block structures, automatic door routing, modded content beyond configured portal blocks (see DIMENSIONS.md), advanced crafting and redstone.
 - [ ] Reconciled unloaded-chunk simulation without item duplication. Current policy suspends actions while unloaded.
 - [ ] Exhaustive Minecraft knowledge database (searchable starter facts, live registry lookup and live recipe/tool queries implemented).
 - [ ] Broader player-law triggers, economic trade contracts and automatic tax arrears (entry, exit, break, harm, weapons, sprinting, blocking and opt-in bread tax exist).

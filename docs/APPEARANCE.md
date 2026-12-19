@@ -24,7 +24,7 @@ A King may give its kingdom a name and colors. They are cosmetic and for record-
 {"citizenNames":{"<citizen UUID>":"Aldric","<other UUID>":""}}
 ```
 
-Gives a citizen a personal name of up to 24 printable characters (`""` clears it); at most 32 per decision, and every UUID must be one of the kingdom's citizens or the whole decision is rejected. Saved as `givenName` on the citizen. The King sees them in the `citizen names` observation section.
+Gives a citizen a personal name of up to 24 printable characters (`""` clears it); at most 32 per decision. Like `titles`, entries for UUIDs that are not the kingdom's citizens are skipped. Restating current names adds no history entry. Saved as `givenName` on the citizen. The King sees them in the `citizen names` observation section.
 
 ## Name tags
 

@@ -17,7 +17,7 @@ public final class CitizenNamesField implements DecisionField {
 
     @Override public String reference() {
         return "{\"citizen UUID\":\"Aldric\",\"other UUID\":\"\"} gives citizens personal names (<=" + MAX_NAME
-            + " chars, \"\" clears; at most " + MAX_ENTRIES + " per decision). Shown on name tags after the title; cosmetic.";
+            + " chars, \"\" clears; at most " + MAX_ENTRIES + " per decision; unknown UUIDs are skipped). Shown on name tags after the title; cosmetic.";
     }
 
     @Override public void validate(JsonElement value) {

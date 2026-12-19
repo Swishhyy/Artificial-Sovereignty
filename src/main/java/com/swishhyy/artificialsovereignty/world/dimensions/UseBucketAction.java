@@ -6,7 +6,6 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.BucketItem;
@@ -14,8 +13,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.Map;
 
@@ -72,8 +69,8 @@ public final class UseBucketAction implements WorldAction {
             context.report().accept("use_bucket empty needs a carried " + args.getOrDefault("item", "water_bucket") + ".");
             return Outcome.FAILURE;
         }
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
-        if (!bucket.emptyContents(context.actor(), level, pos, hit)) {
+        // No hit result: vanilla would otherwise retry on the neighbouring block, whose edit rights were never checked.
+        if (!bucket.emptyContents(context.actor(), level, pos, null)) {
             context.report().accept("use_bucket: cannot pour at " + pos.toShortString() + ".");
             return Outcome.FAILURE;
         }

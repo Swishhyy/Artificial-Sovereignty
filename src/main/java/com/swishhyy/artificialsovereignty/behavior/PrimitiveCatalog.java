@@ -112,7 +112,7 @@ public final class PrimitiveCatalog {
             + "  carried gold_ingot; vanilla bartering drops random loot near it a few seconds later (collect_items).\n"
             + "  Other dimensions: check_condition also accepts lava_nearby (radius 1-8, default 4), mob_nearby (entity ID, radius 1-32,\n"
             + "  default 16) and in_dimension (dimension, e.g. the_nether). Outside the home claim, citizens may edit blocks in\n"
-            + "  other dimensions only as dimensions.json allows (default: within 96 blocks of a portal you travelled through there).\n"
+            + "  other dimensions only as dimensions.json allows (default: within 96 blocks of a portal you travelled through there; never in the End).\n"
             + "  travel/explore stand near the walker's own height under the nether roof and skip End void; explore also records\n"
             + "  structure blocks (fortress, bastion, end_portal_frame, end_city, spawner, ruined_portal). The End is one-way until its\n"
             + "  exit portal is active (after the dragon dies); use_portal ignores end gateways (they stay inside the End).");

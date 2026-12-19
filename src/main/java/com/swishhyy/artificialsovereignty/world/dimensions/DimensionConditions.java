@@ -28,6 +28,7 @@ public final class DimensionConditions {
 
     /** True when a living entity of the given type id (e.g. ghast, minecraft:piglin) is within the radius. */
     public static boolean mobNearby(ServerLevel level, Entity actor, String entity, int radius) {
+        if (entity == null || entity.isBlank()) throw new IllegalArgumentException("mob_nearby needs entity, e.g. ghast");
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(GatheringSupport.id(entity));
         if (!BuiltInRegistries.ENTITY_TYPE.getKey(type).equals(GatheringSupport.id(entity)))
             throw new IllegalArgumentException("Unknown entity " + entity);
