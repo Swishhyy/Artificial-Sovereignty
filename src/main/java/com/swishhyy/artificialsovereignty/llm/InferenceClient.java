@@ -18,10 +18,22 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Asynchronous provider transport, invoked only by the budgeted King scheduler.
+ * Asynchronous single-attempt provider transport; {@link ProviderGateway} adds retries and fallback.
  */
 public final class InferenceClient {
     private static final int MAX_RESPONSE_BYTES = 2_000_000;
+    /**
+     * Blocking provider work (CLI processes and their stream pumps, retry delays) runs here, never on the
+     * common pool: a CLI call blocks in waitFor while its own pumps must still run. Concurrency is bounded
+     * upstream by RequestBudget.
+     */
+    public static final java.util.concurrent.ExecutorService BLOCKING_IO = java.util.concurrent.Executors.newCachedThreadPool(task -> {
+        Thread thread = new Thread(task, "artificial-sovereignty-provider-io");
+        thread.setDaemon(true);
+        return thread;
+    });
+    /** Extra time beyond the HTTP timeout before the whole exchange (including body read) is abandoned. */
+    private static final Duration EXCHANGE_GRACE = Duration.ofSeconds(10);
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
         .build();
@@ -29,29 +41,29 @@ public final class InferenceClient {
     /** A negative token count means the provider did not report usage. */
     public record Result(String text, long inputTokens, long outputTokens) {}
 
-    public CompletableFuture<Result> request(ModConfiguration.King king, String system, String user) {
+    public CompletableFuture<Result> request(ModConfiguration.King king, String system, String user, Duration timeout) {
         if (!king.enabled()) return CompletableFuture.failedFuture(
             new IllegalArgumentException("King is disabled"));
         if (system == null || user == null || system.length() > 100_000 || user.length() > 100_000) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Prompt too large or missing"));
         }
         return switch (king.provider()) {
-            case "ollama" -> sendJson(king, "/api/chat", ollamaBody(king, system, user), "ollama");
+            case "ollama" -> sendJson(king, "/api/chat", ollamaBody(king, system, user), "ollama", timeout);
             case "openai", "openai_compatible" ->
-                sendJson(king, "/chat/completions", openAiBody(king, system, user), "openai");
+                sendJson(king, "/chat/completions", openAiBody(king, system, user), "openai", timeout);
             case "anthropic" ->
-                sendJson(king, "/v1/messages", anthropicBody(king, system, user), "anthropic");
+                sendJson(king, "/v1/messages", anthropicBody(king, system, user), "anthropic", timeout);
             case "gemini" ->
                 sendJson(king, "/v1beta/models/" + encodePath(king.model()) + ":generateContent",
-                    geminiBody(system, user), "gemini");
-            case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user), -1, -1));
+                    geminiBody(system, user), "gemini", timeout);
+            case "cli" -> CompletableFuture.supplyAsync(() -> new Result(runCli(king, system, user, timeout), -1, -1), BLOCKING_IO);
             default -> CompletableFuture.failedFuture(
                 new IllegalArgumentException("Unsupported provider: " + king.provider()));
         };
     }
 
     private CompletableFuture<Result> sendJson(ModConfiguration.King king, String suffix,
-                                               JsonObject body, String format) {
+                                               JsonObject body, String format, Duration timeout) {
         try {
             URI base = URI.create(king.endpoint());
             if (!"http".equals(base.getScheme()) && !"https".equals(base.getScheme())) {
@@ -60,7 +72,7 @@ public final class InferenceClient {
             // Admin-controlled endpoint base. Do not allow model-controlled URLs.
             String url = king.endpoint().replaceAll("/+$", "") + suffix;
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(90))
+                .timeout(timeout)
                 .header("Content-Type", "application/json");
             String secretVariable = king.apiKeyEnvironmentVariable();
             String secret = secretVariable == null || secretVariable.isBlank()
@@ -84,15 +96,15 @@ public final class InferenceClient {
                 .thenApply(response -> {
                     try (var stream = response.body()) {
                         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                            throw new IOException("Provider HTTP " + response.statusCode() + " (response redacted)");
+                            throw new ProviderHttpException(response.statusCode());
                         }
                         byte[] result = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
-                        if (result.length > MAX_RESPONSE_BYTES) throw new IOException("Provider response too large");
+                        if (result.length > MAX_RESPONSE_BYTES) throw new IllegalArgumentException("Provider response too large");
                         return extract(format, new String(result, StandardCharsets.UTF_8));
                     } catch (IOException exception) {
                         throw new CompletionException(exception);
                     }
-                }).orTimeout(100, TimeUnit.SECONDS);
+                }).orTimeout(timeout.plus(EXCHANGE_GRACE).toMillis(), TimeUnit.MILLISECONDS);
         } catch (RuntimeException exception) {
             return CompletableFuture.failedFuture(exception);
         }
@@ -199,7 +211,7 @@ public final class InferenceClient {
         return java.net.URLEncoder.encode(segment, StandardCharsets.UTF_8);
     }
 
-    private static String runCli(ModConfiguration.King king, String system, String user) {
+    private static String runCli(ModConfiguration.King king, String system, String user, Duration timeout) {
         // Only an administrator-written executable/argument vector from server configuration.
         // Never interpret model output as a command or execute via cmd.exe / sh -c.
         List<String> command = new ArrayList<>(king.cliCommand());
@@ -215,7 +227,7 @@ public final class InferenceClient {
                 } catch (IOException exception) {
                     throw new CompletionException(exception);
                 }
-            });
+            }, BLOCKING_IO);
             CompletableFuture<String> reader = CompletableFuture.supplyAsync(() -> {
                 try (var in = running.getInputStream()) {
                     byte[] bytes = in.readNBytes(MAX_RESPONSE_BYTES + 1);
@@ -226,8 +238,8 @@ public final class InferenceClient {
                 } catch (IOException exception) {
                     throw new CompletionException(exception);
                 }
-            });
-            if (!process.waitFor(90, TimeUnit.SECONDS)) {
+            }, BLOCKING_IO);
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw new IOException("CLI inference timed out");
             }
             writer.join();

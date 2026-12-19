@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.llm;
 
+import com.swishhyy.artificialsovereignty.navigation.PlacesField;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -10,6 +11,13 @@ public final class DecisionFields {
     private static final Map<String, DecisionField> FIELDS = new LinkedHashMap<>();
 
     static {
+        register(new AssignField());
+        register(new TemplatesField());
+        register(new com.swishhyy.artificialsovereignty.governance.JusticeField());
+        register(new com.swishhyy.artificialsovereignty.governance.TreatiesField());
+        register(new PlacesField());
+        register(new com.swishhyy.artificialsovereignty.management.TasksField());
+        register(new com.swishhyy.artificialsovereignty.management.DepartmentsField());
     }
 
     private DecisionFields() {}

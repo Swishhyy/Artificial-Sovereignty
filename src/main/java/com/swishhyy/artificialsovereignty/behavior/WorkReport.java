@@ -3,13 +3,26 @@ package com.swishhyy.artificialsovereignty.behavior;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Per-template counters shared by all actors. Waiting on an action is not an attempt. */
+/**
+ * Per-template counters for the current revision, shared by all actors. Waiting on an action is not an attempt.
+ * A completion is a success that leads to STOP or back to the initial state (one lap of a cyclic template).
+ */
 public final class WorkReport {
     private int revision = 1;
     private long successes;
     private long failures;
+    private long completions;
+    private long completionTicks;
+    private long waitingTicks;
+    private long timeouts;
     private String previous = "";
     private final Map<String, Long> failedStates = new LinkedHashMap<>();
+
+    public WorkReport() {}
+
+    public WorkReport(int revision) {
+        this.revision = Math.max(1, revision);
+    }
 
     public void record(String state, BehaviorInterpreter.Outcome result) {
         switch (result) {
@@ -22,15 +35,39 @@ public final class WorkReport {
         }
     }
 
+    public void recordCompletion(long ticks) {
+        completions++;
+        completionTicks += Math.max(0, ticks);
+    }
+
+    public void recordWaiting(long ticks) {
+        waitingTicks += Math.max(0, ticks);
+    }
+
+    public void recordTimeout(String state) {
+        timeouts++;
+        failedStates.merge(state, 1L, Long::sum);
+    }
+
+    public int revision() { return revision; }
+
     public void revise() {
+        revise(revision + 1);
+    }
+
+    /** Starts counting a new template revision; the finished revision's totals are kept as "prior". */
+    public void revise(int version) {
         previous = totals();
-        revision++;
-        successes = failures = 0;
+        revision = version;
+        successes = failures = completions = completionTicks = waitingTicks = timeouts = 0;
         failedStates.clear();
     }
 
     private String totals() {
-        return "v" + revision + " success=" + successes + " failure=" + failures;
+        return "v" + revision + " success=" + successes + " failure=" + failures
+            + (completions == 0 ? "" : " done=" + completions + " avg=" + completionTicks / completions + "t")
+            + (timeouts == 0 ? "" : " timeouts=" + timeouts)
+            + (waitingTicks == 0 ? "" : " waited=" + waitingTicks + "t");
     }
 
     public String summary() {

@@ -19,6 +19,11 @@ final class SovereigntyCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal(game.status()), false);
                     return 1;
                 }))
+                .then(Commands.literal("perf").executes(ctx -> {
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+                    ctx.getSource().sendSuccess(() -> Component.literal(game.performanceReport(ctx.getSource().getServer())), false);
+                    return 1;
+                }))
                 .then(Commands.literal("reload").executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
                     try { game.reloadConfiguration(); }
@@ -99,6 +104,11 @@ final class SovereigntyCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal(game.inspect(ctx.getSource().getServer(), id, kingdom)), false);
                     return 1;
                 })))
+                .then(Commands.literal("provider").then(Commands.argument("king", StringArgument.word())
+                    .then(Commands.literal("health").executes(ctx ->
+                        ProviderCommands.health(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))
+                    .then(Commands.literal("test").executes(ctx ->
+                        ProviderCommands.test(game, ctx.getSource(), StringArgumentType.getString(ctx, "king"))))))
                 .then(Commands.literal("spawn").executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
                             || ctx.getSource().getPlayer() == null) return 0;

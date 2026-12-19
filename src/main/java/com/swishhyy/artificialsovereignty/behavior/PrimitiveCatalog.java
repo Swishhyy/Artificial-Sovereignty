@@ -18,7 +18,7 @@ public final class PrimitiveCatalog {
         add("find_block", "block ID, radius 1–16, optional mature=true for crops; remembers position.");
         add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
             + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
-        add("furnace", "remembered furnace or x,y,z, item ID and operation input, fuel or collect.\n"
+        add("furnace", "remembered furnace, smoker or blast furnace (or x,y,z), item ID and operation input, fuel or collect.\n"
             + "  Each step moves one item. Collect waits for the named output. Vanilla furnace time applies.");
         add("harvest", "remembered position or x,y,z. Harvest mature wheat, carrots, potatoes or beets,\n"
             + "  reserve one seed to replant and carry the drops. Overflow falls at the crop.");
@@ -33,6 +33,11 @@ public final class PrimitiveCatalog {
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
+        add("stonecut", "item (input ID) and output ID at a stonecutter within 3 blocks; consumes one input per step, live stonecutting recipes.");
+        add("smith", "base, template and addition item IDs at a smithing table within 3 blocks; live smithing recipes.\n"
+            + "  Plain (undamaged, unenchanted) inputs only; armor trims are not supported.");
+        add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
+        add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");
         add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
             + "  Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors.");
         add("transfer_items", "item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.");
@@ -47,6 +52,33 @@ public final class PrimitiveCatalog {
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
+        add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
+            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
+        add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
+            + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
+            + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
+        add("explore", "direction=north/south/east/west/northeast/... or spiral (default), distance 16–256 (default 64).\n"
+            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards and foreign claims it sees (see geography).");
+        add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
+            + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
+        add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
+            + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
+            + "  real drops go to inventory, overflow falls. replant=true then plants the matching sapling from inventory.");
+        add("plant_sapling", "item (sapling ID) and remembered position or x,y,z; plants on top of soil. Needs a real sapling and valid ground.");
+        add("select_tool", "block ID, or the block at the remembered position/x,y,z. Holds the fastest suitable inventory tool,\n"
+            + "  putting the held item away. Fails if no inventory tool can harvest or speed up that block.");
+        add("harvest_plant", "remembered position or x,y,z. Picks ripe sweet berries, replants mature cocoa or nether wart from drops,\n"
+            + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem. Real drops.");
+        add("breed", "species entity ID (e.g. cow), optional radius 1-16. Feeds two adults their real breeding food from inventory;\n"
+            + "  succeeds when two are in love. Eggs: collect_items item=egg, blue_egg or brown_egg.");
+        add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
+        add("milk", "optional radius 1-16. Fills one empty inventory bucket from the nearest adult cow or mooshroom.");
+        add("claim_task", "claim your highest-priority open task (own department or none, assignee you or none, dependencies done).\n"
+            + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
+            + "  like any failure this can prompt an early royal review, so avoid tight claim loops on an empty board.");
+        add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
+        add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
+            + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
     }
 
     private PrimitiveCatalog() {}

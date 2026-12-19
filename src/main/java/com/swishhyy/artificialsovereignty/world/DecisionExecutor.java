@@ -4,12 +4,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
-import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
@@ -26,8 +26,13 @@ final class DecisionExecutor {
 
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
-    void apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
+    /** Why a decision was rejected; {@code beforeMutation} means only parsing/validation failed and nothing changed. */
+    record Rejection(String reason, boolean beforeMutation) {}
+
+    /** Returns null when the decision was applied. */
+    Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
+        boolean validated = false;
         try {
             JsonObject response = KingDecision.parse(raw);
             var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
@@ -57,6 +62,7 @@ final class DecisionExecutor {
                 DecisionHandler handler = DecisionHandlers.get(entry.getKey());
                 if (handler != null) appliers.add(handler.prepare(context, entry.getValue()));
             }
+            validated = true;
             if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
                 StringBuilder notes = new StringBuilder();
@@ -66,6 +72,11 @@ final class DecisionExecutor {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
                         notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
+                        continue;
+                    }
+                    var liveAnswer = RecipeKnowledge.answer(server, term);
+                    if (liveAnswer.isPresent()) {
+                        notes.append(liveAnswer.get()).append('\n');
                         continue;
                     }
                     notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));
@@ -96,13 +107,7 @@ final class DecisionExecutor {
             if (response.has("memory") && response.get("memory").isJsonPrimitive())
                 state.memory = safe(response.get("memory").getAsString(), 2500);
             if (machine != null) {
-                BehaviorMachine previous = state.templates.put(machine.id(), machine);
-                if (previous != null && !previous.equals(machine)) {
-                    state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).revise();
-                    for (CitizenState worker : state.workers)
-                        if (machine.id().equals(worker.template)) worker.assign(machine.id());
-                    if (machine.id().equals(state.kingBehavior.template)) state.kingBehavior.assign(machine.id());
-                }
+                int version = TemplateLifecycle.publish(state, machine);
                 boolean assignAll = response.has("assignAll")
                     && response.get("assignAll").getAsBoolean();
                 if (assignAll) {
@@ -110,7 +115,7 @@ final class DecisionExecutor {
                         worker.assign(machine.id());
                     }
                 }
-                game.appendEvent(server, settings.id(), "template", "King created behavior " + machine.id());
+                game.appendEvent(server, settings.id(), "template", "King published behavior " + machine.id() + " v" + version);
             }
             applyAssignments(server, settings, state, response);
             state.government = government;
@@ -140,6 +145,7 @@ final class DecisionExecutor {
             if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
+            return null;
         } catch (RuntimeException exception) {
             state.failedRequests++;
             state.nextReviewTick = server.getTickCount() + 1200;
@@ -148,6 +154,8 @@ final class DecisionExecutor {
                 safe(exception.getMessage(), 300));
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
                 "King " + settings.id() + " produced an invalid decision; inspect server logs."));
+            return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
+                : safe(exception.getMessage(), 300), !validated);
         }
     }
 

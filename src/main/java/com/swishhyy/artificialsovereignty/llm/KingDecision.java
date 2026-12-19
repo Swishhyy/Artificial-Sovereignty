@@ -18,13 +18,7 @@ public final class KingDecision {
     private KingDecision() {}
 
     public static JsonObject parse(String raw) {
-        if (raw == null || raw.length() > 64_000) throw new IllegalArgumentException("Invalid decision size");
-        String json = raw.trim();
-        if (json.startsWith("```")) {
-            int newline = json.indexOf('\n');
-            int end = json.lastIndexOf("```");
-            if (newline >= 0 && end > newline) json = json.substring(newline + 1, end).trim();
-        }
+        String json = JsonExtraction.firstObject(raw);
         JsonObject decision = JsonParser.parseString(json).getAsJsonObject();
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) {

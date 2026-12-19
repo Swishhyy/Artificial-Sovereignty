@@ -1,6 +1,19 @@
 package com.swishhyy.artificialsovereignty.world.action;
 
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
+import com.swishhyy.artificialsovereignty.world.navigation.ExploreAction;
+import com.swishhyy.artificialsovereignty.world.navigation.RetreatAction;
+import com.swishhyy.artificialsovereignty.world.navigation.TravelAction;
+import com.swishhyy.artificialsovereignty.world.farming.BreedAction;
+import com.swishhyy.artificialsovereignty.world.farming.HarvestPlantAction;
+import com.swishhyy.artificialsovereignty.world.farming.MilkAction;
+import com.swishhyy.artificialsovereignty.world.farming.ShearAction;
+import com.swishhyy.artificialsovereignty.world.gathering.FellTreeAction;
+import com.swishhyy.artificialsovereignty.world.gathering.PlantSaplingAction;
+import com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction;
+import com.swishhyy.artificialsovereignty.world.crafting.ArmorActions;
+import com.swishhyy.artificialsovereignty.world.crafting.SmithAction;
+import com.swishhyy.artificialsovereignty.world.crafting.StonecutAction;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -12,6 +25,24 @@ public final class ActionRegistry {
     private static final Map<String, WorldAction> ACTIONS = new HashMap<>();
 
     static {
+        register("set_var", new SetVarAction());
+        register("travel", new TravelAction());
+        register("explore", new ExploreAction());
+        register("retreat", new RetreatAction());
+        register("fell_tree", new FellTreeAction());
+        register("plant_sapling", new PlantSaplingAction());
+        register("select_tool", new SelectToolAction());
+        register("harvest_plant", new HarvestPlantAction());
+        register("breed", new BreedAction());
+        register("shear", new ShearAction());
+        register("milk", new MilkAction());
+        register("stonecut", new StonecutAction());
+        register("smith", new SmithAction());
+        register("equip_armor", ArmorActions.EQUIP);
+        register("unequip_armor", ArmorActions.UNEQUIP);
+        register("claim_task", new com.swishhyy.artificialsovereignty.world.management.ClaimTaskAction());
+        register("finish_task", new com.swishhyy.artificialsovereignty.world.management.FinishTaskAction());
+        register("manage_department", new com.swishhyy.artificialsovereignty.world.management.ManageDepartmentAction());
     }
 
     private ActionRegistry() {}

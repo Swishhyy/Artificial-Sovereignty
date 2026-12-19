@@ -15,7 +15,8 @@ loom {
     if (project.hasProperty("sovereigntySmoke")) {
         runs {
             server {
-                runDir "smoke-run"
+                // -PsovereigntySmoke=<dir> picks the disposable run directory; bare -PsovereigntySmoke keeps smoke-run.
+                runDir(project.findProperty("sovereigntySmoke") ?: "smoke-run")
             }
         }
     }

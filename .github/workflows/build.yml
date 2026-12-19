@@ -41,3 +41,14 @@ jobs:
           name: Server-smoke-log
           path: smoke-run/smoke.log
           if-no-files-found: ignore
+
+      - name: dedicated server wave-1 mechanics smoke test
+        run: bash scripts/server-smoke-wave1.sh
+        timeout-minutes: 8
+      - name: upload wave-1 smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Server-smoke-wave1-log
+          path: smoke-run-wave1/smoke.log
+          if-no-files-found: ignore

@@ -92,12 +92,22 @@ public final class WorldStateStore {
     }
 
     public static void save(Path path, Map<String, KingdomState> kingdoms, long nowMillis) throws IOException {
-        Files.createDirectories(path.getParent());
+        write(path, serialize(kingdoms), nowMillis);
+    }
+
+    /** The versioned envelope as text; call on the server thread so the snapshot is consistent. */
+    public static String serialize(Map<String, KingdomState> kingdoms) {
         var envelope = new JsonObject();
         envelope.addProperty("formatVersion", FORMAT_VERSION);
         envelope.add("kingdoms", GSON.toJsonTree(kingdoms, KINGDOMS));
+        return GSON.toJson(envelope) + "\n";
+    }
+
+    /** Rotates a backup and atomically replaces the file; safe to call off the server thread. */
+    public static void write(Path path, String serialized, long nowMillis) throws IOException {
+        Files.createDirectories(path.getParent());
         Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
-        Files.writeString(temporary, GSON.toJson(envelope) + "\n");
+        Files.writeString(temporary, serialized);
         if (Files.exists(path)) rotateBackup(path, nowMillis);
         try {
             Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

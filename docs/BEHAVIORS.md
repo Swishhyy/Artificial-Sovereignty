@@ -43,6 +43,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | interact | operation=till/plant_wheat, remembered position or x,y,z |
 | transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
 | equip / unequip | item for equip; empty hand required |
+| stonecut | item (input) and output; stonecutter within 3 blocks; live stonecutting recipes, one input per step |
+| smith | base, template, addition; smithing table within 3 blocks; live smithing recipes, plain inputs only |
+| equip_armor / unequip_armor | item for equip_armor; optional slot=head/chest/legs/feet for unequip_armor (default all) |
 | eat / sleep | Bread consumption or travel to assigned bed and sleep |
 | attack | optional name; server rules and diplomatic stance determine legal targets |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
@@ -50,6 +53,17 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
+| set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
+| travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
+| explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
+| retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
+| fell_tree | explicit x,y,z log, else remembered log, else nearest log (radius 1–16); optional replant=true |
+| plant_sapling | item (sapling ID), remembered position or x,y,z; plants on top of soil |
+| select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool |
+| harvest_plant | remembered position or x,y,z; berries, cocoa, nether wart, sugar cane, bamboo, cactus, melon, pumpkin |
+| breed | species entity ID, optional radius 1–16; feeds two adults real breeding food |
+| shear | optional radius 1–16; held shears, nearest woolly sheep |
+| milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 
@@ -58,6 +72,32 @@ A blueprint is a reusable relative block list (max 256 positions). Example:
 ```
 
 The King chooses whether to use, revise or discard any design. The runtime bounds distances, checks resource costs and returns failure instead of inventing materials.
+
+## Advanced state machine options
+
+Every field below is optional, so older templates still work. Times are game ticks. The scheduler runs every 20 ticks, or every 60 when the citizen is hungry, so timing is accurate only to that interval.
+
+| Field | Where | Meaning |
+|---|---|---|
+| timeoutTicks (20-2400), onTimeout | state | Leave the state when it has run this long. Goes to onTimeout, or to onFailure if onTimeout is not set. |
+| maxRetries (1-10) | state | Repeat a failed state at most this many times, one attempt per scheduler tick, before following onFailure. |
+| cooldownTicks (20-24000) | state | After leaving the state, wait this long before it can run again. |
+| transitions | state | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in order after a success. The first that holds wins; if none holds, onSuccess applies. |
+| interrupts, interruptEveryTicks (20-2400, default 100) | behavior | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in list order at most once per interval. The first that holds wins. If its target is already the current state, the worker stays there and lower interrupts are not checked. |
+| parameters | behavior | Up to 16 `{"name":"default"}` entries, used as `${name}` in arguments and conditions. |
+
+A condition takes the same arguments as `check_condition`. `{"condition":"var","name":"n","equals":"x"}` or `"at_least":"3"` tests the worker's own variables without a world check. `set_var` writes those variables: at most 16 per worker, 128 characters each. In `${name}`, a variable takes precedence over a parameter of the same name. A `${name}` is accepted only when it names a declared parameter or a literal `set_var` target. A reference with no value at runtime fails the state, and the King sees a notice.
+
+Each action and each world condition check costs one step of the per-tick budget (maximum eight). Transition checks cut short by the budget resume on the next tick without repeating the action. A cycle of states that fail on their first attempt makes no progress. When the engine detects one, it slows the cycle to one attempt per scheduler tick. If the cycle lasts 6000 game ticks (5 minutes), the engine stops the citizen and records a `behavior_stopped` event. A cooldown, a wait, a timeout, or any successful or running action resets the detection. Polling loops from older templates, such as `trade` with onFailure set to the same state, therefore run more slowly than before, and stop if they never succeed.
+
+Decision fields:
+
+- `"assign":{"<citizen uuid>":{"template":"id","args":{"param":"value"}}}`: args must be declared parameters. The template must exist before this decision; a template created in the same decision can be assigned with `assignments` instead.
+- `"templates":{"rollback":{"id":2},"retire":["id"]}`: the last 5 versions of each template are kept. A rollback republishes the chosen version as a new revision with fresh metrics. Retiring deletes the template, its report and its history. Its workers, and the King if assigned, become idle, and a `template_retired` event lists them.
+
+A republished template that differs from the live one restarts its actors. They keep any per-assignment args that are still declared, and their variables are cleared. Work reports add `done` (successes that reach STOP or return to the initial state), `avg` (ticks per completion), `timeouts` and `waited` (ticks in cooldowns or `wait`) when these are nonzero.
+
+Limits: an interrupt handler that spans several states is re-entered at its first state each interval while its condition holds, unless the interrupt targets the current state. When the step budget is smaller than the number of world-check interrupts, the last interrupts in the list are never checked. Timeout, retry, cooldown and loop counters are not saved, so after a restart a worker resumes its saved state with fresh counters. Variables and args are saved. A template that disappears while still assigned is unassigned on its next tick, and an event is recorded.
 
 ## Harvesting and barter
 
@@ -69,7 +109,24 @@ An empty list expressed as `{"offers":{}}` closes the market. Citizens can appro
 
 ## Smelting
 
-Target a nearby furnace and use `furnace` with `operation` set to `input`, `fuel` or `collect` and `item` set to the corresponding item ID. Each successful action transfers one item. For example, load raw iron, supply coal, then collect an iron ingot. Minecraft handles processing time and fuel. Collection waits for output and fails if the product differs.
+Target a nearby furnace, smoker or blast furnace and use `furnace` with `operation` set to `input`, `fuel` or `collect` and `item` set to the corresponding item ID. Each successful action transfers one item. For example, load raw iron, supply coal, then collect an iron ingot. Minecraft handles processing time and fuel. Collection waits for output and fails if the product differs.
+
+## Workstations and armor
+
+`stonecut` and `smith` require the station within three blocks of the citizen (walk there first with `find_block` and `move_to`). Both look up the server's live recipe manager, so data packs and mods apply, consume real carried inputs and store the result only if it fits. They handle plain stacks only: a damaged or enchanted base cannot be upgraded and armor trims (whose result carries components) are refused.
+
+`equip_armor` moves one carried piece into its empty armor slot and marks that slot to always drop on death, so worn armor is not lost with the citizen. Armor attributes apply through vanilla equipment handling. Whether villager armor renders on clients is untested; the vanilla villager model has no armor layer, so it most likely does not show.
+
+## Live recipe and tool knowledge
+
+The `knowledge` decision field accepts prefixed queries answered from live game data, each capped at 600 characters; longer answers end with a count of omitted lines:
+
+- `recipe:ITEM`: recipes producing the item with station, inputs and output count. Shaped recipes are given as `size=N grid=...`, padded with `-` to the square grid `craft` expects; where a cell lists alternatives (`a|b|+3 more`) the King picks one. Ingredient tags show up to three alternatives.
+- `uses:ITEM`: recipes that consume the item, as station and output.
+- `tool:BLOCK`: hardness, whether a correct tool is needed for drops, and the tools that harvest it (or speed it up), ordered by speed.
+- `workstation:ITEM`: which stations produce the item.
+
+Special recipes (dyeing, map copying, trims) are not listed. An invalid or unknown ID returns a short reason in the notes instead of rejecting the decision.
 
 ## Territorial laws
 
@@ -80,6 +137,22 @@ Use `@king_1 laws` or `@king_1 status` for laws, membership and diplomatic stand
 ```
 
 Supported events include entry, exit, block_break, harm, sprint, armed and blocking. Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
+
+## Justice, reputation and treaties
+
+Each kingdom keeps three bounded records, shown to its King at review (`reputation`, `justice`, `treaties` observation sections) and to operators in `/sovereignty inspect`:
+
+- **Reputation ledger**, keyed by player UUID with the last-known name: facts the kingdom observed (entered/left the claim, broke a block in the claim, harmed a citizen or the King, traded, donated, joined/left, paid tax, law violation, fine paid, pardoned) with day stamps. Totals per kind are never trimmed; only the latest 12 facts per player and the 256 most recently active players are kept. There is no like/dislike score: the King reads the facts. Facts are recorded after the existing per-visitor throttles, so repeated breaks within five seconds count once.
+- **Criminal records**: every triggered enforcement rule records an offense (law, event, severity, response) with per-law repeat counts. Two responses join warn/report/hostile:
+  - `"response":"fine","fineBread":1-64` demands bread. By default the player chooses whether to pay with `@king_1 pay fine` within four blocks of the King. If `governance.json` sets `allowForcedFines` to true, the whole owed fine moves from the player's inventory to the King's when the King is loaded within 16 blocks and the player has enough bread; otherwise it stays a demand. Owed fines accumulate up to 256 bread.
+  - `"response":"wanted","wantedDays":1-30` marks the player as wanted until that day. It is a record only: it grants no attack rights (hostility still needs a `hostile` stance and server permission).
+  - Optional `"severity":1-5` (default 1) is stored with each offense.
+  - `{"justice":{"pardon":["Name or UUID"],"clear":["Name or UUID"]}}`: pardon lifts wanted status and owed fines; clear erases the criminal record. Reputation facts are never erased.
+- **Treaties**: `{"treaties":{"propose":[{"id":"pact_1","with":"king_2","terms":"...","expiresDay":40}],"accept":["king_1:pact_1"],"reject":[...],"break":[...]}}`. Treaty keys are `proposer:id`. A proposal reaches the other King as correspondence and becomes active only when that King accepts. Unanswered proposals lapse after seven days; active treaties end after `expiresDay` (checked once per game day). Either party may break an active treaty, which is recorded in both kingdoms' history. The mod never enforces terms. In `messenger` mode, proposals and answers need the two Kings within four blocks of each other; a break is always recorded. Each book holds 32 treaties (ended ones are dropped first) and at most three unanswered proposals per pair of Kings.
+
+Players can also `@king_1 donate` near the King to give the plain (component-free) item stack in their main hand.
+
+Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides, and a `hostile` law response writes the UUID entry. Records are kept across succession even when `inheritHistory` is false. Treaty summaries repeat only the first 160 characters of terms; the full text arrives once as correspondence. Limits: wanted status does not change citizen behaviour by itself; records hold only what this world observed, and names are last-known display names.
 
 ## Reviewing work
 
@@ -98,3 +171,62 @@ Guards can branch on `check_condition` with health_below (health threshold) or h
 The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
 
 A proposed government is validated against a copy of the existing laws before changes take effect. A rule referencing a missing law invalidates the proposal. A blank office description removes that office. Tax rates and claim radii must be whole numbers.
+
+## Travel, exploration and geography
+
+`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop ends on the surface of its column (the highest motion-blocking block, ignoring leaves). That column must be loaded with entities ticking, and the feet, head and floor there must not be lava, fire, cactus, magma or a similar hazard. The destination gets the same check once its chunk is loaded. Falls along the way are limited by vanilla pathfinding, which keeps calm villagers to drops of at most 3 blocks. Progress resets the runtime's 130-attempt cap, so a long journey is bounded by travel's own timeout.
+
+Limits:
+
+- Travel ignores a place's `y` and ends on the surface of the target column. Use `move_to x,y,z` for the last few blocks into a building or cave.
+- Because it aims at the surface, travel is wrong under roofs, and in the Nether it aims for the roof.
+- Villagers do not load chunks, and the mod never force-loads them, so a citizen can only travel through areas that players keep loaded. At the edge of that area travel fails with a report that says so.
+
+`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records another kingdom's claim, but only when the explorer stands inside it. Remembered features in that box that are gone, such as mined ore, are forgotten.
+
+Each kingdom's geography memory holds up to 96 features, merged when the same kind is seen nearby again. When it is full, the oldest and least-seen feature is evicted. Entries not seen for over 7 days are marked stale. The King names places separately, up to 32, and discoveries never evict them:
+
+```json
+{"places":{"granary":{"x":120,"y":64,"z":-40,"note":"wheat store"},"old_camp":""}}
+```
+
+`""` forgets a place, and forgetting an unknown name rejects the whole decision. The King sees named places and features, with their age, in the `geography` section of its observation. That section is capped at 1500 characters, with places first and then the freshest features.
+
+`retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
+## Gathering, farming and livestock
+
+- `fell_tree` walks to the base of a tree and fells up to 64 connected logs of the same block (8 blocks sideways, 32 up), farthest first and the base last. Each log takes as long as survival breaking with the held tool (hardness and tool speed, one attempt per second) and wears the tool. Real drops go into the inventory and overflow falls at the actor. Logs must touch natural (non-persistent) leaves or wart blocks, so log buildings are refused. The actor works from the base and does not climb, which is a simplification for tall trees. With `replant=true` it plants the matching sapling from inventory on the base block; the action fails if no sapling is carried or the ground is unsuitable. Crimson and warped stems are felled but not replanted. One sapling does not regrow 2x2 trees such as dark oak. Trees with more than 64 logs are felled only up to the 64 nearest the base, leaving the rest standing. Without coordinates the nearest log is used even if it belongs to a building or a bare stump, in which case the action fails; pass x,y,z or a remembered log to choose the tree.
+- `plant_sapling` plants any item in the saplings tag (including azalea and mangrove propagule) where it can survive.
+- `select_tool` compares the held item with every inventory stack for one block and holds the fastest one that can harvest it, or that is faster than a hand for blocks that need no tool. It fails if nothing is suitable or the held item cannot be put away. Efficiency enchantments are not considered.
+- `harvest_plant` picks sweet berries at age 2 or above using the vanilla harvest loot table and leaves the bush at age 1. It replants cocoa and nether wart from their own drops. It cuts sugar cane, bamboo or cactus one paced segment per step from the top down, keeping the bottom block, and breaks melons and pumpkins (the stem stays). Wheat, carrots, potatoes and beetroot still use `harvest`.
+- `breed` feeds the nearest adults of a species that are ready to breed, consuming one real food item each from inventory (any item the animal accepts; the held item is not used), and succeeds once two are in love. Love lasts 30 seconds, so a slow second approach can let the first animal cool down. Vanilla AI then spawns the baby. It fails without enough food or two ready adults.
+- `shear` needs shears in the main hand, shears one woolly sheep and wears the shears. Wool drops beside the sheep; follow with `collect_items item=white_wool` (or the colour).
+- `milk` turns one empty bucket from inventory into a milk bucket at an adult cow or mooshroom. Goats are not supported.
+- Eggs: chickens lay egg items on the ground, so use `collect_items` with `item=egg`, `blue_egg` or `brown_egg` (chicken variants). Leading animals with a lead is not supported.
+- Livestock primitives only work on animals standing where the kingdom may edit.
+
+The King's observation includes a `food` section. It lists bread and other food (any item with food properties) carried by the King and loaded citizens, the daily bread upkeep for the whole population, and how many days the known bread would last if it were all shared. Upkeep is paid from each citizen's own bread or a nearby King, so the runway figure is an estimate. Unloaded citizens are counted as unknown, not as having no food.
+## Tasks and departments (optional)
+
+The King may keep a task board and define departments, or ignore both. Nothing is created by default.
+
+- `"tasks"` decision field: a list of up to 32 orders. An upsert `{id, description, department?, priority 0-9 (default 5), requires?, dependsOn?, deadlineDay?, assignee?, template?, args?}` replaces the task with that id (a closed task reopens; a claimed one stays claimed unless reassigned to someone else). `{"op":"cancel","id":..}` and `{"op":"release","id":..}` cancel or unclaim. At most 128 open/claimed tasks; the 64 most recent closed tasks are kept unless an active task depends on them. Unknown dependencies and dependency cycles reject the whole decision. Statuses: open, claimed, done, failed, cancelled.
+- `"departments"` decision field: `{name: {members, officers?, permissions?, workerQuota?, defaultTemplate?}}`, or `null` to dissolve. Members must be living citizens (never the King), a citizen belongs to at most one department, officers must be members. Permissions are a closed set: `assign_idle`, `release_missing`, `report`. They gate only `manage_department` and grant no server or operator power.
+
+| Action | Arguments / effect |
+|---|---|
+| claim_task | Claims the highest-priority open task the actor may take: task department is the actor's or none, assignee is the actor or none, every dependency is done, and the named template exists. Ties go to the earlier deadline, then the lower id. Keeps a task already held (one per citizen). If the task names a different template, the actor switches to it and starts at its initial state on the next tick. Fails when nothing is claimable. |
+| finish_task | outcome=done/failed, optional note (120 chars); closes the actor's task. Failures go to a short recent-failures list. |
+| manage_department | The actor must be an officer, and acts only on its own department. `assign_idle` assigns the default template to idle members (no template, or stopped), never the officer itself, until `workerQuota` members are running it (no quota means all idle members). `release_missing` reopens claimed tasks of the department or its members whose claimant is no longer in the kingdom. `report` stores open, claimed, failed, overdue and idle counts, plus the items the department's active tasks require that the officer is not carrying. |
+
+The King's observation gets a "tasks and departments" section: status counts, overdue tasks, tasks blocked by unfinished dependencies, tasks naming unknown templates, recent failures, and members, idle count, quota and last report for each department.
+
+Limits:
+- `requires` and `args` are planning notes. Nothing consumes them, and they are not substituted into template arguments.
+- A failed or cancelled dependency blocks its dependents until the King replaces or cancels them.
+- "Missing" means dead, that is, removed from the kingdom roster. An unloaded citizen keeps its claim.
+- Reassigning a worker with `assignments` does not release its task; use the `release` op.
+- Templates and departments are resolved when a task is claimed, so one decision can create a template, a department and tasks together.
+- `claim_task` records the task id on the citizen (`taskId`) as a convenience mirror. The board's claimant is authoritative, and a King or officer release can leave the mirror stale.
+- An empty board makes `claim_task` fail. Like any action failure, that logs an event and can bring the King's next review forward, at most once per 200 ticks per citizen. Templates that poll for tasks should wait between claims.
+- The observation lists claimed tasks whose claimant has died. Tasks with no department can only be reopened by the King's `release` op.

@@ -1,0 +1,167 @@
+package com.swishhyy.artificialsovereignty.world.gathering;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.world.CitizenState;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * fell_tree: stands at the base of a natural tree and fells its connected logs one per paced
+ * step, farthest first, collecting the real drops. Optionally replants a matching sapling.
+ */
+public final class FellTreeAction implements WorldAction {
+    static final int MAX_LOGS = 64;
+    static final int MAX_SPREAD = 8;
+    static final int MAX_HEIGHT = 32;
+    static final int MAX_ATTEMPTS_PER_LOG = 60;
+    /** Logs inspected for attached leaves; wider than MAX_LOGS so tall bare trunks are still recognised. */
+    static final int FOLIAGE_SCAN_LOGS = 256;
+    private static final int DEFAULT_SEARCH_RADIUS = 8;
+    private static final int MAX_SEARCH_RADIUS = 16;
+    private static final int SEARCH_HEIGHT = 4;
+
+    @Override
+    public Outcome perform(ActionContext context, Map<String, String> args) {
+        CitizenState citizen = context.citizen();
+        // The game can end an action (attempt limit) without calling us; never resume such a plan.
+        if (citizen.felling != null && (citizen.felling.expectedActionTicks != context.actionTicks()
+            || !java.util.Objects.equals(citizen.felling.actionKey, citizen.currentAction))) citizen.felling = null;
+        if (citizen.felling == null) {
+            FellingPlan plan = plan(context, args);
+            if (plan == null) return Outcome.FAILURE;
+            plan.actionKey = citizen.currentAction;
+            citizen.felling = plan;
+        }
+        Outcome result = step(context, citizen.felling, "true".equals(args.get("replant")));
+        if (result != Outcome.RUNNING) citizen.felling = null;
+        else citizen.felling.expectedActionTicks = context.actionTicks() + 1;
+        return result;
+    }
+
+    private FellingPlan plan(ActionContext context, Map<String, String> args) {
+        ServerLevel level = context.level();
+        BlockPos start = startLog(context, args);
+        if (start == null || !GatheringSupport.loaded(level, start) || !level.getBlockState(start).is(BlockTags.LOGS)) {
+            context.report().accept("fell_tree found no log to fell.");
+            return null;
+        }
+        Block log = level.getBlockState(start).getBlock();
+        BlockPos base = start;
+        for (int i = 0; i < MAX_HEIGHT && isLog(level, base.below(), log); i++) base = base.below();
+        BlockPos origin = base;
+        java.util.function.Predicate<Cell> permittedLog = c -> isLog(level, pos(c), log) && context.mayEdit().test(pos(c));
+        List<Cell> order = TreeScan.fellingOrder(cell(origin), permittedLog, MAX_LOGS, MAX_SPREAD, MAX_HEIGHT);
+        if (order.isEmpty() || !order.getLast().equals(cell(origin))) {
+            context.report().accept("fell_tree may not fell the tree at " + origin.toShortString() + ".");
+            return null;
+        }
+        List<Cell> structure = TreeScan.fellingOrder(cell(origin), permittedLog, FOLIAGE_SCAN_LOGS, MAX_SPREAD, MAX_HEIGHT);
+        if (!TreeScan.touchesFoliage(structure, c -> naturalFoliage(level, pos(c)))) {
+            context.report().accept("Logs at " + origin.toShortString() + " have no natural leaves; not felled as a tree.");
+            return null;
+        }
+        Deque<BlockPos> remaining = new ArrayDeque<>();
+        for (Cell c : order) remaining.add(pos(c));
+        return new FellingPlan(origin, log, remaining);
+    }
+
+    private Outcome step(ActionContext context, FellingPlan plan, boolean replant) {
+        Outcome approach = GatheringSupport.approach(context, plan.base, GatheringSupport.REACH);
+        if (approach != Outcome.SUCCESS) return approach;
+        ServerLevel level = context.level();
+        while (!plan.remaining.isEmpty() && !isLog(level, plan.remaining.peek(), plan.log)) {
+            plan.remaining.poll();
+            plan.attemptsOnCurrent = 0;
+        }
+        if (plan.remaining.isEmpty()) return replant ? replant(context, plan) : Outcome.SUCCESS;
+        BlockPos target = plan.remaining.peek();
+        if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) return Outcome.FAILURE;
+        BlockState state = level.getBlockState(target);
+        int needed = GatheringSupport.breakAttempts(context, state, target);
+        if (needed > MAX_ATTEMPTS_PER_LOG) {
+            context.report().accept("Felling " + BuiltInRegistries.BLOCK.getKey(plan.log) + " is too slow with the held tool.");
+            return Outcome.FAILURE;
+        }
+        if (++plan.attemptsOnCurrent < needed) return Outcome.RUNNING;
+        if (!GatheringSupport.breakAndCollect(context, target)) return Outcome.FAILURE;
+        plan.remaining.poll();
+        plan.attemptsOnCurrent = 0;
+        // Each log is its own paced unit of work, as in build; the action-attempt limit applies per log.
+        context.citizen().actionTicks = 0;
+        if (!plan.remaining.isEmpty()) return Outcome.RUNNING;
+        return replant ? replant(context, plan) : Outcome.SUCCESS;
+    }
+
+    private Outcome replant(ActionContext context, FellingPlan plan) {
+        Identifier logId = BuiltInRegistries.BLOCK.getKey(plan.log);
+        String sapling = SaplingNames.forLog(logId.getPath());
+        Item item = sapling == null ? Items.AIR
+            : BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(logId.getNamespace(), sapling));
+        if (item == Items.AIR) {
+            context.report().accept("Felled the tree; no sapling is known for " + logId + ".");
+            return Outcome.FAILURE;
+        }
+        return PlantSaplingAction.plant(context, plan.base, item);
+    }
+
+    /** Explicit x,y,z must be a log; otherwise the remembered block if it is a log, else the nearest log. */
+    private static BlockPos startLog(ActionContext context, Map<String, String> args) {
+        boolean explicit = args.containsKey("x") && args.containsKey("y") && args.containsKey("z");
+        if (explicit || context.citizen().targetBlock != null) {
+            BlockPos candidate = GatheringSupport.position(context, args);
+            if (explicit || (GatheringSupport.loaded(context.level(), candidate)
+                && context.level().getBlockState(candidate).is(BlockTags.LOGS))) return candidate;
+        }
+        return nearestLog(context, GatheringSupport.number(args, "radius", DEFAULT_SEARCH_RADIUS, 1, MAX_SEARCH_RADIUS));
+    }
+
+    private static BlockPos nearestLog(ActionContext context, int radius) {
+        ServerLevel level = context.level();
+        BlockPos center = context.actor().blockPosition();
+        BlockPos closest = null;
+        double best = Double.MAX_VALUE;
+        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -SEARCH_HEIGHT, -radius),
+                center.offset(radius, SEARCH_HEIGHT, radius))) {
+            if (!GatheringSupport.loaded(level, probe) || !level.getBlockState(probe).is(BlockTags.LOGS)) continue;
+            double distance = context.actor().distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
+            if (distance < best) {
+                best = distance;
+                closest = probe.immutable();
+            }
+        }
+        return closest;
+    }
+
+    private static boolean isLog(ServerLevel level, BlockPos pos, Block log) {
+        return GatheringSupport.loaded(level, pos) && level.getBlockState(pos).is(log);
+    }
+
+    private static boolean naturalFoliage(ServerLevel level, BlockPos pos) {
+        if (!GatheringSupport.loaded(level, pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (state.is(BlockTags.WART_BLOCKS)) return true;
+        return state.is(BlockTags.LEAVES) && state.hasProperty(LeavesBlock.PERSISTENT) && !state.getValue(LeavesBlock.PERSISTENT);
+    }
+
+    private static Cell cell(BlockPos pos) {
+        return new Cell(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    private static BlockPos pos(Cell cell) {
+        return new BlockPos(cell.x(), cell.y(), cell.z());
+    }
+}

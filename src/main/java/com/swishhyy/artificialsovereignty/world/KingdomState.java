@@ -1,9 +1,11 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.TemplateHistory;
 import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,7 +36,10 @@ public final class KingdomState {
     public Map<String, Long> taxPaidDay = new HashMap<>();
     public Map<String, BehaviorMachine> templates = new HashMap<>();
     public Map<String, WorkReport> reports = new HashMap<>();
+    public TemplateHistory templateHistory = new TemplateHistory();
     public List<CitizenState> workers = new ArrayList<>();
+    /** Null in saves from before geography existed; use {@link GeographyMemory#of}. */
+    public GeographyMemory geography = new GeographyMemory();
     public CitizenState kingBehavior = new CitizenState();
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
@@ -45,5 +50,28 @@ public final class KingdomState {
     public long responseCharacters;
     public long inputTokens, outputTokens;
     public int tokenReportedRequests;
+    public com.swishhyy.artificialsovereignty.llm.ProviderUsage providerUsage = new com.swishhyy.artificialsovereignty.llm.ProviderUsage();
     public final List<String> inbox = new ArrayList<>();
+
+    /** Saves from before template history load it as null. */
+    public TemplateHistory templateHistory() {
+        if (templateHistory == null) templateHistory = new TemplateHistory();
+        return templateHistory;
+    }
+
+    public com.swishhyy.artificialsovereignty.governance.CivicRecords civic = new com.swishhyy.artificialsovereignty.governance.CivicRecords();
+
+    /** Older saves may hold null here; records start empty rather than failing. */
+    public com.swishhyy.artificialsovereignty.governance.CivicRecords civic() {
+        if (civic == null) civic = new com.swishhyy.artificialsovereignty.governance.CivicRecords();
+        return civic;
+    }
+
+    /** Optional task board and departments; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.management.Management management;
+
+    public com.swishhyy.artificialsovereignty.management.Management management() {
+        if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
+        return management;
+    }
 }

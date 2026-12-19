@@ -1,6 +1,9 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
+import com.swishhyy.artificialsovereignty.behavior.Blackboard;
+import java.util.Map;
+import com.swishhyy.artificialsovereignty.navigation.Journey;
 
 /** Persistent identity, assignment and housing; transient action execution state. */
 public final class CitizenState {
@@ -22,9 +25,27 @@ public final class CitizenState {
     public transient String currentAction;
     public transient long lastObservation;
     public transient long lastOutcomeTick = -10000;
+    /** Per-assignment template parameter values; null when the template defaults apply. */
+    public Map<String, String> arguments;
+    /** set_var variables; null until first used. */
+    public Blackboard variables;
+    /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
+    public transient Journey journey;
+    /** Block currently being broken by a paced primitive and the in-reach attempts spent on it. */
+    public transient Long breakingBlock;
+    public transient int breakingAttempts;
+    public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
+    /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
+    public String taskId;
 
     public void assign(String template) {
+        assign(template, null);
+    }
+
+    public void assign(String template, Map<String, String> arguments) {
         this.template = template;
+        this.arguments = arguments == null || arguments.isEmpty() ? null : new java.util.LinkedHashMap<>(arguments);
+        variables = null;
         completed = false;
         interpreter = null;
         waiting = 0;
@@ -32,5 +53,11 @@ public final class CitizenState {
         targetBlock = null;
         blueprintIndex = 0;
         savedState = null;
+        felling = null;
+    }
+
+    public Blackboard blackboard() {
+        if (variables == null) variables = new Blackboard();
+        return variables;
     }
 }
