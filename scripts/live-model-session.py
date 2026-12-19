@@ -8,7 +8,10 @@ Records status snapshots every minute to <run>/session.log and copies the King e
 Inference goes only to the configured endpoint (default local Ollama); no paid API is called unless you
 point --endpoint/--provider at one yourself.
 """
-import argparse, json, os, pathlib, queue, shutil, socket, struct, subprocess, sys, threading, time
+import argparse, json, pathlib, shutil, sys, time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from smoke_common import kill, launch, rcon_command, wait_ready
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--minutes", type=float, default=20)
@@ -44,45 +47,17 @@ config = {"rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLig
           "kings": kings}
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config, indent=2))
 
-def packet(sock, ident, kind, body):
-    payload = struct.pack("<ii", ident, kind) + body.encode() + b"\x00\x00"
-    sock.sendall(struct.pack("<i", len(payload)) + payload)
-    def receive(count):
-        data = b""
-        while len(data) < count:
-            part = sock.recv(count - len(data))
-            if not part: raise RuntimeError("RCON disconnected")
-            data += part
-        return data
-    length = struct.unpack("<i", receive(4))[0]
-    raw = receive(length)
-    return struct.unpack("<ii", raw[:8])[0], raw[8:-2].decode(errors="replace")
-
 def command(text):
-    with socket.create_connection(("127.0.0.1", rcon_port), timeout=10) as sock:
-        if packet(sock, 1, 3, password)[0] != 1: raise RuntimeError("RCON authentication failed")
-        return packet(sock, 2, 2, text)[1]
+    return rcon_command(text, port=rcon_port, password=password, timeout=10)
 
-gradle = str(pathlib.Path("gradlew.bat").resolve()) if os.name == "nt" else "./gradlew"
-process = subprocess.Popen([gradle, "runServer", f"-PsovereigntySmoke={run}", "--console=plain"],
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                           errors="replace", bufsize=1, start_new_session=True)
-lines = queue.Queue()
-def pump():
-    with (run / "server.log").open("a", encoding="utf-8") as log:
-        for line in process.stdout:
-            log.write(line); log.flush(); lines.put(line)
-    lines.put(None)
-threading.Thread(target=pump, daemon=True).start()
+process, lines = launch(run, f"-PsovereigntySmoke={run}", log_name="server.log", echo=False)
 
 def stop_server():
     if process.poll() is not None: return
     try:
         command("stop"); process.wait(timeout=90)
     except Exception:
-        if os.name == "nt": subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)])
-        else:
-            import signal; os.killpg(process.pid, signal.SIGTERM)
+        kill(process)
 
 session = (run / "session.log").open("a", encoding="utf-8")
 def note(text):
@@ -91,13 +66,7 @@ def note(text):
     session.write(f"[{stamp}] {text}\n"); session.flush()
 
 try:
-    deadline = time.monotonic() + 300
-    while time.monotonic() < deadline:
-        line = lines.get(timeout=300)
-        if line is None: raise RuntimeError("Server exited during startup; see server.log")
-        if "Done (" in line: break
-    else:
-        raise RuntimeError("Server startup timed out")
+    wait_ready(lines, seconds=300)
     # Freshly generated, kept-loaded chunk areas give each King its own site without a player online.
     for index in range(options.kings):
         x = 512 + index * options.separation

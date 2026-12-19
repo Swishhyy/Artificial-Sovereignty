@@ -3,14 +3,13 @@ set -euo pipefail
 # Wave-1 mechanics against real blocks and entities. Owns an isolated disposable run directory,
 # never a real world. Uses the same ports as server-smoke.sh, so never run both at once.
 RUN=smoke-run-wave1
-if [ -e "$RUN" ]; then echo "Refusing to overwrite $RUN; remove or rename the previous disposable test directory."; exit 1; fi
-mkdir -p "$RUN/config/artificial-sovereignty"
-printf 'eula=true\n' > "$RUN/eula.txt"
-printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\ndifficulty=peaceful\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains","structure_overrides":[],"features":false,"lakes":false}\n' > "$RUN/server.properties"
-PYTHON=python3
-if ! python3 -c 1 >/dev/null 2>&1; then PYTHON=python; fi
+. "$(dirname "$0")/smoke-lib.sh"
+smoke_prepare_run_dir "$RUN" 'difficulty=peaceful\n'
 RUN="$RUN" "$PYTHON" - <<'PY'
 import http.server, json, os, pathlib, queue, re, socket, struct, subprocess, threading, time
+import sys
+sys.path.insert(0, os.environ["SMOKE_LIB_DIR"])
+from smoke_common import forceload_smoke_area, kill, launch as smoke_launch, rcon_command, wait_ready
 
 run = pathlib.Path(os.environ["RUN"])
 config = {
@@ -73,38 +72,11 @@ class MockModel(http.server.BaseHTTPRequestHandler):
 mock = http.server.ThreadingHTTPServer(("127.0.0.1", 25577), MockModel)
 threading.Thread(target=mock.serve_forever, daemon=True).start()
 
-def packet(s, ident, typ, body):
-    payload = struct.pack("<ii", ident, typ) + body.encode() + b"\x00\x00"
-    s.sendall(struct.pack("<i", len(payload)) + payload)
-    def recv(n):
-        result = b""
-        while len(result) < n:
-            part = s.recv(n - len(result))
-            if not part: raise RuntimeError("RCON disconnected")
-            result += part
-        return result
-    length = struct.unpack("<i", recv(4))[0]
-    raw = recv(length)
-    return struct.unpack("<ii", raw[:8])[0], raw[8:-2].decode(errors="replace")
 def command(cmd):
-    with socket.create_connection(("127.0.0.1", 25576), timeout=5) as s:
-        ident, _ = packet(s, 11, 3, "sovereignty-local-smoke")
-        if ident != 11: raise RuntimeError("RCON auth failed")
-        return packet(s, 12, 2, cmd)[1]
+    return rcon_command(cmd)
 
 def launch():
-    gradle = str(pathlib.Path("gradlew.bat").resolve()) if os.name == "nt" else "./gradlew"
-    p = subprocess.Popen([gradle, "runServer", "-PsovereigntySmoke=" + run.name, "--console=plain"], stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
-                         start_new_session=True)
-    q = queue.Queue()
-    def read():
-        with (run / "smoke.log").open("a", encoding="utf-8") as f:
-            for line in p.stdout:
-                print(line, end="", flush=True); f.write(line); f.flush(); q.put(line)
-        q.put(None)
-    threading.Thread(target=read, daemon=True).start()
-    return p, q
+    return smoke_launch(run, "-PsovereigntySmoke=" + run.name)
 
 def saved():
     data = json.loads((run / "world/data/artificial-sovereignty.json").read_text())
@@ -143,20 +115,8 @@ def count(selector):
 
 p, q = launch()
 try:
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        try: line = q.get(timeout=1)
-        except queue.Empty: continue
-        if line is None: raise RuntimeError("Dedicated server exited before startup")
-        if "Done (" in line: break
-    else: raise RuntimeError("Dedicated server startup timeout")
-    for _ in range(15):
-        try:
-            print(command("forceload add 1024 1024"))
-            print(command("forceload add 1280 1280"))
-            break
-        except (OSError, RuntimeError): time.sleep(1)
-    else: raise RuntimeError("Could not connect RCON")
+    wait_ready(q)
+    forceload_smoke_area(command)
     def spawned():
         command("sovereignty review")
         status = command("sovereignty status")
@@ -274,10 +234,5 @@ try:
     print("Sovereignty wave-1 dedicated-server smoke test passed")
 finally:
     mock.shutdown()
-    if p.poll() is None:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)])
-        else:
-            import signal
-            os.killpg(p.pid, signal.SIGTERM)
+    kill(p)
 PY
