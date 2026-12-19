@@ -1,7 +1,6 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -25,7 +24,8 @@ public final class WorldStateStore {
     public static final int FORMAT_VERSION = 2;
     static final int KEPT_BACKUPS = 8;
     static final long BACKUP_INTERVAL_MILLIS = 5 * 60 * 1000L;
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    /** Compact output: saves are machine-read, and pretty printing roughly doubles their size and write time. */
+    private static final Gson GSON = new Gson();
     private static final java.lang.reflect.Type KINGDOMS = new TypeToken<Map<String, KingdomState>>() {}.getType();
 
     private WorldStateStore() {}

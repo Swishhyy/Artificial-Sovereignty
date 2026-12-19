@@ -16,3 +16,17 @@ Use a **disposable world**: the mod can break/place real blocks and citizens can
 - `bash scripts/server-smoke.sh`: dedicated development server and mock local-provider smoke test in an isolated smoke-run directory (fresh generated chunks, separate Kings, paid recruitment, physical crafting, crop harvest, bilateral barter, furnace smelting, decision application planting, door operation, offline restart, succession and collapse). This is not a substitute for in-game client testing.
 - Test the following in a disposable world: provider failure/recovery, duplicate spawns, actual gathering/crafting and upkeep, reload persistence, citizen and King death, state machine transitions, skin rendering, hostile/peaceful relations, protected zones and multi-King correspondence.
 - A successful build does not certify the navigation, rendering, model quality, or every vanilla block/recipe interaction.
+
+## Reliability checks (dedicated server, disposable world)
+
+Not yet run; see [RELIABILITY.md](RELIABILITY.md).
+
+- **Inactive diagnostics**: stop the server, replace `data/artificial-sovereignty.json` with `{` and empty `artificial-sovereignty.backups/`, start. `/sovereignty status` must start with `INACTIVE for this world`, and the corrupt file must be unchanged after stopping.
+- **Recovery diagnostics**: same, but keep a backup. Status and the panel's Dashboard `integrity` line must say which backup was restored. Every kingdom journal must have `state_recovered`.
+- **Roster repair**: with the server stopped, duplicate one `workers` entry inside a kingdom, copy it into a second kingdom, and add one with `"uuid":"bad"`. Start: the duplicates and the bad entry are gone, `roster_repaired` events are in the journals, the villagers still stand with their inventories, and status counts the repairs.
+- **Orphan King**: note the King UUID, stop, set `kingUuid` to null in the save (as an old backup would be), start near the King. The old King loses its King tag and name (`/data get entity <uuid> Tags`) and keeps its inventory. A new King spawns, and `orphan_king_retired` is in the journal.
+- **Rollback**: hard to trigger without a faulty applier. Use the mock provider with a decision whose field applier throws, if one can be built. Otherwise confirm that a normal decision still produces a `decision` event and no `decision_rolled_back`.
+- **Reservations across restart**: start a `haul` from a distant storage, stop the server while the hauler walks, restart. The save contains the hold under `construction.storage.reservations`. The hauler resumes, and a second hauler for the same last items is refused until the first one has taken them.
+- **Journal**: generate many events (`/sovereignty review` repeatedly). `as-events/<king>.jsonl` grows without the tick stalling (`/sovereignty perf`). Lower the size for a test build to see `<king>.1.jsonl` appear. Stopping the server leaves the last event in the file.
+- **Full inventory at stations**: fill a citizen's inventory except the inputs and run `craft`, `smith`, `stonecut`, and `furnace operation=collect`. Each fails, and the input and furnace counts are unchanged.
+- **Compact save**: the saved JSON is a single line and loads on restart.

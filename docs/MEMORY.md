@@ -9,7 +9,7 @@ A King never receives its whole history. Each kingdom keeps layered, bounded mem
 | Recent buffer | Every event, newest last | 48 events, oldest dropped |
 | Long-term log | Notable and critical events only | 96 events (critical at most 72); when full, the oldest event of the most numerous category in the lowest tier present is evicted, so one frequent category cannot push rarer ones out |
 | Daily counts (`Chronicle`) | Event counts per simulation day | 14 days |
-| Journal (disk) | Every event with wall-clock timestamp and simulation `day` | Unbounded file, but only the last 256 KiB is ever read |
+| Journal (disk) | Every event with wall-clock timestamp and simulation `day`, written in order by a background thread | Rotated at 4 MiB into `<king>.1.jsonl`…`.3.jsonl` (about 16 MiB per King); only the last 256 KiB is ever read, spanning the newest rotated segment after a rotation (see [RELIABILITY.md](RELIABILITY.md)) |
 | Recall note | Answer to the King's last `recall` | 3000 characters |
 
 Summaries are cut to 240 characters in memory; the journal keeps them as written.

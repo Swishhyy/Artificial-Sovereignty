@@ -20,6 +20,11 @@ public interface AdminWorld {
 
     String performanceReport();
 
+    /** Load recovery, roster repairs and rollbacks of this world session, or why the mod is inactive. */
+    default String integrity() {
+        return "not reported";
+    }
+
     /** Item counts of a loaded villager, or null when it is not loaded (which never means it died). */
     String inventory(String uuid);
 }

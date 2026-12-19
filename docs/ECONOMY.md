@@ -34,7 +34,7 @@ The `storage` observation section (1200 characters) shows:
 | inventory_storage | `name`. Walks within 3 blocks of the storage and records its contents and the day. |
 | haul | `from` (storage), `to` (storage, or `project:<id>` for that project's storage), `item`, `count` 1–64 (default 1). If the hauler carries fewer than `count`, it reserves the shortfall at the source, walks there, takes it into its own inventory, then walks to the target and deposits all `count`. |
 
-- A reservation is held while the hauler or builder walks to the source. Other workers see only the unreserved remainder, so two haulers do not set off for the same last items. Reservations expire after 2400 ticks and are not saved.
+- A reservation is held while the hauler or builder walks to the source. Other workers see only the unreserved remainder, so two haulers do not set off for the same last items. Reservations expire after 2400 ticks of world game time and are saved with the kingdom, so a hauler mid-walk keeps its claim across a restart; claims of workers no longer on the roster are dropped at load (see [RELIABILITY.md](RELIABILITY.md)).
 - Before leaving, availability is estimated from the live container if it is loaded, otherwise from the last count. On arrival it is checked again against the real container.
 - Items the hauler already carries count toward the load. A haul interrupted by a restart therefore goes straight to delivery, and so does a hauler that happened to carry the item already.
 
