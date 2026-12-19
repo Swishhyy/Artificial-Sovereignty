@@ -8,7 +8,7 @@ Settings live in `config/artificial-sovereignty/performance.json` (see [CONFIGUR
 | --- | --- | --- |
 | 0 near | loaded workers within `nearDistance` of a player | full behavior every `nearIntervalTicks` |
 | 1 far | other loaded workers | full behavior every `farIntervalTicks` |
-| 2 unloaded | workers whose entity is not loaded, `unloadedSimulation.enabled` false | only re-checked; upkeep is reconciled when they load (at most 7 days) |
+| 2 unloaded | workers whose entity is not loaded, `unloadedSimulation.enabled` false | only re-checked; upkeep is reconciled when they load (at most 7 days are charged; older unpaid days are forgiven) |
 | 3 abstract | unloaded workers with `unloadedSimulation.enabled` true | estimated production into a pending ledger |
 
 Kings are always stepped on the kingdom pass when loaded. An idle worker (no template, or its template finished or stopped) sleeps for `idleIntervalTicks` and wakes on the next tick after it is assigned work.

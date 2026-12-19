@@ -18,10 +18,12 @@ import java.util.TreeSet;
  */
 public final class KingDecision {
     private static final Gson GSON = new Gson();
+    /** Bounds of the King's own notes; validation, storage, succession and the review prompt all use these. */
+    public static final int MAX_OBJECTIVE_CHARS = 500, MAX_MEMORY_CHARS = 2500;
     private static final Set<String> FIELDS = Set.of("message", "objective", "memory", "behavior",
         "assignAll", "assignments", "titles", "kingBehavior", "recruit", "recruitTemplate", "government",
         "diplomacy", "blueprint", "membership", "knowledge", "offers");
-    private static final Map<String, Integer> TEXT_LIMITS = Map.of("message", 500, "objective", 500, "memory", 2500,
+    private static final Map<String, Integer> TEXT_LIMITS = Map.of("message", 500, "objective", MAX_OBJECTIVE_CHARS, "memory", MAX_MEMORY_CHARS,
         "kingBehavior", 500, "recruitTemplate", 500);
     private static final Map<String, String> MAP_EXAMPLES = Map.of(
         "assignments", "{\"<citizen uuid>\":\"farmer\"}",

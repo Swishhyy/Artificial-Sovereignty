@@ -41,7 +41,7 @@ An explicit `save()` (after deaths, recruitment, decisions, player actions) buil
 - No model-generated code, shell commands, arbitrary Minecraft commands, or operator privileges.
 - Model/player messages are untrusted; no autonomous external tools.
 - Navigation, scans and edits are spatially bounded; block and inventory operations require real resources.
-- King and worker availability is distinct from death. Actual death events drive succession. Unloaded citizens remain recorded and do not execute. With `unloadedSimulation` enabled they accrue only pending estimates, which enter an inventory only through a loaded, physical confirmation.
+- King and worker availability is distinct from death. Actual death events drive succession. A managed villager removed for good without dying (for example struck by lightning and turned into a witch, or discarded) is handled like a death; unloading, changing dimension or a server stop never is. On death or such removal its 8-slot inventory and remaining equipment drop as item entities (taken out of the entity first, so nothing is duplicated; Curse of Vanishing items vanish). Unloaded citizens remain recorded and do not execute. With `unloadedSimulation` enabled they accrue only pending estimates, which enter an inventory only through a loaded, physical confirmation.
 - Server configuration overrides hostility and claims; protected areas are always off limits to sovereign world edits.
 - All textures and presentation are client-only; all provider keys and execution are server-only.
 

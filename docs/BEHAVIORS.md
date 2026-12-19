@@ -181,7 +181,7 @@ Each action and each world condition check costs one step of the per-tick budget
 
 Decision fields:
 
-- `"assign":{"<citizen uuid>":{"template":"id","args":{"param":"value"}}}`: args must be declared parameters. The template must exist before this decision; a template created in the same decision can be assigned with `assignments` instead.
+- `"assign":{"<citizen uuid>":{"template":"id","args":{"param":"value"}}}`: args must be declared parameters. The template must exist before this decision; a template created in the same decision can be assigned with `assignments` instead. Restating a citizen's current template in `assignments` keeps its args, and its progress while the template still runs.
 - `"templates":{"rollback":{"id":2},"retire":["id"]}`: the last 5 versions of each template are kept. A rollback republishes the chosen version as a new revision with fresh metrics. Retiring deletes the template, its report and its history. Its workers, and the King if assigned, become idle, and a `template_retired` event lists them. A worker running a retired template as a subroutine returns to its caller with a failure instead.
 - `"templates":{"copy":{"new_id":"source_id"}}` publishes a duplicate under a new id (the id must be free).
 - `"templates":{"share":{"king":"king_2","templates":["id"]}}` offers designs to another standing kingdom. The receiver gets a letter and sees the offers (8 at most, oldest dropped first) in its observation; nothing runs until it adopts one with `"templates":{"adopt":{"king_1:id":"local_id"}}`, which re-checks the design against its own templates and the game's registries. In `messenger` communication mode the two Kings must stand side by side to share.
@@ -391,5 +391,5 @@ Limits:
 - Reassigning a worker with `assignments` does not release its task; use the `release` op.
 - Templates and departments are resolved when a task is claimed, so one decision can create a template, a department and tasks together.
 - `claim_task` records the task id on the citizen (`taskId`) as a convenience mirror. The board's claimant is authoritative, and a King or officer release can leave the mirror stale.
-- An empty board makes `claim_task` fail. Like any action failure, that logs an event and can bring the King's next review forward, at most once per 200 ticks per citizen. Templates that poll for tasks should wait between claims.
+- An empty board makes `claim_task` fail. Like any action failure, that logs an event and can bring the King's next review forward, at most once per 200 ticks per citizen and never sooner than 2400 ticks (two minutes) after the King's last model request. A finished behavior pulls the review forward under the same spacing. Templates that poll for tasks should wait between claims.
 - The observation lists claimed tasks whose claimant has died. Tasks with no department can only be reopened by the King's `release` op.

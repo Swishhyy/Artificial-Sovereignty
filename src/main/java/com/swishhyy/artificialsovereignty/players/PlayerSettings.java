@@ -9,7 +9,7 @@ import java.nio.file.Path;
  * the behaviour they had.
  *
  * @param allowKingChat            free "@king" chat reaches the King's provider; off keeps only the deterministic commands
- * @param kingChatCooldownSeconds  0 = none; minimum seconds between one player's provider-bound messages
+ * @param kingChatCooldownSeconds  0 = none; minimum seconds between one player's provider-bound messages (default 60)
  * @param allowCitizenDialogue     right-clicking a citizen answers with its deterministic status
  * @param allowPetitions           players may file trade proposals, applications and agreement petitions
  * @param allowAgreements          Kings and players may make peace, alliance and non-aggression agreements
@@ -22,6 +22,8 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
     public static final int DEFAULT_MAX_CONTRACTS = 8;
     public static final int LIMIT_MAX_CONTRACTS = 32;
     public static final int MAX_CHAT_COOLDOWN_SECONDS = 3600;
+    /** One provider-bound message per player per minute, so one player cannot take every request slot. */
+    public static final int DEFAULT_KING_CHAT_COOLDOWN_SECONDS = 60;
 
     // shortcut: one process-wide value set by the game on load/reload; decision handlers have no game access.
     private static volatile PlayerSettings active = defaults();
@@ -32,7 +34,7 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
         if (allowDonations == null) allowDonations = true;
         if (maxContracts == null) maxContracts = DEFAULT_MAX_CONTRACTS;
         if (allowKingChat == null) allowKingChat = true;
-        if (kingChatCooldownSeconds == null) kingChatCooldownSeconds = 0;
+        if (kingChatCooldownSeconds == null) kingChatCooldownSeconds = DEFAULT_KING_CHAT_COOLDOWN_SECONDS;
         if (allowCitizenDialogue == null) allowCitizenDialogue = true;
         if (allowPetitions == null) allowPetitions = true;
         if (allowAgreements == null) allowAgreements = true;

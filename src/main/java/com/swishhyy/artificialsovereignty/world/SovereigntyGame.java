@@ -200,9 +200,13 @@ public final class SovereigntyGame {
     private long lastSavedTick;
     private boolean upkeepChanged;
     private long session;
+    /** Changes only when the request budget is reset (a world start), so every slot is released exactly once. */
+    private long budgetEpoch;
     private final RequestBudget budget = new RequestBudget();
     private final ProviderGateway providers;
     private final Map<String, Visit> visits = new HashMap<>();
+    /** Items of managed villagers removed without dying, dropped at the start of the next tick. */
+    private final java.util.ArrayDeque<CitizenRemains> pendingRemains = new java.util.ArrayDeque<>();
     private record SpawnSite(ServerLevel level, int x, int z) {}
     private final java.util.ArrayDeque<SpawnSite> generatedSites = new java.util.ArrayDeque<>();
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
@@ -307,6 +311,12 @@ public final class SovereigntyGame {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level)
                 game.onDeath(level.getServer(), villager);
         });
+        // Removal without death (lightning turning a villager into a witch, discard). Unloading never counts.
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            var reason = entity.getRemovalReason();
+            if (entity instanceof Villager villager && reason != null && reason.shouldDestroy())
+                game.onRemoved(level.getServer(), level, villager, reason);
+        });
         ServerMessageEvents.CHAT_MESSAGE.register((message, player, boundType) -> {
             String content = message.signedContent().trim();
             int separator = content.indexOf(' ');
@@ -389,15 +399,22 @@ public final class SovereigntyGame {
         invalidatePendingDecisions();
     }
 
+    /**
+     * Drops in-flight replies after a configuration change. Their request slots stay counted until they
+     * finish, and a King whose reply is dropped reviews again at the next pass instead of a whole interval later.
+     */
     private void invalidatePendingDecisions() {
         session++;
-        budget.reset();
-        kingdoms.values().forEach(k -> k.requestPending = false);
+        for (KingdomState state : kingdoms.values()) {
+            if (state.requestPending) state.nextReviewTick = 0;
+            state.requestPending = false;
+        }
     }
 
 
     private void onStarted(MinecraftServer server) {
         session++;
+        budgetEpoch++;
         budget.reset();
         visits.clear();
         lastSavedTick = 0;
@@ -496,7 +513,7 @@ public final class SovereigntyGame {
 
     /** A page request from an open panel; permission is re-checked on every request. */
     private void onAdminRequest(MinecraftServer server, ServerPlayer player, AdminRequest request) {
-        if (!player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)
             || !adminRequests.allow(player.getUUID(), server.getTickCount())) return;
         AdminQuery query;
         try {
@@ -644,6 +661,7 @@ public final class SovereigntyGame {
     }
 
     private void onTick(MinecraftServer server) {
+        while (!pendingRemains.isEmpty()) pendingRemains.removeFirst().drop();
         if (stateFile == null) return;
         long started = System.nanoTime();
         if (server.getTickCount() % KINGDOM_PASS_TICKS == 0) {
@@ -865,7 +883,7 @@ public final class SovereigntyGame {
                 citizen.completed = !subroutine;
                 appendEvent(server, settings.id(), reason == null ? "behavior_finished" : "behavior_stopped",
                     citizen.uuid + (reason == null ? " finished " + ended : " " + ended + ": " + safe(reason, 200)));
-                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+                state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
             }
         } catch (RuntimeException exception) {
             citizen.completed = true;
@@ -886,7 +904,7 @@ public final class SovereigntyGame {
         citizen.lastOutcomeTick = server.getTickCount();
         appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args
             + (reason == null ? "" : ": " + safe(reason, 160)));
-        state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+        state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
     }
 
     int population() {
@@ -941,6 +959,25 @@ public final class SovereigntyGame {
     }
 
     private void onDeath(MinecraftServer server, Villager entity) {
+        // AFTER_DEATH runs after vanilla's own drops, so only what vanilla kept is still on the entity.
+        if (managed.containsKey(entity.getUUID()) && entity.level() instanceof ServerLevel level)
+            CitizenRemains.takeFrom(level, entity).drop();
+        forgetEntity(server, entity, "The sovereign died.", "");
+    }
+
+    /**
+     * A managed villager removed for good without dying. The inventory is taken now and dropped on the next
+     * tick, because spawning entities inside the level's removal callback is not safe.
+     */
+    private void onRemoved(MinecraftServer server, ServerLevel level, Villager entity, Entity.RemovalReason reason) {
+        if (!managed.containsKey(entity.getUUID())) return;
+        pendingRemains.add(CitizenRemains.takeFrom(level, entity));
+        String cause = "removed from the world without dying (" + reason.name().toLowerCase(java.util.Locale.ROOT) + ")";
+        forgetEntity(server, entity, "The sovereign was " + cause + ".", " " + cause);
+    }
+
+    /** Ends a King's reign or a citizen's service; the roster never keeps an entity that no longer exists. */
+    private void forgetEntity(MinecraftServer server, Villager entity, String kingSummary, String citizenDetail) {
         String uuid = entity.getUUID().toString();
         managed.remove(entity.getUUID());
         entityLevels.remove(entity.getUUID());
@@ -948,14 +985,14 @@ public final class SovereigntyGame {
             var state = entry.getValue();
             var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
             if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
-                appendEvent(server, entry.getKey(), "king_death", "The sovereign died.");
+                appendEvent(server, entry.getKey(), "king_death", kingSummary);
                 save();
                 return;
             }
             state.workers.stream().filter(c -> uuid.equals(c.uuid)).findFirst()
                 .ifPresent(c -> com.swishhyy.artificialsovereignty.world.management.WorkerLoss.record(state, c));
             if (state.workers.removeIf(c -> uuid.equals(c.uuid))) {
-                appendEvent(server, entry.getKey(), "citizen_death", uuid);
+                appendEvent(server, entry.getKey(), "citizen_death", uuid + citizenDetail);
                 save();
                 return;
             }
@@ -1060,11 +1097,9 @@ public final class SovereigntyGame {
             return FriendlyFire.mayStrikePlayer(config.rules().allowPlayerHostility(), player.isCreative() || player.isSpectator(),
                 inProtectedArea, state.government.playerStance(player.getName().getString(), player.getUUID().toString()));
         if (entity instanceof Villager) {
-            for (var entry : kingdoms.entrySet())
-                if (entity.getUUID().toString().equals(entry.getValue().kingUuid) || entry.getValue().workers.stream().anyMatch(w -> entity.getUUID().toString().equals(w.uuid)))
-                    return FriendlyFire.mayStrikeCitizen(entry.getValue() == state, config.rules().allowKingWarfare(), inProtectedArea,
-                        state.government.relationships.get("king:" + entry.getKey()));
-            return false;
+            String owner = managed.get(entity.getUUID());
+            return owner != null && FriendlyFire.mayStrikeCitizen(kingdoms.get(owner) == state, config.rules().allowKingWarfare(),
+                inProtectedArea, state.government.relationships.get("king:" + owner));
         }
         return entity instanceof Monster;
     }
@@ -1134,19 +1169,21 @@ public final class SovereigntyGame {
                                  KingdomState state, CitizenState citizen, Villager entity, Villager king) {
         long day = entity.level().getGameTime() / 24000L;
         if (citizen.lastUpkeepDay < 0) citizen.lastUpkeepDay = state.lastUpkeepDay < 0 ? day : state.lastUpkeepDay;
-        long elapsed = Math.min(7, Math.max(0, day - citizen.lastUpkeepDay));
+        long elapsed = com.swishhyy.artificialsovereignty.economy.UpkeepReckoning.chargedDays(citizen.lastUpkeepDay, day);
         if (elapsed == 0) return;
         dirty.mark(settings.id());
-        citizen.lastUpkeepDay += elapsed;
+        citizen.lastUpkeepDay = day;
         for (int i = 0; i < elapsed && entity.isAlive(); i++) {
             boolean paid = com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(entity.getInventory(), config.rules().dailyUpkeepBread())
                 || (king != null && entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
                     && com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(king.getInventory(), config.rules().dailyUpkeepBread()));
             if (paid) state.farming().ledger().consumed(day, config.rules().dailyUpkeepBread());
-            if (paid) citizen.hungerDays = 0;
-            else if (++citizen.hungerDays >= 3) {
+            citizen.hungerDays = com.swishhyy.artificialsovereignty.economy.UpkeepReckoning.hungerAfter(citizen.hungerDays, paid);
+            if (paid) continue;
+            if (com.swishhyy.artificialsovereignty.economy.UpkeepReckoning.starved(citizen.hungerDays)) {
                 entity.kill((ServerLevel) entity.level());
-                appendEvent(server, settings.id(), "starvation", "Citizen died after 3 unpaid days.");
+                appendEvent(server, settings.id(), "starvation", "Citizen died after "
+                    + com.swishhyy.artificialsovereignty.economy.UpkeepReckoning.STARVATION_DAYS + " unpaid days.");
             } else {
                 appendEvent(server, settings.id(), "shortage", citizen.uuid + " could not pay upkeep.");
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
@@ -1349,8 +1386,8 @@ public final class SovereigntyGame {
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
             + "; behavior templates: " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)
-            + "; objective: " + safe(state.objective, 400)
-            + "; memory: " + safe(state.memory, 1500)
+            + "; objective: " + safe(state.objective, com.swishhyy.artificialsovereignty.llm.KingDecision.MAX_OBJECTIVE_CHARS)
+            + "; memory: " + safe(state.memory, com.swishhyy.artificialsovereignty.llm.KingDecision.MAX_MEMORY_CHARS)
             + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(state.government.observation(), 3000) + "; memberships: " + state.members
@@ -1396,12 +1433,13 @@ public final class SovereigntyGame {
         providerUsage(state).recordRequest(today());
         state.promptCharacters += prompt.length() + observation.length();
         long expectedSession = session;
+        long expectedBudgetEpoch = budgetEpoch;
         String expectedKing = state.kingUuid;
         long sentAt = System.currentTimeMillis();
         var target = providers.target(settings);
         providers.request(settings, prompt, observation).whenComplete((outcome, failure) ->
             server.execute(() -> {
-                if (session == expectedSession) budget.release();
+                if (budgetEpoch == expectedBudgetEpoch) budget.release();
                 if (session != expectedSession || kingdoms.get(id) != state || !Objects.equals(expectedKing, state.kingUuid)) return;
                 state.requestPending = false;
                 dirty.mark(id);

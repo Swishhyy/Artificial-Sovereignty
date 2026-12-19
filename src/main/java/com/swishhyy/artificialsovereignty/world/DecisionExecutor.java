@@ -109,9 +109,9 @@ final class DecisionExecutor {
                 }
             }
             if (response.has("objective") && response.get("objective").isJsonPrimitive())
-                state.objective = safe(response.get("objective").getAsString(), 500);
+                state.objective = safe(response.get("objective").getAsString(), KingDecision.MAX_OBJECTIVE_CHARS);
             if (response.has("memory") && response.get("memory").isJsonPrimitive())
-                state.memory = safe(response.get("memory").getAsString(), 2500);
+                state.memory = safe(response.get("memory").getAsString(), KingDecision.MAX_MEMORY_CHARS);
             if (machine != null) {
                 int version = TemplateLifecycle.publish(state, machine);
                 boolean assignAll = response.has("assignAll")
@@ -127,7 +127,9 @@ final class DecisionExecutor {
             state.government = government;
             if (response.has("diplomacy") && response.get("diplomacy").isJsonObject()) {
                 for (var entry : response.getAsJsonObject("diplomacy").entrySet())
-                    game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state));
+                    if (!game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state)))
+                        game.appendEvent(server, settings.id(), "diplomacy_undelivered", safe(entry.getKey(), 64)
+                            + " did not receive your message: unknown or fallen King, full inbox, or (messenger mode) no envoy in person.");
             }
             appliers.forEach(Runnable::run);
             committed = true;
@@ -188,7 +190,10 @@ final class DecisionExecutor {
             var assignments = response.getAsJsonObject("assignments");
             for (var citizen : state.workers) if (assignments.has(citizen.uuid)) {
                 String template = assignments.get(citizen.uuid).getAsString();
-                if (state.templates.containsKey(template)) citizen.assign(template);
+                // Restating a citizen's current template keeps its arguments, and its progress while it still runs.
+                boolean restated = template.equals(citizen.template);
+                if (restated && !citizen.completed) continue;
+                if (state.templates.containsKey(template)) citizen.assign(template, restated ? citizen.arguments : null);
                 else skipped(server, settings, "assignments." + citizen.uuid, template);
             }
         }

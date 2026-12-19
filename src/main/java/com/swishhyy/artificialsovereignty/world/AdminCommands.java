@@ -66,7 +66,7 @@ final class AdminCommands {
     }
 
     private static int review(SovereigntyGame game, CommandSourceStack source, String kingId) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         var king = game.configuration().kings().stream().filter(k -> k.id().equals(kingId)).findFirst().orElse(null);
         if (king == null || !king.enabled()) {
             source.sendFailure(Component.literal("No enabled King " + kingId));
@@ -89,7 +89,7 @@ final class AdminCommands {
     }
 
     private static int configure(SovereigntyGame game, CommandSourceStack source, String done, Edit edit) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         try {
             game.updateConfiguration(edit.apply());
         } catch (IllegalArgumentException | IOException failure) {
@@ -100,7 +100,7 @@ final class AdminCommands {
     }
 
     private static int dimension(SovereigntyGame game, CommandSourceStack source, String dimension, boolean allow) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         var allowed = new ArrayList<>(WorldAccessSettings.active().allowedDimensions());
         if (allow && !allowed.contains(dimension)) allowed.add(dimension);
         if (!allow) {
@@ -116,7 +116,7 @@ final class AdminCommands {
     }
 
     private static int saveAccess(SovereigntyGame game, CommandSourceStack source, WorldAccessSettings access) {
-        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
         try {
             SettingsFile.save(game.configDirectory(), WorldAccessSettings.FILE_NAME, access);
             game.reloadConfiguration();

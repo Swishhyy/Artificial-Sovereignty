@@ -64,6 +64,8 @@ final class CivicCommands {
         String name = player.getName().getString();
         if (!world.config().rules().allowPlayerJoining() || world.config().world().membershipMode().equals("deny")
             || "member".equals(state.members.get(name))) return null; // the existing flow answers these
+        // Checked before any fee is taken: the King's refusal stands until the King itself changes it.
+        if ("denied".equals(state.members.get(name))) return id + " has refused your membership.";
         String refusal = refusal(server, state, player);
         if (refusal != null) return refusal;
         boolean open = world.config().world().membershipMode().equals("allow");

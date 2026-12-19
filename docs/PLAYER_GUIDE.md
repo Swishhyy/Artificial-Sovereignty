@@ -46,10 +46,12 @@ of the King villager, in the same dimension, and not be in spectator mode.
 | `trade <offer>` | Takes the offer's price from you and gives you its goods, as the offer lists. The King must not be hostile to you. |
 | `deliver <contract>` | Gives the King everything the contract asks for and gives you its whole reward. The King must not be hostile to you. |
 | `donate <item> <count>` | Gives the King exactly that many of the item, for example `@king_1 donate oak_log 32`. At most 2304 at a time. |
-| `donate` | Gives the King the whole stack in your main hand (an older command, still supported). |
+| `donate` | Gives the King the whole plain stack in your main hand, under the same rules as `donate <item> <count>` (spectators cannot donate). |
 
 The existing `join`, `leave`, `laws`, `status`, `offers` and `pay fine` commands are unchanged. `join` also checks the King's
 membership rules and takes any membership fee in person; where joining needs an invitation it records an application.
+A player the King marked `denied` cannot join (no fee is taken) until the King changes that. `leave` only ends a membership;
+it cannot erase a denial or an invitation, and saying it as a non-member changes nothing.
 
 | Command | Effect |
 |---|---|
@@ -134,7 +136,7 @@ Created with defaults on first start and re-read by `/sovereignty reload`.
 
 ```json
 { "allowTrading": true, "allowContracts": true, "allowDonations": true, "maxContracts": 8,
-  "allowKingChat": true, "kingChatCooldownSeconds": 0, "allowCitizenDialogue": true,
+  "allowKingChat": true, "kingChatCooldownSeconds": 60, "allowCitizenDialogue": true,
   "allowPetitions": true, "allowAgreements": true }
 ```
 
@@ -143,7 +145,7 @@ Created with defaults on first start and re-read by `/sovereignty reload`.
 - `allowDonations`: both `donate` forms.
 - `maxContracts` (0-32): the most open contracts one kingdom may have. A King may still replace a contract it already has.
 - `allowKingChat`: free `@king <words>` reaches the King's model. When off, players get the list of commands instead; nothing is sent to a provider.
-- `kingChatCooldownSeconds` (0-3600): the shortest time between one player's messages to any King's model.
+- `kingChatCooldownSeconds` (0-3600, default 60; 0 turns it off): the shortest time between one player's messages to any King's model. A players.json written before this default keeps the 0 it was created with; set it by hand.
 - `allowCitizenDialogue`: right-clicking a citizen answers with its status. When off, the click does what vanilla does.
 - `allowPetitions`: `propose`, `apply` and `petition`.
 - `allowAgreements`: agreement petitions, the King's offers, and settling them. When off, a King decision that offers or accepts one is rejected.
