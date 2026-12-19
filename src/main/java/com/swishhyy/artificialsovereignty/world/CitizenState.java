@@ -20,6 +20,8 @@ public final class CitizenState {
     public transient long lastSpoken;
     public Long targetBlock;
     public int blueprintIndex;
+    /** The build (arguments and anchor) blueprintIndex counts through; null in older saves and after assign. */
+    public String blueprintKey;
     public String savedState;
     public transient int actionTicks;
     public transient String currentAction;
@@ -97,11 +99,22 @@ public final class CitizenState {
         actionTicks = 0;
         targetBlock = null;
         blueprintIndex = 0;
+        blueprintKey = null;
         savedState = null;
         felling = null;
         callStack = null;
         callReturn = null;
         idleCountedAt = -1;
+    }
+
+    /**
+     * Starts the build primitive's progress again at the first block when {@code key} names a different build than
+     * the one blueprintIndex belongs to; a retry of the same build resumes. Already placed blocks are skipped anyway.
+     */
+    public void buildTarget(String key) {
+        if (key.equals(blueprintKey)) return;
+        blueprintKey = key;
+        blueprintIndex = 0;
     }
 
     public Blackboard blackboard() {

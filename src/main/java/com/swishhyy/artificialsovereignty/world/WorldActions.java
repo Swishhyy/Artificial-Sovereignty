@@ -90,7 +90,7 @@ final class WorldActions {
 
     private static Identifier id(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("missing item or block ID argument, e.g. \"item\":\"oak_log\"");
-        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+        return com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.id(value);
     }
 
     private static Item item(String value) {
@@ -324,7 +324,9 @@ final class WorldActions {
     private Outcome collect(Map<String, String> args) {
         Item filter = args.containsKey("item") ? item(args.get("item")) : null;
         var nearby = level.getEntitiesOfClass(ItemEntity.class, actor.getBoundingBox().inflate(8),
-            e -> e.isAlive() && (filter == null || e.getItem().is(filter)));
+            // Like any other world edit: only where the kingdom may work (never protected areas or other claims), and never
+            // items still under their pickup delay (fresh drops, including a player's death drops).
+            e -> e.isAlive() && !e.hasPickUpDelay() && mayEdit.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
         ItemEntity closest = nearby.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
         if (closest == null) return Outcome.FAILURE;
         if (actor.distanceToSqr(closest) > 4) return navigate(closest.blockPosition(), 1.5);
@@ -396,8 +398,8 @@ final class WorldActions {
             if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
             Outcome approach = navigate(pos, 3);
             if (approach != Outcome.SUCCESS) return approach;
-            if (!(level.getBlockEntity(pos) instanceof Container container)) return Outcome.FAILURE;
-            other = container;
+            other = com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.containerAt(level, pos);
+            if (other == null) return Outcome.FAILURE;
         } else {
             if (king == null || king == actor || king.level() != level) return Outcome.FAILURE;
             Outcome approach = navigate(king.blockPosition(), 3);
@@ -429,6 +431,8 @@ final class WorldActions {
         blueprint = com.swishhyy.artificialsovereignty.world.construction.Sites.buildDesign(blueprints, args, report);
         if (blueprint == null) return Outcome.FAILURE;
         BlockPos anchor = position(args);
+        // Every argument shapes the design or its placement, so any change (or another anchor) is another build.
+        citizen.buildTarget(new java.util.TreeMap<>(args) + "@" + anchor.asLong());
         if (citizen.blueprintIndex >= blueprint.blocks().size()) { citizen.blueprintIndex = 0; return Outcome.SUCCESS; }
         var placement = blueprint.blocks().get(citizen.blueprintIndex);
         Orientation orientation = Orientation.parse(args.get("rotation"), args.get("mirror"));

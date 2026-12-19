@@ -37,11 +37,11 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | find_block | block ID, radius 1–16, mature=true for crops; remembers position |
 | move_to | target=king/nearest_player/bed/block/king:other_id, or x,y,z |
 | mine_block | remembered target or x,y,z; optional block filter; correct tools, survival breaking time, real drops; refuses next to lava/water |
-| collect_items | optional item ID; picks up nearby physical drops |
+| collect_items | optional item ID; picks up nearby physical drops, only where the kingdom may edit (never protected areas, other claims, or anywhere when world edits are off) and never stacks still under their pickup delay |
 | place_block | item, remembered position or x,y,z; actual item consumed |
 | craft | item; basic recipe reference, or grid (comma-separated row-major IDs / '-' for empty), size 2/3 and optional expected item |
 | interact | operation=till/plant_wheat/plant_carrot/plant_potato/plant_beetroot/open/close (doors and fence gates), remembered position or x,y,z |
-| transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
+| transfer_items | target=king/chest, direction=take/give, item, count; chest position optional; either half of a double chest opens the whole 54-slot chest when both halves are loaded |
 | equip / unequip | item for equip; empty hand required |
 | stonecut | item (input) and output; stonecutter within 3 blocks; live stonecutting recipes, one input per step |
 | smith | base, template, addition; smithing table within 3 blocks; live smithing recipes on real carried stacks (upgrades keep enchantments and damage, trims apply) |
@@ -68,7 +68,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | build_project / repair_project | project ID; places (or re-places) a project's missing blocks with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | haul | from, to (storage or project:ID), item, count 1–64, optional route; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
-| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270, mirror none/x/z, scale 1-3, params and substitute; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270, mirror none/x/z, scale 1-3, params and substitute; one block at a time, actual inventory; a retry of the same build resumes where it stopped, a build with other arguments or another anchor starts at its first block (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | build_project / repair_project | project ID, optional scaffold item; places (or re-places) a project's missing blocks lowest first with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | prepare_site | project ID, optional fill item; clears wrong blocks from the footprint and fills foundation gaps (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | demolish_project | project ID of a project ordered demolished; mines it top-down with real drops, then removes it |
