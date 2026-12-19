@@ -21,6 +21,7 @@ import com.swishhyy.artificialsovereignty.performance.AsyncStateWriter;
 import com.swishhyy.artificialsovereignty.performance.PerformanceMonitor;
 import com.swishhyy.artificialsovereignty.performance.PerformanceSettings;
 import com.swishhyy.artificialsovereignty.military.FriendlyFire;
+import com.swishhyy.artificialsovereignty.players.PlayerSettings;
 import com.swishhyy.artificialsovereignty.performance.SimulationTier;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
@@ -152,6 +153,7 @@ public final class SovereigntyGame {
         this.successionSettings = SuccessionSettings.load(configDirectory);
         this.housing = new Housing(HousingSettings.load(configDirectory));
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
+        PlayerSettings.activate(PlayerSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -230,11 +232,13 @@ public final class SovereigntyGame {
         var providerSettings = ProviderSettings.load(configDirectory);
         var succession = SuccessionSettings.load(configDirectory);
         var housingSettings = HousingSettings.load(configDirectory);
+        var playerSettings = PlayerSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
         housing.apply(housingSettings);
         providers.configure(providerSettings);
+        PlayerSettings.activate(playerSettings);
         invalidatePendingDecisions();
     }
 
@@ -743,6 +747,19 @@ public final class SovereigntyGame {
                 state.chronicle = new Chronicle();
                 state.reports.clear();
             }
+            state.offers.clear();
+            state.contracts = null;
+            state.government = new Government();
+            state.successionPending = false;
+            state.nextReviewTick = server.getTickCount() + 20;
+            appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + "; devise your own ideals.");
+            save();
+            return;
+        }
+        if (state.workers.isEmpty()) {
+            state.collapsed = true;
+            state.successionPending = false;
+            save();
         }
     }
 

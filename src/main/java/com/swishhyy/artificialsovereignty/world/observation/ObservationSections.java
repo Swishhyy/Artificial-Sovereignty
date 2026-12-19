@@ -40,6 +40,8 @@ public final class ObservationSections {
         register("recalled events", com.swishhyy.artificialsovereignty.memory.KingdomMemory.MAX_RECALL_NOTE,
             context -> context.kingdom().eventMemory().recallNote());
         register("your identity", 1200, context -> context.kingdom().identity == null ? null : context.kingdom().identity.summary());
+        register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
+            : context.kingdom().contracts.summary(context.day()));
     }
 
     private ObservationSections() {}

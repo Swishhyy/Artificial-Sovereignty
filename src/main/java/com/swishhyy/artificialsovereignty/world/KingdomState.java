@@ -108,4 +108,11 @@ public final class KingdomState {
     }
     /** Name and colors the King chose; null until it chooses (and in older saves), which keeps vanilla-style defaults. */
     public com.swishhyy.artificialsovereignty.identity.KingdomIdentity identity;
+    /** Contracts posted for players; null in saves made before contracts existed. */
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts;
+
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts() {
+        if (contracts == null) contracts = new com.swishhyy.artificialsovereignty.players.ContractBoard();
+        return contracts;
+    }
 }
