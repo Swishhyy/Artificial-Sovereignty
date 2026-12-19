@@ -7,6 +7,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Writes already-serialized snapshots on one background thread. Only the newest pending snapshot
@@ -20,7 +21,7 @@ public final class AsyncStateWriter {
         void write(Path path, String text) throws IOException;
     }
 
-    private record Snapshot(Path path, String text) {}
+    private record Snapshot(Path path, Supplier<String> text) {}
 
     private final AtomicReference<Snapshot> pending = new AtomicReference<>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
@@ -30,6 +31,7 @@ public final class AsyncStateWriter {
     });
     private final Sink sink;
     private final Consumer<Exception> onFailure;
+    private volatile int lastWritten;
 
     public AsyncStateWriter(Sink sink, Consumer<Exception> onFailure) {
         this.sink = sink;
@@ -37,12 +39,22 @@ public final class AsyncStateWriter {
     }
 
     public void submit(Path path, String text) {
+        submit(path, () -> text);
+    }
+
+    /** Defers turning an immutable snapshot into text to the writer thread. */
+    public void submit(Path path, Supplier<String> text) {
         pending.set(new Snapshot(path, text));
         executor.execute(this::drain);
     }
 
+    /** Characters in the last snapshot written, for memory diagnostics; zero before the first write. */
+    public int lastWrittenCharacters() {
+        return lastWritten;
+    }
+
     /** Submits the snapshot and blocks until it and every earlier write has finished. */
-    public void flush(Path path, String text) {
+    public void flush(Path path, Supplier<String> text) {
         submit(path, text);
         try {
             executor.submit(() -> {}).get();
@@ -58,7 +70,9 @@ public final class AsyncStateWriter {
         Snapshot snapshot = pending.getAndSet(null);
         if (snapshot == null) return;
         try {
-            sink.write(snapshot.path(), snapshot.text());
+            String text = snapshot.text().get();
+            sink.write(snapshot.path(), text);
+            lastWritten = text.length();
         } catch (IOException | RuntimeException failure) {
             onFailure.accept(failure);
         }

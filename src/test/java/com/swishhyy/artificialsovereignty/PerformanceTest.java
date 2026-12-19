@@ -145,12 +145,15 @@ class PerformanceTest {
         for (int i = 0; i < 100; i++) monitor.recordModTick(200_000L, 2);
         long[] server = new long[100];
         java.util.Arrays.fill(server, 10_000_000L);
-        String report = monitor.report(server, 20f, 1, 1L << 30, 4L << 30);
+        var noWork = new com.swishhyy.artificialsovereignty.performance.WorkBudget.Averages(0, 0, 0, 0, 0);
+        String report = monitor.report(server, 20f, new com.swishhyy.artificialsovereignty.performance.ServerCensus(
+            1, 1, 2, 1, 2, 1L << 30, 4L << 30, 4, 0.5, ""), noWork);
         assertTrue(report.contains("TPS ~20.0"), report);
-        assertTrue(report.contains("Pending King requests: 1"), report);
+        assertTrue(report.contains("requests pending 1"), report);
         assertTrue(report.contains("Estimate only"), report);
         java.util.Arrays.fill(server, 70_000_000L);
-        assertTrue(monitor.report(server, 20f, 0, 0, 1).contains("exceed the 50 ms budget"));
+        assertTrue(monitor.report(server, 20f, new com.swishhyy.artificialsovereignty.performance.ServerCensus(
+            0, 0, 2, 0, 0, 0, 1, 4, -1, ""), noWork).contains("exceed the 50 ms budget"));
     }
 
     @Test void asyncWriterKeepsOrderWritesNewestAndFlushes(@TempDir Path directory) throws Exception {
@@ -166,7 +169,7 @@ class PerformanceTest {
         writer.submit(file, "second");
         writer.submit(file, "third");
         gate.countDown();
-        writer.flush(file, "final");
+        writer.flush(file, () -> "final");
         assertEquals("final", Files.readString(file));
         assertEquals("final", written.getLast());
         assertTrue(written.size() <= 4);
@@ -176,7 +179,7 @@ class PerformanceTest {
         List<Exception> failures = new ArrayList<>();
         var writer = new AsyncStateWriter((path, text) -> { throw new java.io.IOException("disk full"); },
             failure -> { synchronized (failures) { failures.add(failure); } });
-        writer.flush(directory.resolve("state.json"), "x");
+        writer.flush(directory.resolve("state.json"), () -> "x");
         assertEquals(1, failures.size());
         assertEquals("disk full", failures.getFirst().getMessage());
     }

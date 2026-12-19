@@ -103,6 +103,21 @@ public final class WorldStateStore {
         return GSON.toJson(envelope) + "\n";
     }
 
+    /** One kingdom as a JSON tree; call on the server thread. The tree is not shared with the live state. */
+    public static JsonElement tree(KingdomState kingdom) {
+        return GSON.toJsonTree(kingdom, KingdomState.class);
+    }
+
+    /** The versioned envelope around already-built kingdom trees; safe off the server thread if the trees are not mutated. */
+    public static String serializeTrees(Map<String, JsonElement> trees) {
+        var kingdoms = new JsonObject();
+        trees.forEach(kingdoms::add);
+        var envelope = new JsonObject();
+        envelope.addProperty("formatVersion", FORMAT_VERSION);
+        envelope.add("kingdoms", kingdoms);
+        return GSON.toJson(envelope) + "\n";
+    }
+
     /** Rotates a backup and atomically replaces the file; safe to call off the server thread. */
     public static void write(Path path, String serialized, long nowMillis) throws IOException {
         Files.createDirectories(path.getParent());

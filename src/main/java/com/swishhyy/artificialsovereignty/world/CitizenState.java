@@ -46,6 +46,10 @@ public final class CitizenState {
     /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
     public transient String portalDeparture;
     public transient Long portalBlock;
+    /** Game time up to which this citizen's work is measured or estimated; -1 until first seen. */
+    public long lastSimulatedTick = -1;
+    /** Game time of the last loaded step in this session; 0 means none yet, so no work time is measured. */
+    public transient long lastLoadedStepTick;
 
     public void assign(String template) {
         assign(template, null);
