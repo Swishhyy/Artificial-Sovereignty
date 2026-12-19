@@ -1,31 +1,102 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p run
-printf 'eula=true\n' > run/eula.txt
-printf 'online-mode=false\nserver-port=25575\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\n' > run/server.properties
-# Stop cleanly once startup completed; preserve logs on failure.
+# This script owns an isolated development run directory, never a real world.
+if [ -e smoke-run ]; then echo "Refusing to overwrite smoke-run; remove or rename the previous disposable test directory."; exit 1; fi
+mkdir -p smoke-run/config/artificial-sovereignty
+printf 'eula=true\n' > smoke-run/eula.txt
+printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\n' > smoke-run/server.properties
 python3 - <<'PY'
-import subprocess, time, threading, queue, sys
-p = subprocess.Popen(["./gradlew", "runServer", "--console=plain"], stdin=subprocess.PIPE,
-                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-q = queue.Queue()
+import http.server, json, pathlib, queue, socket, struct, subprocess, threading, time
+
+run = pathlib.Path("smoke-run")
+config = {
+    "rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 5,
+              "requireDedicatedBed": True, "requireSafeBed": True, "allowPlayerHostility": False,
+              "allowKingWarfare": False, "allowPlayerJoining": False},
+    "limits": {"maxTotalVillagers": 8, "maxVillagersPerKing": 8, "maxRequestsPerMinute": 4,
+               "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
+    "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
+               "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
+               "cliCommand": [], "startingVillagers": 1, "startingBread": 10, "deathPolicy": "succession"}]
+}
+(run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
+calls = []
+class MockModel(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        if self.path != "/api/chat": self.send_error(404); return
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        calls.append(request)
+        decision = {"objective":"smoke-test-passed","message":"Mock sovereign initialized",
+                    "behavior":{"id":"smoke_wait","initialState":"wait","states":{
+                        "wait":{"action":"wait","arguments":{"ticks":"20"},"onSuccess":"STOP","onFailure":"STOP"}}},
+                    "kingBehavior":"smoke_wait"}
+        response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
+        self.send_response(200); self.send_header("Content-Type","application/json")
+        self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
+mock = http.server.ThreadingHTTPServer(("127.0.0.1",25577),MockModel)
+threading.Thread(target=mock.serve_forever, daemon=True).start()
+
+def packet(s, ident, typ, body):
+    payload=struct.pack("<ii",ident,typ)+body.encode()+b"\x00\x00"
+    s.sendall(struct.pack("<i",len(payload))+payload)
+    def recv(n):
+        result=b""
+        while len(result)<n:
+            part=s.recv(n-len(result))
+            if not part: raise RuntimeError("RCON disconnected")
+            result+=part
+        return result
+    length=struct.unpack("<i",recv(4))[0]
+    raw=recv(length)
+    return struct.unpack("<ii",raw[:8])[0], raw[8:-2].decode(errors="replace")
+def command(cmd):
+    with socket.create_connection(("127.0.0.1",25576), timeout=5) as s:
+        ident,_=packet(s,11,3,"sovereignty-local-smoke")
+        if ident != 11: raise RuntimeError("RCON auth failed")
+        return packet(s,12,2,cmd)[1]
+
+p = subprocess.Popen(["./gradlew","runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
+                     stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
+q=queue.Queue()
 def read():
-    for line in p.stdout: q.put(line)
+    with (run/"smoke.log").open("w") as f:
+        for line in p.stdout:
+            print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
     q.put(None)
-threading.Thread(target=read, daemon=True).start()
-deadline = time.monotonic() + 180
-started = False
+threading.Thread(target=read,daemon=True).start()
 try:
-    while time.monotonic() < deadline:
-        try: line = q.get(timeout=1)
+    deadline=time.monotonic()+180
+    while time.monotonic()<deadline:
+        try: line=q.get(timeout=1)
         except queue.Empty: continue
-        if line is None: break
-        print(line, end="", flush=True)
-        if "Done (" in line and not started:
-            started = True
-            p.stdin.write("stop\n"); p.stdin.flush()
-    if p.poll() is None: p.wait(timeout=20)
-    if not started or p.returncode != 0: sys.exit(1)
+        if line is None: raise RuntimeError("Dedicated server exited before startup")
+        if "Done (" in line: break
+    else: raise RuntimeError("Dedicated server startup timeout")
+    # Generate a fresh region in a disposable flat world; no player/client or real API needed.
+    for _ in range(15):
+        try:
+            print(command("forceload add 1024 1024"))
+            break
+        except (OSError, RuntimeError): time.sleep(1)
+    else: raise RuntimeError("Could not connect RCON")
+    deadline=time.monotonic()+90
+    while time.monotonic()<deadline:
+        status=command("sovereignty status")
+        print(status)
+        if calls and "smoke-test-passed" in status: break
+        command("sovereignty review")
+        time.sleep(4)
+    else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
+    command("stop")
+    p.wait(timeout=60)
+    assert p.returncode==0
+    snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
+    assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
+    assert "smoke_wait" in snapshot["smoke"]["templates"]
+    print("Sovereignty dedicated-server smoke test passed")
 finally:
-    if p.poll() is None: p.kill()
+    mock.shutdown()
+    if p.poll() is None:
+        import os,signal
+        os.killpg(p.pid,signal.SIGTERM)
 PY

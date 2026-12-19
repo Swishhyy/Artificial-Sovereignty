@@ -25,6 +25,16 @@ jobs:
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
+      - name: dedicated server smoke test
+        run: bash scripts/server-smoke.sh
+        timeout-minutes: 6
+      - name: upload smoke log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Server-smoke-log
+          path: smoke-run/smoke.log
+          if-no-files-found: ignore
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:

@@ -22,7 +22,7 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 - Independent government, claims, local laws, membership records, diplomatic messages and hostile/peaceful relationships subject to administrator protections.
 - King death and succession with new personal memory/government, or permanent collapse.
 - Bundled royal texture and deterministic procedurally generated citizen textures.
-- Per-world state, event journals, request counters and in-game admin settings.
+- Per-world state, event journals, request counters and in-game admin settings, and provider-reported token totals when available.
 
 ## Administration
 
@@ -40,7 +40,7 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 | `/sovereignty review` | Request strategic review within the budget |
 | `/sovereignty recruit` | Test normal cost-and-housing recruitment |
 
-See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), and [remaining work](docs/ROADMAP.md).
+See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), and [remaining work](docs/ROADMAP.md).
 
 ## Development
 

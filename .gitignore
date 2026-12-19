@@ -28,3 +28,6 @@ replay_*.log
 .env
 .env.*
 !.env.example
+
+# Disposable server smoke test
+/smoke-run/

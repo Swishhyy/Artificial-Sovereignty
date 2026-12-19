@@ -51,7 +51,12 @@ final class DecisionExecutor {
                 BehaviorMachine machine = BehaviorMachine.parse(response.get("behavior").toString());
                 if (state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
                     throw new IllegalArgumentException("Template limit reached");
-                state.templates.put(machine.id(), machine);
+                boolean replacing = state.templates.put(machine.id(), machine) != null;
+                if (replacing) {
+                    for (CitizenState worker : state.workers)
+                        if (machine.id().equals(worker.template)) worker.assign(machine.id());
+                    if (machine.id().equals(state.kingBehavior.template)) state.kingBehavior.assign(machine.id());
+                }
                 boolean assignAll = response.has("assignAll")
                     && response.get("assignAll").getAsBoolean();
                 if (assignAll) {
@@ -87,6 +92,8 @@ final class DecisionExecutor {
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
         } catch (RuntimeException exception) {
+            state.failedRequests++;
+            state.nextReviewTick = server.getTickCount() + 1200;
             game.appendEvent(server, settings.id(), "decision_rejected", safe(exception.getMessage(), 200));
             ArtificialSovereignty.LOGGER.warn("Rejected King {} decision: {}", settings.id(),
                 safe(exception.getMessage(), 300));

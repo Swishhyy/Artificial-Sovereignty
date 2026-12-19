@@ -32,8 +32,11 @@ class CivilizationTest {
         var government = new Government();
         government.setLaw("entry", "Visitors must ask before entering");
         assertTrue(government.laws.containsKey("entry"));
+        government.setEnforcement("entry", new Government.Enforcement("entry", "warn", true));
+        assertEquals("warn", government.enforcement.get("entry").response());
         government.setLaw("entry", "");
         assertFalse(government.laws.containsKey("entry"));
+        assertFalse(government.enforcement.containsKey("entry"));
         government.setRelationship("player:Alex", "hostile");
         assertTrue(government.hostileTo("player:Alex"));
         government.setRelationship("player:Alex", "peaceful");

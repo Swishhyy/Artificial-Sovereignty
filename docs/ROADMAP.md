@@ -22,7 +22,7 @@ Implemented code is not the same as live gameplay verification.
 - [ ] Searchable complete Minecraft knowledge database rather than basic context plus live recipe lookup.
 - [ ] Broader player-law triggers, economic trade contracts and automatic tax arrears (entry/break/harm enforcement and opt-in bread tax exist).
 - [ ] Protection integration with other claim mods and more sophisticated citizenship rules (chat join/leave implemented).
-- [ ] More extensive admin GUI (editing all limits/world rules and real-time behavior/journal views), exact token/cost reporting rather than character counters.
+- [ ] More extensive admin GUI (editing all limits/world rules and real-time behavior/journal views), exact monetary cost estimates and per-request usage reporting (provider-reported token totals available).
 - [ ] Profiling with measured server TPS and large population benchmarks.
 - [ ] CI integration tests requiring a running game, including model-driven progression and offline recovery.
 

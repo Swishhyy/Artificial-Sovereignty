@@ -305,7 +305,7 @@ public final class SovereigntyGame {
                 || !level.getBlockState(foot).isAir() || !level.getBlockState(head).isAir()
                 || !level.getBlockState(light).isAir() || !level.getBlockState(foot.below()).isSolid()
                 || !level.getBlockState(head.below()).isSolid() || !level.getBlockState(light.below()).isSolid()) continue;
-            var bed = net.minecraft.world.level.block.Blocks.WHITE_BED.defaultBlockState()
+            var bed = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
                 .setValue(BedBlock.FACING, net.minecraft.core.Direction.NORTH);
             level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 2);
             level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
@@ -523,6 +523,7 @@ public final class SovereigntyGame {
         StringBuilder result = new StringBuilder(id + "\n" + laws(state) + "\nRelationships: "
             + state.government.relationships + "\nMembership: " + state.members + "\nRequests: " + state.requests + " failures: " + state.failedRequests
             + " prompt/response characters: " + state.promptCharacters + "/" + state.responseCharacters
+            + "\nReported input/output tokens: " + state.inputTokens + "/" + state.outputTokens + " (" + state.tokenReportedRequests + " responses reported usage)"
             + "\nKing inventory: " + (king == null ? "unloaded" : WorldActions.describe(king.getInventory())));
         for (var citizen : state.workers) {
             var entity = villagerEntity(server, citizen.uuid);
@@ -777,7 +778,7 @@ public final class SovereigntyGame {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King is on a configured strategic cooldown."));
             return;
         }
-        if (!budget.acquire(System.currentTimeMillis(), config.limits().maxRequestsPerMinute(), 2)) {
+        if (!budget.acquire(System.nanoTime() / 1_000_000L, config.limits().maxRequestsPerMinute(), 2)) {
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("Strategic request budget busy; try again shortly."));
             return;
         }
@@ -820,8 +821,13 @@ public final class SovereigntyGame {
                     return;
                 }
                 state.inbox.removeAll(sentInbox);
-                state.responseCharacters += response.length();
-                decisions.apply(server, settings, state, response, replyTo);
+                state.responseCharacters += response.text().length();
+                if (response.inputTokens() >= 0 && response.outputTokens() >= 0) {
+                    state.inputTokens += response.inputTokens();
+                    state.outputTokens += response.outputTokens();
+                    state.tokenReportedRequests++;
+                }
+                decisions.apply(server, settings, state, response.text(), replyTo);
             }));
     }
 

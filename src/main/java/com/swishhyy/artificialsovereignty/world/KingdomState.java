@@ -33,9 +33,11 @@ final class KingdomState {
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
     public transient long lastRequestTick = -10000;
-    public transient int requests;
-    public transient int failedRequests;
-    public transient long promptCharacters;
-    public transient long responseCharacters;
+    public int requests;
+    public int failedRequests;
+    public long promptCharacters;
+    public long responseCharacters;
+    public long inputTokens, outputTokens;
+    public int tokenReportedRequests;
     public final List<String> inbox = new ArrayList<>();
 }
