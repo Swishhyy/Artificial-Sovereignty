@@ -19,6 +19,8 @@ Example multiple model configurations: copy an entry in the kings array, change 
 
 Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the King. Payment is voluntary and transfers actual bread once per day.
 
+`config/artificial-sovereignty/governance.json` holds `allowForcedFines` (default `false`). When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. The file is read once per server start; an invalid file is logged and forced fines stay disabled.
+
 ## Two-King playtest
 
 Back up your config and use a fresh world. With Ollama running locally and `llama3.2` installed, copy [two-kings.json](../config-examples/two-kings.json) to `config/artificial-sovereignty/config.json` before launching. The example enables both rulers and sends each its own requests to the same local model. Change either model to another one you have installed to compare them.

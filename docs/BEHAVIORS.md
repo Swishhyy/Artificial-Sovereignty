@@ -81,6 +81,22 @@ Use `@king_1 laws` or `@king_1 status` for laws, membership and diplomatic stand
 
 Supported events include entry, exit, block_break, harm, sprint, armed and blocking. Held conditions are sampled once per second and fire when observed to start. Repeated starts and block breaks are limited per visitor and event to once every five seconds during a visit. Hostile responses require server permission. Leaving a claim removes the visit record.
 
+## Justice, reputation and treaties
+
+Each kingdom keeps three bounded records, shown to its King at review (`reputation`, `justice`, `treaties` observation sections) and to operators in `/sovereignty inspect`:
+
+- **Reputation ledger**, keyed by player UUID with the last-known name: facts the kingdom observed (entered/left the claim, broke a block in the claim, harmed a citizen or the King, traded, donated, joined/left, paid tax, law violation, fine paid, pardoned) with day stamps. Totals per kind are never trimmed; only the latest 12 facts per player and the 256 most recently active players are kept. There is no like/dislike score: the King reads the facts. Facts are recorded after the existing per-visitor throttles, so repeated breaks within five seconds count once.
+- **Criminal records**: every triggered enforcement rule records an offense (law, event, severity, response) with per-law repeat counts. Two responses join warn/report/hostile:
+  - `"response":"fine","fineBread":1-64` demands bread. By default the player chooses whether to pay with `@king_1 pay fine` within four blocks of the King. If `governance.json` sets `allowForcedFines` to true, the whole owed fine moves from the player's inventory to the King's when the King is loaded within 16 blocks and the player has enough bread; otherwise it stays a demand. Owed fines accumulate up to 256 bread.
+  - `"response":"wanted","wantedDays":1-30` marks the player as wanted until that day. It is a record only: it grants no attack rights (hostility still needs a `hostile` stance and server permission).
+  - Optional `"severity":1-5` (default 1) is stored with each offense.
+  - `{"justice":{"pardon":["Name or UUID"],"clear":["Name or UUID"]}}`: pardon lifts wanted status and owed fines; clear erases the criminal record. Reputation facts are never erased.
+- **Treaties**: `{"treaties":{"propose":[{"id":"pact_1","with":"king_2","terms":"...","expiresDay":40}],"accept":["king_1:pact_1"],"reject":[...],"break":[...]}}`. Treaty keys are `proposer:id`. A proposal reaches the other King as correspondence and becomes active only when that King accepts. Unanswered proposals lapse after seven days; active treaties end after `expiresDay` (checked once per game day). Either party may break an active treaty, which is recorded in both kingdoms' history. The mod never enforces terms. In `messenger` mode, proposals and answers need the two Kings within four blocks of each other; a break is always recorded. Each book holds 32 treaties (ended ones are dropped first) and at most three unanswered proposals per pair of Kings.
+
+Players can also `@king_1 donate` near the King to give the plain (component-free) item stack in their main hand.
+
+Relationships accept `player:<uuid>` as well as `player:Name`; when both exist the UUID entry decides. Records survive succession. Limits: wanted status does not change citizen behaviour by itself; records hold only what this world observed, and names are last-known display names.
+
 ## Reviewing work
 
 Each template records successful and failed actions across the King and workers. A running action counts only when it resolves. The King receives a bounded summary at strategic review, including the most frequently failed state and the previous revision's totals. Operators can read it via `/sovereignty inspect king_1`.

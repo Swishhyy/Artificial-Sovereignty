@@ -9,6 +9,8 @@ public final class DecisionHandlers {
     private static final Map<String, DecisionHandler> HANDLERS = new HashMap<>();
 
     static {
+        register("justice", new com.swishhyy.artificialsovereignty.world.governance.JusticeHandler());
+        register("treaties", new com.swishhyy.artificialsovereignty.world.governance.TreatyHandler());
     }
 
     private DecisionHandlers() {}

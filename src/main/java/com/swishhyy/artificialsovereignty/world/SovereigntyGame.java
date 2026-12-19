@@ -490,7 +490,10 @@ public final class SovereigntyGame {
         }
         appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard" : attacker.getName().getString())
             + " hurt " + entity.getName().getString());
-        if (attacker instanceof ServerPlayer player) playerPolicies.enforceLaw(server, id, state, player, "harm");
+        if (attacker instanceof ServerPlayer player) {
+            playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
+            playerPolicies.enforceLaw(server, id, state, player, "harm");
+        }
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
     }
 
@@ -504,6 +507,7 @@ public final class SovereigntyGame {
             Visit visit = visits.computeIfAbsent(entry.getKey() + ":" + actor.getUUID(), ignored -> new Visit());
             if (!visit.allow("block_break", level.getServer().getTickCount())) continue;
             appendEvent(level.getServer(), entry.getKey(), "territory_activity", player + " broke a block at " + pos);
+            playerPolicies.note(level.getServer(), state, actor, "broke_block", pos.toShortString());
             playerPolicies.enforceLaw(level.getServer(), entry.getKey(), state, actor, "block_break");
             state.nextReviewTick = Math.min(state.nextReviewTick, level.getServer().getTickCount() + 20);
         }
@@ -587,6 +591,8 @@ public final class SovereigntyGame {
             + (state.kingBehavior.completed ? "stopped" : state.kingBehavior.savedState)
             + "\nRecent days: " + state.chronicle.recent(500)
             + "\nWork reports: " + safe(state.reports.toString(), 1800)
+            + "\nJustice: " + safe(state.civic().justice.summary(server.overworld().getGameTime() / 24000L, 8, 2), 800)
+            + "\nTreaties: " + safe(state.civic().treaties.summary(6), 800)
             + "\nKing inventory: " + (king == null ? "unloaded" : WorldActions.describe(king.getInventory())));
         for (var citizen : state.workers) {
             var entity = villagerEntity(server, citizen.uuid);
@@ -617,7 +623,7 @@ public final class SovereigntyGame {
                 if (area.dimension().equals(dimension(player.level())) && Government.contains(area.x(), area.z(),
                     player.blockPosition().getX(), player.blockPosition().getZ(), area.radius())) return false;
             return config.rules().allowPlayerHostility()
-            && !player.isCreative() && !player.isSpectator() && state.government.hostileTo("player:" + player.getName().getString());
+            && !player.isCreative() && !player.isSpectator() && state.government.hostileToPlayer(player.getName().getString(), player.getUUID().toString());
         }
         if (entity instanceof Villager) {
             if (!config.rules().allowKingWarfare()) return false;
@@ -630,12 +636,15 @@ public final class SovereigntyGame {
     }
 
     private void notifyTerritory(MinecraftServer server, String id, KingdomState state) {
+        playerPolicies.dailyRecords(server, id, state);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             String key = id + ":" + player.getUUID();
             if (!inClaim(state, player.level(), player.blockPosition())) {
                 Visit prior = visits.remove(key);
-                if (prior != null && prior.entered && !player.isSpectator())
+                if (prior != null && prior.entered && !player.isSpectator()) {
+                    playerPolicies.note(server, state, player, "left", "");
                     playerPolicies.enforceLaw(server, id, state, player, "exit");
+                }
                 continue;
             }
             if (player.isSpectator()) {
@@ -647,6 +656,7 @@ public final class SovereigntyGame {
             if (!visit.entered) {
                 visit.entered = true;
                 player.sendSystemMessage(Component.literal("Entering " + id + ". " + laws(state)));
+                playerPolicies.note(server, state, player, "entered", "");
                 playerPolicies.enforceLaw(server, id, state, player, "entry");
                 appendEvent(server, id, "visitor", player.getName().getString() + " entered territory");
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
