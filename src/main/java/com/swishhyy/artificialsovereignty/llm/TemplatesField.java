@@ -109,7 +109,7 @@ public final class TemplatesField implements DecisionField {
         JsonElement value = parent.get(key);
         if (!value.isJsonObject()) throw new IllegalArgumentException("templates." + key + " must be a JSON object; e.g. {\"" + key + "\":" + example + "}");
         if (value.getAsJsonObject().size() > MAX_CHANGES)
-            throw new IllegalArgumentException("templates." + key + " allows at most " + MAX_CHANGES + " entries");
+            throw new IllegalArgumentException("templates." + key + " allows at most " + MAX_CHANGES + " entries; e.g. {\"" + key + "\":" + example + "}");
         return value.getAsJsonObject();
     }
 
@@ -117,7 +117,8 @@ public final class TemplatesField implements DecisionField {
         JsonElement value = parent.get(key);
         if (value == null || !value.isJsonArray())
             throw new IllegalArgumentException("templates." + key + " must be a JSON array; e.g. \"" + key + "\":" + example);
-        if (value.getAsJsonArray().size() > max) throw new IllegalArgumentException("templates." + key + " allows at most " + max + " entries");
+        if (value.getAsJsonArray().size() > max)
+            throw new IllegalArgumentException("templates." + key + " allows at most " + max + " entries; e.g. \"" + key + "\":" + example);
         return value.getAsJsonArray();
     }
 

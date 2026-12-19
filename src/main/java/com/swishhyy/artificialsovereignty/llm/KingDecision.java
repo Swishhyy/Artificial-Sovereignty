@@ -63,12 +63,18 @@ public final class KingDecision {
         }
         if (decision.has("behavior")) BehaviorMachine.parse(decision.get("behavior").toString());
         if (decision.has("blueprint")) {
+            object(decision, "blueprint", "{\"id\":\"wall\",\"blocks\":[{\"x\":0,\"y\":0,\"z\":0,\"item\":\"oak_planks\"}]}");
             try {
                 Blueprint.validate(GSON.fromJson(decision.get("blueprint"), Blueprint.class));
             } catch (JsonSyntaxException wrongShape) {
                 throw new IllegalArgumentException("Field 'blueprint' has the wrong shape (" + wrongShape.getMessage()
                     + "); e.g. {\"id\":\"wall\",\"blocks\":[{\"x\":0,\"y\":0,\"z\":0,\"item\":\"oak_planks\"}]}", wrongShape);
             }
+        }
+        if (decision.has("offers")) {
+            String example = "{\"lunch\":{\"give\":\"bread\",\"quantity\":1,\"receive\":\"wheat\",\"price\":3}}";
+            for (var offer : object(decision, "offers", example).entrySet())
+                object(decision, "offers." + offer.getKey(), example, offer.getValue());
         }
         if (decision.has("assignAll") && !isBoolean(decision.get("assignAll")))
             throw new IllegalArgumentException("Field 'assignAll' must be true or false, got " + decision.get("assignAll") + "; e.g. \"assignAll\":true");

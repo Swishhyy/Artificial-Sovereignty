@@ -321,4 +321,45 @@ class BehaviorManagementWave3Test {
         String map = assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("{\"titles\":[\"x\"]}")).getMessage();
         assertTrue(map.contains("Field 'titles' must be a JSON object"), map);
     }
+    /** Templates the dedicated-server smoke scripts publish must keep passing the publish-time argument rules. */
+    @Test void smokeScriptTemplatesStillPublish() {
+        String state = "\"onSuccess\":\"STOP\",\"onFailure\":\"STOP\"";
+        String[] steps = {
+            "{\"action\":\"craft\",\"arguments\":{\"item\":\"oak_planks\"}," + state + "}",
+            "{\"action\":\"find_block\",\"arguments\":{\"block\":\"wheat\",\"mature\":\"true\"}," + state + "}",
+            "{\"action\":\"wait\",\"arguments\":{\"ticks\":\"20\"}," + state + "}",
+            "{\"action\":\"harvest\"," + state + "}",
+            "{\"action\":\"trade\",\"arguments\":{\"king\":\"rival\",\"offer\":\"seed\"}," + state + "}",
+            "{\"action\":\"furnace\",\"arguments\":{\"operation\":\"input\",\"item\":\"raw_iron\"}," + state + "}",
+            "{\"action\":\"interact\",\"arguments\":{\"operation\":\"plant_carrot\",\"dx\":\"-1\",\"dy\":\"-1\"}," + state + "}",
+            "{\"action\":\"place_block\",\"arguments\":{\"item\":\"oak_door\",\"dx\":\"1\"}," + state + "}",
+            "{\"action\":\"check_condition\",\"arguments\":{\"condition\":\"block\",\"block\":\"carrots\",\"dx\":\"-1\"}," + state + "}",
+            "{\"action\":\"breed\",\"arguments\":{\"species\":\"cow\",\"radius\":\"16\"}," + state + "}",
+            "{\"action\":\"select_tool\",\"arguments\":{\"block\":\"oak_log\"}," + state + "}",
+            "{\"action\":\"fell_tree\",\"arguments\":{\"radius\":\"12\"}," + state + "}",
+            "{\"action\":\"move_to\",\"arguments\":{\"target\":\"block\"}," + state + "}",
+            "{\"action\":\"stonecut\",\"arguments\":{\"item\":\"stone\",\"output\":\"stone_bricks\"}," + state + "}",
+            "{\"action\":\"shear\",\"arguments\":{\"radius\":\"16\"}," + state + "}",
+            "{\"action\":\"collect_items\",\"arguments\":{\"item\":\"white_wool\"}," + state + "}",
+            "{\"action\":\"claim_task\",\"arguments\":{}," + state + "}",
+            "{\"action\":\"travel\",\"arguments\":{\"x\":\"100\",\"z\":\"0\"}," + state + "}",
+            "{\"action\":\"explore\",\"arguments\":{\"direction\":\"east\",\"distance\":\"16\"}," + state + "}",
+            "{\"action\":\"light_portal\",\"arguments\":{\"x\":\"1\",\"y\":\"64\",\"z\":\"2\"}," + state + "}",
+            "{\"action\":\"equip\",\"arguments\":{\"item\":\"iron_sword\"}," + state + "}",
+            "{\"action\":\"attack\",\"arguments\":{}," + state + "}",
+            "{\"action\":\"inventory_storage\",\"arguments\":{\"name\":\"src\"}," + state + "}",
+            "{\"action\":\"haul\",\"arguments\":{\"from\":\"src\",\"to\":\"dst\",\"item\":\"cobblestone\",\"count\":\"8\"}," + state + "}"};
+        for (String step : steps) graph("smoke", "\"a\":" + step);
+        BehaviorMachine.parse("{\"id\":\"chores\",\"initialState\":\"done\",\"parameters\":{\"note\":\"none\"},\"states\":{"
+            + "\"done\":{\"action\":\"finish_task\",\"arguments\":{\"outcome\":\"done\",\"note\":\"${note}\"}," + state + "}}}");
+    }
+
+    @Test void malformedDecisionShapesNameTheField() {
+        for (String json : List.of("{\"behavior\":\"x\"}", "{\"behavior\":null}", "{\"blueprint\":null}", "{\"blueprint\":5}",
+                "{\"offers\":5}", "{\"membership\":{\"Steve\":5}}", "{\"assignAll\":\"yes\"}", "{\"recruit\":0.5}")) {
+            String key = json.substring(2, json.indexOf('"', 2));
+            String message = assertThrows(IllegalArgumentException.class, () -> KingDecision.parse(json), json).getMessage();
+            assertTrue(message.contains(key), json + " -> " + message);
+        }
+    }
 }
