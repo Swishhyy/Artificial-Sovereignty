@@ -71,10 +71,41 @@ public final class PrimitiveCatalog {
         add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
             + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
             + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
+            + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
+        add("travel", "x,z, place=<named place>, route=x,z;x,z;... or places=a,b,... (up to 16 stops, 2048 blocks in total, long\n"
+            + "  stretches chained into legs). Walks short hops through already loaded chunks only, detouring around obstacles,\n"
+            + "  skipping hops across drops over 3 blocks (cliffs are remembered), opening gates it may edit; rides a mounted horse.\n"
+            + "  Ends on the standing spot of the column (Nether: nearest free spot to its height); arrive=exact with x,y,z or\n"
+            + "  place finishes at that block. Refuses hazardous stops. A completed trip is remembered as a route.");
         add("explore", "direction=north/south/east/west/northeast/... or spiral (default), distance 16–256 (default 64).\n"
-            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards and foreign claims it sees (see geography).");
+            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards, caves, structure blocks (spawners, vaults,\n"
+            + "  suspicious sand), foreign claims and other kingdoms' people it sees (see geography).");
         add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
             + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
+        add("follow", "target=king, citizen:<uuid> (own kingdom) or player:<name>, distance 2-16 (default 3), steps 10-120 (default 60).\n"
+            + "  Keeps within distance of a loaded target within 48 blocks; succeeds when the steps end (loop to keep following,\n"
+            + "  e.g. a scout party behind its leader). Fails when the target is lost or unreachable.");
+        add("escort", "like follow, plus radius 4-24 (default 12): engages permitted hostiles it can see near the escorted target.");
+        add("pursue", "name (e.g. Zombie or a player), range 16-64 (default 48). Chases one permitted hostile first seen in sight\n"
+            + "  beyond attack's 24 blocks and strikes when close; succeeds when a blow fells it, fails if it escapes range.");
+        add("climb", "remembered position or x,y,z of any ladder/vine block; direction=up (default) or down. Walks to the foot (or top)\n"
+            + "  and climbs the column by vanilla ladder physics to a landing; vanilla pathing never routes up ladders.");
+        add("bridge", "direction=north/south/east/west, length 1-16 (server may lower), item=<full block, e.g. cobblestone>. Walks a\n"
+            + "  level line, placing a carried block under each step whose floor is air, water or plants; refuses lava, blocked\n"
+            + "  steps and places you may not edit. Only when the server allows navigation building.");
+        add("scaffold", "height 1-12 (server may lower), item=<full block>. Pillars straight up from the ground with carried blocks\n"
+            + "  (needs that many and headroom); same permissions as bridge.");
+        add("dismantle", "takes down this citizen's own bridge/scaffold blocks within reach, paced like mining, real drops (hold a\n"
+            + "  tool that harvests stone-like blocks). On its scaffold it breaks the block underfoot one at a time. Succeeds when\n"
+            + "  nothing more is reachable; blocks out of reach stay remembered.");
+        add("mount", "vehicle=boat, minecart or horse (tamed and saddled), radius 1-16 (default 8): gets into the nearest free one\n"
+            + "  standing where you may edit (or that this citizen placed). Or item=<boat/raft or minecart item> with x,y,z or the\n"
+            + "  remembered position (water surface with air above, or a rail): places the carried item there and gets in.");
+        add("dismount", "gets out of the vehicle; pickup=true then picks up the boat or minecart this citizen placed (real item back).");
+        add("ride", "boat: paddles straight to x,z (up to 256 blocks), failing when a shore blocks it. Minecart: rides the rails (slopes\n"
+            + "  and powered rails move it) until it stops or comes within 3 blocks of optional x,z. Horses: use travel/move_to.");
+        add("assess_threat", "radius 4-32 (default 16), at_least 1-200 (default 1). Succeeds when the hostiles it can see score at least\n"
+            + "  that: 2 per monster, 3 per player, +1 each if armed, at full player health or more, or within half the radius.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
             + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
             + "  real drops go to inventory, overflow falls. clear_leaves=true then breaks up to 128 of its natural leaves for\n"

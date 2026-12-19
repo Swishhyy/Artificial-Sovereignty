@@ -19,7 +19,7 @@ public final class ExploreAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> arguments) {
         var citizen = context.citizen();
-        if (citizen.journey == null || context.actionTicks() == 1) citizen.journey = new Journey(route(context, arguments), TIMEOUT_ATTEMPTS);
+        if (citizen.journey == null || context.actionTicks() == 1) citizen.journey = new Journey(Terrain.column(context.actor().blockPosition()), route(context, arguments), TIMEOUT_ATTEMPTS);
         Journey journey = citizen.journey;
         journey.addDiscoveries(FeatureScanner.scan(context));
         return switch (WaypointDriver.advance(context, journey)) {

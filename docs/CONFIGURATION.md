@@ -43,6 +43,14 @@ See [ECONOMY.md](ECONOMY.md#money-wages-and-budgets).
 
 Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) and the per-project scaffold cap (`maxScaffoldBlocks`). Re-read by `/sovereignty reload`. See [CONSTRUCTION.md](CONSTRUCTION.md#server-settings-constructionjson).
 
+## Navigation (`navigation.json`)
+
+`config/artificial-sovereignty/navigation.json` is optional and re-read by `/sovereignty reload`. Missing fields take their defaults; an invalid value (out of range) is rejected like other settings files.
+
+- `allowBuilding` (true): lets citizens place `bridge` and `scaffold` blocks from their own inventory. Placement still needs the kingdom's normal edit rights (`allowWorldEdits`, own claim, outside protected areas).
+- `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
+- `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.

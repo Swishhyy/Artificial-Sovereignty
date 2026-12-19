@@ -76,6 +76,8 @@ public final class CitizenState {
     public transient int delegationsInWindow;
     /** Server tick idle time was last counted for the finished template's report. */
     public transient long idleCountedAt = -1;
+    /** Temporary blocks, placed vehicle and pursuit of navigation primitives; null until first used. */
+    public com.swishhyy.artificialsovereignty.world.navigation.NavigationRecord navigation;
 
     public void assign(String template) {
         assign(template, null);

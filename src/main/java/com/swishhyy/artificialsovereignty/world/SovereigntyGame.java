@@ -118,6 +118,12 @@ public final class SovereigntyGame {
     /** Journal and memory entry for a kingdom, for primitives whose context has no event sink. */
     public static void logEvent(MinecraftServer server, String id, String category, String summary) {
         if (active != null) active.appendEvent(server, id, category, summary);
+    /** King ID of the standing kingdom this villager serves (citizen or King), or null; for what an observer recognises on sight. */
+    public static String kingdomOf(Villager villager) {
+        if (active == null) return null;
+        String id = active.managed.get(villager.getUUID());
+        KingdomState state = id == null ? null : active.kingdoms.get(id);
+        return state == null || state.collapsed ? null : id;
     }
 
     /** King ID whose established claim contains the position, for observations made by an entity standing there. */
@@ -192,6 +198,8 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(
             com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(
+            com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -282,6 +290,7 @@ public final class SovereigntyGame {
         var economySettings = com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory);
         var farmingSettings = com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory);
         var constructionSettings = com.swishhyy.artificialsovereignty.construction.ConstructionSettings.load(configDirectory);
+        var navigationSettings = com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
@@ -291,6 +300,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(economySettings);
         com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(farmingSettings);
         com.swishhyy.artificialsovereignty.construction.ConstructionSettings.activate(constructionSettings);
+        com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.activate(navigationSettings);
         invalidatePendingDecisions();
     }
 
@@ -1184,6 +1194,8 @@ public final class SovereigntyGame {
 
     private ActionContext actionContext(MinecraftServer server, ModConfiguration.King settings,
                                         KingdomState state, CitizenState worker, Villager villager) {
+        com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.authorize(villager,
+            pos -> mayEdit(state, (ServerLevel) villager.level(), pos), server.getTickCount());
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos),
             entity -> mayAttack(state, entity),
