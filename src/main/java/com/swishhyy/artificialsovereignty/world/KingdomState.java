@@ -114,5 +114,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.players.ContractBoard contracts() {
         if (contracts == null) contracts = new com.swishhyy.artificialsovereignty.players.ContractBoard();
         return contracts;
+    /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
+
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals() {
+        if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
+        return portals;
     }
 }

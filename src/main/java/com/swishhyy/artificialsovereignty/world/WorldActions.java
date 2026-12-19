@@ -176,7 +176,11 @@ final class WorldActions {
                 .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
             return p == null ? Outcome.FAILURE : navigate(p.blockPosition(), 3);
         }
-        if ("bed".equals(target) && citizen.bed != null) return navigate(BlockPos.of(Long.parseLong(citizen.bed)), 2);
+        if ("bed".equals(target) && citizen.bed != null) {
+            // The bed position means nothing in another dimension; walking to the same coordinates there is wrong.
+            if (citizen.bedDimension != null && !level.dimension().identifier().toString().equals(citizen.bedDimension)) return Outcome.FAILURE;
+            return navigate(BlockPos.of(Long.parseLong(citizen.bed)), 2);
+        }
         return navigate(position(args), 2.5);
     }
 

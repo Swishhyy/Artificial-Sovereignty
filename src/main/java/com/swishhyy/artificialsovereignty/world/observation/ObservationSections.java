@@ -42,6 +42,7 @@ public final class ObservationSections {
         register("your identity", 1200, context -> context.kingdom().identity == null ? null : context.kingdom().identity.summary());
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
+        register("portals", 800, context -> context.kingdom().portals().render(context.day()));
     }
 
     private ObservationSections() {}

@@ -43,6 +43,9 @@ public final class CitizenState {
     public long lastSleptDay = -1;
     /** Successful actions per template, when housing.json enables characteristics; null otherwise. */
     public Map<String, Integer> experience;
+    /** Dimension and portal block of a running use_portal; the actor entity itself is replaced when it changes dimension. */
+    public transient String portalDeparture;
+    public transient Long portalBlock;
 
     public void assign(String template) {
         assign(template, null);

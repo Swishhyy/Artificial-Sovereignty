@@ -98,6 +98,10 @@ public final class PrimitiveCatalog {
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64. Walks to the source, takes the items\n"
             + "  (reserved against other workers), carries them to the target and deposits. Fails if the target is full.");
         add("inventory_storage", "name=<storage>. Walks to the registered storage and records its contents for the storage section.");
+        add("light_portal", "remembered position or x,y,z inside (or a frame block of) a complete empty obsidian frame, overworld or nether.\n"
+            + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
+        add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
+            + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
     }
 
     private PrimitiveCatalog() {}
