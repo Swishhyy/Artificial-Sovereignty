@@ -21,6 +21,8 @@ public final class GeographyMemory {
     /** Notes are shortened when rendered so named places cannot crowd features out of the King's view. */
     private static final int RENDERED_NOTE = 24;
     private static final String DEFAULT_DIMENSION = "minecraft:overworld";
+    /** Route starts this close together count as the same origin, so repeated trips from one base merge. */
+    private static final int ROUTE_ORIGIN_GRID = 16;
 
     private Map<String, Place> places = new TreeMap<>();
     private List<Feature> features = new ArrayList<>();
@@ -63,9 +65,10 @@ public final class GeographyMemory {
         return true;
     }
 
-    /** Remembers a route the kingdom's citizen completed, keyed by where it started. */
+    /** Remembers a route the kingdom's citizen completed, keyed by roughly where it started. */
     public void recordRoute(Point from, int x, int y, int z, String dimension, long day) {
-        observe(FeatureKind.ROUTE, "from " + from.x() + "," + from.z(), x, y, z, dimension, day);
+        observe(FeatureKind.ROUTE, "from " + Math.round(from.x() / (double) ROUTE_ORIGIN_GRID) * ROUTE_ORIGIN_GRID + ","
+            + Math.round(from.z() / (double) ROUTE_ORIGIN_GRID) * ROUTE_ORIGIN_GRID, x, y, z, dimension, day);
     }
 
     /** The kingdom's own (not reported) sightings of the given kinds, freshest first, for sharing with another King. */
