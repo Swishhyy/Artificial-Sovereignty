@@ -43,6 +43,12 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("known facts", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_KNOWN_FACTS,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::knownFacts);
+        register("relevant knowledge", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_RELEVANT,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::relevant);
+        register("equipment", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_EQUIPMENT,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::equipment);
     }
 
     private ObservationSections() {}

@@ -63,6 +63,7 @@ public final class Succession {
         else {
             kingdom.memory = "";
             kingdom.knowledgeNotes = "";
+            kingdom.knowledgeLedger = null;
         }
         if (!inheritHistory) {
             kingdom.history = "";

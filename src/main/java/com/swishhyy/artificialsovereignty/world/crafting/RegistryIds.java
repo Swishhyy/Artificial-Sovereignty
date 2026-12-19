@@ -8,29 +8,29 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /** Resolves King-supplied IDs against the live registries; unknown IDs are argument errors. */
-final class RegistryIds {
+public final class RegistryIds {
     private RegistryIds() {}
 
-    static Identifier id(String value) {
+    public static Identifier id(String value) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
         Identifier id = Identifier.tryParse(value.contains(":") ? value : "minecraft:" + value);
         if (id == null) throw new IllegalArgumentException("Malformed identifier " + value);
         return id;
     }
 
-    static Item item(String value) {
+    public static Item item(String value) {
         Item item = BuiltInRegistries.ITEM.getValue(id(value));
         if (item == null || item == Items.AIR) throw new IllegalArgumentException("Unknown item " + value);
         return item;
     }
 
-    static Block block(String value) {
+    public static Block block(String value) {
         Block block = BuiltInRegistries.BLOCK.getValue(id(value));
         if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("Unknown block " + value);
         return block;
     }
 
-    static String of(Item item) {
+    public static String of(Item item) {
         return BuiltInRegistries.ITEM.getKey(item).toString();
     }
 }

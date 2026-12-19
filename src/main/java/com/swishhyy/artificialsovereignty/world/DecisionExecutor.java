@@ -9,7 +9,6 @@ import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
-import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
@@ -74,7 +73,7 @@ final class DecisionExecutor {
                         notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
                         continue;
                     }
-                    var liveAnswer = RecipeKnowledge.answer(server, term);
+                    var liveAnswer = com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeAnswers.answer(server, state, game.kingEntity(server, state), term);
                     if (liveAnswer.isPresent()) {
                         notes.append(liveAnswer.get()).append('\n');
                         continue;
