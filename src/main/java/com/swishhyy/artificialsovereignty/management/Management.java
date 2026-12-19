@@ -217,6 +217,9 @@ public final class Management {
         if (!overdue.isEmpty()) text.append("; overdue ").append(overdue);
         List<String> blocked = tasks.values().stream().filter(task -> task.status == TaskStatus.OPEN && !ready(task)).map(task -> task.id).toList();
         if (!blocked.isEmpty()) text.append("; blocked by unfinished dependencies ").append(blocked);
+        List<String> orphaned = tasks.values().stream().filter(task -> task.status == TaskStatus.CLAIMED && !activity.containsKey(task.claimant))
+            .map(task -> task.id).toList();
+        if (!orphaned.isEmpty()) text.append("; claimed by dead citizens ").append(orphaned);
         List<String> missingTemplates = tasks.values().stream().filter(task -> !task.status.closed() && task.template != null
             && !templateAvailable.test(task.template)).map(task -> task.id + ":" + task.template).toList();
         if (!missingTemplates.isEmpty()) text.append("; unknown templates ").append(missingTemplates);

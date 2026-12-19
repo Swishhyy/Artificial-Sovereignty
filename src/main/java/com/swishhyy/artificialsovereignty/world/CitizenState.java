@@ -22,6 +22,8 @@ public final class CitizenState {
     public transient String currentAction;
     public transient long lastObservation;
     public transient long lastOutcomeTick = -10000;
+    /** Mirror of the last task this citizen claimed; the task board's claimant is authoritative and a release can leave this stale. */
+    public String taskId;
 
     public void assign(String template) {
         this.template = template;

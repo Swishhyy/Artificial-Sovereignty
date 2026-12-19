@@ -48,7 +48,8 @@ public final class PrimitiveCatalog {
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
         add("claim_task", "claim your highest-priority open task (own department or none, assignee you or none, dependencies done).\n"
-            + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable.");
+            + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
+            + "  like any failure this can prompt an early royal review, so avoid tight claim loops on an empty board.");
         add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
         add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
             + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");

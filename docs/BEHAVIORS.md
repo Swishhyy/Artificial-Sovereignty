@@ -120,3 +120,6 @@ Limits:
 - "Missing" means dead, that is, removed from the kingdom roster. An unloaded citizen keeps its claim.
 - Reassigning a worker with `assignments` does not release its task; use the `release` op.
 - Templates and departments are resolved when a task is claimed, so one decision can create a template, a department and tasks together.
+- `claim_task` records the task id on the citizen (`taskId`) as a convenience mirror. The board's claimant is authoritative, and a King or officer release can leave the mirror stale.
+- An empty board makes `claim_task` fail. Like any action failure, that logs an event and can bring the King's next review forward, at most once per 200 ticks per citizen. Templates that poll for tasks should wait between claims.
+- The observation lists claimed tasks whose claimant has died. Tasks with no department can only be reopened by the King's `release` op.

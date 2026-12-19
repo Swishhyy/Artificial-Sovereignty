@@ -12,6 +12,7 @@ public final class FinishTaskAction implements WorldAction {
         if (!"done".equals(outcome) && !"failed".equals(outcome)) throw new IllegalArgumentException("outcome must be done or failed");
         context.kingdom().management().finish(context.actor().getUUID().toString(), "done".equals(outcome),
             arguments.get("note"), Roster.day(context.server()));
+        context.citizen().taskId = null;
         return Outcome.SUCCESS;
     }
 }

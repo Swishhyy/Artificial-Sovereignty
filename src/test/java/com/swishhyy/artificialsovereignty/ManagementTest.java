@@ -140,6 +140,7 @@ class ManagementTest {
         assertEquals(java.util.List.of(C), round.assign(), "only own idle members, never the officer, up to quota");
         assertEquals(java.util.List.of("f"), round.released(), "dead member's task reopens; other department untouched");
         assertEquals(TaskStatus.CLAIMED, board.tasks.get("m").status);
+        assertTrue(board.summary(1, idle(A, C), template -> true).contains("claimed by dead citizens [m]"));
         assertTrue(round.report().contains("officer lacks {minecraft:wheat_seeds=3}"), round.report());
         activity.put(C, "farm_v1");
         assertTrue(board.manage(A, activity, Map.of(), template -> true, 1).assign().isEmpty(), "quota already filled");
