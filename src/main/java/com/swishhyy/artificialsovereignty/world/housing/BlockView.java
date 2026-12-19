@@ -24,4 +24,9 @@ public interface BlockView {
     int blockLight(Cell cell);
 
     boolean skyVisible(Cell cell);
+
+    /** Space a villager can walk through: air, or a door or fence gate it could open. */
+    default boolean passable(Cell cell) {
+        return air(cell);
+    }
 }

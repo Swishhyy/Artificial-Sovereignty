@@ -129,6 +129,14 @@ public final class SovereigntyGame {
         return null;
     }
 
+    /** Whether the position lies in an administrator-protected area. */
+    public static boolean protectedAt(ServerLevel level, BlockPos position) {
+        if (active == null) return false;
+        for (var area : active.config.world().protectedAreas())
+            if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return true;
+        return false;
+    }
+
     private void indexEntities() {
         managed.clear();
         for (var entry : kingdoms.entrySet()) {
@@ -180,6 +188,7 @@ public final class SovereigntyGame {
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
         PlayerSettings.activate(PlayerSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -264,6 +273,7 @@ public final class SovereigntyGame {
         var housingSettings = HousingSettings.load(configDirectory);
         var playerSettings = PlayerSettings.load(configDirectory);
         var economySettings = com.swishhyy.artificialsovereignty.economy.EconomySettings.load(configDirectory);
+        var farmingSettings = com.swishhyy.artificialsovereignty.farming.FarmingSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         successionSettings = succession;
         performance.apply(performanceSettings);
@@ -271,6 +281,7 @@ public final class SovereigntyGame {
         providers.configure(providerSettings);
         PlayerSettings.activate(playerSettings);
         com.swishhyy.artificialsovereignty.economy.EconomySettings.activate(economySettings);
+        com.swishhyy.artificialsovereignty.farming.FarmingSettings.activate(farmingSettings);
         invalidatePendingDecisions();
     }
 
@@ -582,7 +593,14 @@ public final class SovereigntyGame {
             }
             reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
             if (!king.isAlive() || state.kingUuid == null) continue;
-            if (housing.due(server.getTickCount())) checkHousing(server, settings.id(), state, king);
+            if (housing.due(server.getTickCount())) {
+                checkHousing(server, settings.id(), state, king);
+                com.swishhyy.artificialsovereignty.world.farming.FieldSurvey.run(server, state, (category, summary) -> {
+                    appendEvent(server, settings.id(), category, summary);
+                    state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 40);
+                });
+                com.swishhyy.artificialsovereignty.world.livestock.LivestockCensus.run(server, state, king);
+            }
             if (state.startingRecruitRemaining > 0 && state.startingRecruitAttempts > 0) {
                 state.startingRecruitAttempts--;
                 if (recruit(server, settings.id())) state.startingRecruitRemaining--;
@@ -671,8 +689,10 @@ public final class SovereigntyGame {
                         citizen.waiting = 0;
                     }
                     citizen.actionTicks++;
+                    var produced = com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.before(action, villager);
                     var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
                         : SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
+                    com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
@@ -935,9 +955,10 @@ public final class SovereigntyGame {
         if (elapsed == 0) return;
         citizen.lastUpkeepDay += elapsed;
         for (int i = 0; i < elapsed && entity.isAlive(); i++) {
-            boolean paid = consumeBread(entity, config.rules().dailyUpkeepBread())
+            boolean paid = com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(entity.getInventory(), config.rules().dailyUpkeepBread())
                 || (king != null && entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
-                    && consumeBread(king, config.rules().dailyUpkeepBread()));
+                    && com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(king.getInventory(), config.rules().dailyUpkeepBread()));
+            if (paid) state.farming().ledger().consumed(day, config.rules().dailyUpkeepBread());
             if (paid) citizen.hungerDays = 0;
             else if (++citizen.hungerDays >= 3) {
                 entity.kill((ServerLevel) entity.level());
@@ -1099,6 +1120,8 @@ public final class SovereigntyGame {
         var context = actionContext(server, settings, state, worker, villager);
         if ("check_condition".equals(action) && com.swishhyy.artificialsovereignty.world.mining.MiningConditions.handles(args))
             return com.swishhyy.artificialsovereignty.world.mining.MiningConditions.check(context, args);
+        var condition = "check_condition".equals(action) ? com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.get(args.get("condition")) : null;
+        if (condition != null) return com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.evaluate(condition, context, args);
         return new WorldActions(villager, worker, context.king(), context.mayEdit(), context.mayAttack(),
             context.report(), state.blueprints).perform(action, args);
     }

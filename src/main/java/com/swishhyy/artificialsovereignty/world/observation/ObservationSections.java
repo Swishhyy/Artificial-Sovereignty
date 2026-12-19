@@ -57,6 +57,13 @@ public final class ObservationSections {
             com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::trade);
         register("deals", com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation.MAX_DEAL_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.logistics.LogisticsObservation::deals);
+        register("farm production", com.swishhyy.artificialsovereignty.world.farming.FarmProductionSection.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.farming.FarmProductionSection::render);
+        register("fields", 1200, context -> context.kingdom().farming == null ? null : context.kingdom().farming().renderFields(context.day()));
+        register("livestock", 600, context -> context.kingdom().farming == null ? null : context.kingdom().farming().renderHerds());
+        register("injured", com.swishhyy.artificialsovereignty.world.housing.InjurySection.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.housing.InjurySection::render);
+        register("alarm", 200, context -> context.kingdom().housing().renderAlarm(context.server().overworld().getGameTime()));
     }
 
     private ObservationSections() {}

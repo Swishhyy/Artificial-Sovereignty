@@ -30,6 +30,8 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.logistics.RoutesField());
         register(new com.swishhyy.artificialsovereignty.economy.EconomyField());
         register(new com.swishhyy.artificialsovereignty.economy.DealsField());
+        register(new com.swishhyy.artificialsovereignty.farming.FieldsField());
+        register(new com.swishhyy.artificialsovereignty.world.housing.AlarmField());
     }
 
     private DecisionFields() {}

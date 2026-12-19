@@ -40,19 +40,20 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | collect_items | optional item ID; picks up nearby physical drops |
 | place_block | item, remembered position or x,y,z; actual item consumed |
 | craft | item; basic recipe reference, or grid (comma-separated row-major IDs / '-' for empty), size 2/3 and optional expected item |
-| interact | operation=till/plant_wheat, remembered position or x,y,z |
+| interact | operation=till/plant_wheat/plant_carrot/plant_potato/plant_beetroot/open/close (doors and fence gates), remembered position or x,y,z |
 | transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
 | equip / unequip | item for equip; empty hand required |
 | stonecut | item (input) and output; stonecutter within 3 blocks; live stonecutting recipes, one input per step |
 | smith | base, template, addition; smithing table within 3 blocks; live smithing recipes, plain inputs only |
 | equip_armor / unequip_armor | item for equip_armor; optional slot=head/chest/legs/feet for unequip_armor (default all) |
-| eat / sleep | Bread consumption or travel to assigned bed and sleep |
+| eat / sleep | optional item (default bread): eat one carried food (bread and server-listed upkeep foods also end hunger); or travel to assigned bed and sleep |
 | attack | optional name; one melee blow at the nearest visible permitted target within 24 blocks, with the held weapon's real damage and cooldown (see [WARFARE.md](WARFARE.md)) |
 | shoot | optional name, range 4–24; held bow or crossbow, one real arrow from inventory per shot |
 | guard | optional x,y,z post, radius 4–24, watch 10–120 steps; engages permitted hostiles near the post, then returns |
 | patrol | route=x,z;x,z;... or places=a,b,...; walks one lap engaging permitted hostiles it sees |
 | rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also tool_durability_below, dark, block_tag, site_status (see [MINING.md](MINING.md)) |
+| check_condition | condition=inventory/hungry/has_bed/health_below/hostile_nearby/block, or hydrated/mature (position), night, time_between (from,to), alarm |
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
@@ -72,10 +73,15 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | plant_sapling | item (sapling ID), remembered position or x,y,z; plants on top of soil |
 | select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool (Efficiency counted), sparing nearly broken ones |
 | harvest_plant | remembered position or x,y,z; berries, cocoa, nether wart, sugar cane, bamboo, cactus, melon, pumpkin |
+| select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool |
+| harvest_plant | remembered position or x,y,z; sweet or glow berries, cocoa, nether wart, sugar cane, bamboo, cactus, melon, pumpkin |
 | breed | species entity ID, optional radius 1–16; feeds two adults real breeding food |
 | shear | optional radius 1–16; held shears, nearest woolly sheep |
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
+| use_bucket / fish / field_cell | water buckets; fishing with a held rod; a named field's next column to work (see [FARMING.md](FARMING.md)) |
+| find_entity / lure / leash / feed_animal / hunt | locate, tempt, lead or tie, feed young and (if allowed) hunt animals (see [FARMING.md](FARMING.md)) |
+| treat / alarm | give an injured member real food or a potion; raise or clear the kingdom alarm (see [FARMING.md](FARMING.md)) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
 | mine_tunnel / mine_staircase / branch_mine | direction, length/depth (branch_mine: spacing, branch), height; optional light, ores, seal, site (see [MINING.md](MINING.md)) |
 | explore_cave | hops 1–32; walks open underground space it can see and records caves and ores |
@@ -218,8 +224,8 @@ Each kingdom's geography memory holds up to 96 features, merged when the same ki
 - `breed` feeds the nearest adults of a species that are ready to breed, consuming one real food item each from inventory (any item the animal accepts; the held item is not used), and succeeds once two are in love. Love lasts 30 seconds, so a slow second approach can let the first animal cool down. Vanilla AI then spawns the baby. It fails without enough food or two ready adults.
 - `shear` needs shears in the main hand, shears one woolly sheep and wears the shears. Wool drops beside the sheep; follow with `collect_items item=white_wool` (or the colour).
 - `milk` turns one empty bucket from inventory into a milk bucket at an adult cow or mooshroom. Goats are not supported.
-- Eggs: chickens lay egg items on the ground, so use `collect_items` with `item=egg`, `blue_egg` or `brown_egg` (chicken variants). Leading animals with a lead is not supported.
-- Livestock primitives only work on animals standing where the kingdom may edit.
+- Eggs: chickens lay egg items on the ground, so use `collect_items` with `item=egg`, `blue_egg` or `brown_egg` (chicken variants). Leads, lures, feeding young animals and hunting are described in [FARMING.md](FARMING.md).
+- `breed`, `shear`, `milk` and `feed_animal` only work on animals standing where the kingdom may edit. `lure`, `leash` and `hunt` also work on unclaimed land outside protected areas.
 
 The King's observation includes a `food` section. It lists bread and other food (any item with food properties) carried by the King and loaded citizens, the daily bread upkeep for the whole population, and how many days the known bread would last if it were all shared. Upkeep is paid from each citizen's own bread or a nearby King, so the runway figure is an estimate. Unloaded citizens are counted as unknown, not as having no food.
 ## Tasks and departments (optional)

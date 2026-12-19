@@ -15,7 +15,7 @@ public final class PrimitiveCatalog {
 
     static {
         add("observe", "scan nearby blocks and inventory, report facts.");
-        add("find_block", "block ID, radius 1–16, optional mature=true for crops; remembers position.");
+        add("find_block", "block ID, radius 1–16, optional mature=true (any farmable plant ready to harvest); remembers position.");
         add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
             + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
         add("furnace", "remembered furnace, smoker or blast furnace (or x,y,z), item ID and operation input, fuel or collect.\n"
@@ -40,20 +40,21 @@ public final class PrimitiveCatalog {
         add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
         add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");
         add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
-            + "  Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors.");
+            + "  Use a remembered position or x,y,z. Plant on farmland or its air block. Open/close hand-operated doors and fence gates.");
         add("transfer_items", "item, count 1–64, target=king or chest (remembered position or x,y,z), direction=take or give.");
         add("equip", "item ID, equips from inventory into empty main hand.");
         add("unequip", "return the main hand item to inventory.");
         add("build", "blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,\n"
             + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
             + "  (clockwise) and mirror=none/x/z turn positions and facings. Builds one physical block per step; no creative resources.");
-        add("eat", "consume bread and recover.");
+        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; bread (and server-listed upkeep foods) also ends hunger.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
         add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).\n"
             + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
             + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned).");
+            + "  Also hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm.");
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
@@ -76,7 +77,7 @@ public final class PrimitiveCatalog {
             + "  (Efficiency counts), preferring any tool with more than 5 uses left, putting the held item away. Fails if no\n"
             + "  inventory tool can harvest or speed up that block.");
         add("harvest_plant", "remembered position or x,y,z. Picks ripe sweet berries, replants mature cocoa or nether wart from drops,\n"
-            + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem. Real drops.");
+            + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem, picks glow berries. Real drops.");
         add("breed", "species entity ID (e.g. cow), optional radius 1-16. Feeds two adults their real breeding food from inventory;\n"
             + "  succeeds when two are in love. Eggs: collect_items item=egg, blue_egg or brown_egg.");
         add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
@@ -129,6 +130,21 @@ public final class PrimitiveCatalog {
             + "  farthest from where it has been, recording caves, exposed ores and hazards in geography. Fails if no cave is visible.");
         add("survey_site", "site=<name> (stand within 48 blocks). Counts visible (exposed) resource blocks within 8 blocks;\n"
             + "  none marks the site depleted, some reactivates a depleted site. See the sites decision field.");
+
+        add("use_bucket", "operation=fill (water source) or empty (water into a free block), remembered position or x,y,z;\n"
+            + "  swaps a real bucket and water_bucket. Farmland within 4 blocks of water stays hydrated.");
+        add("fish", "held fishing_rod beside open water (within 4 blocks): waits 5-30 s, then one vanilla fishing catch; the rod wears.");
+        add("field_cell", "field=<name from the fields decision>, need=untilled|empty|mature|dry; remembers the nearest such column.");
+        add("find_entity", "species entity ID, radius 1-32 (default 16), optional young=true|false; remembers where the nearest visible one stands.");
+        add("lure", "species and destination (remembered position or x,y,z), radius 2-16; held food they eat makes up to 4 follow you there.");
+        add("leash", "operation=leash (species, radius; uses a carried lead), tie (fence position; ties animals you lead) or unleash\n"
+            + "  (animals you lead, or those at the fence x,y,z); leads return to inventory. Leashes snap beyond 12 blocks.");
+        add("feed_animal", "species, optional radius 1-16; feeds carried food to the nearest young animal so it grows up sooner.");
+        add("hunt", "species, optional radius 1-16; only if the server allows hunting. Melee blows at the nearest visible adult\n"
+            + "  (never pets, named or player-led animals, or animals in another claim); real drops when it dies.");
+        add("treat", "item (food, potion or golden apple carried), optional citizen=<UUID> else nearest injured member within\n"
+            + "  radius 1-16; gives it to them with vanilla effects plus food healing. See the injured observation.");
+        add("alarm", "operation=raise (reason, minutes 1-10) or clear; every citizen sees it with check_condition condition=alarm.");
     }
 
     private PrimitiveCatalog() {}

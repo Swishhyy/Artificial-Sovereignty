@@ -21,7 +21,12 @@ Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the 
 
 ## Housing (`housing.json`)
 
-Optional bed rules (roof, enclosure, interior air), the bed recheck interval, fatigue and citizen characteristics. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
+Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the bed recheck interval, fatigue, citizen characteristics, personal traits (loyalty, favourite food, history) and aging with natural death. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
+
+
+## Farming (`farming.json`)
+
+`upkeepFoods` (empty) maps item IDs to how many bread units one item pays (1–8, at most 32 items), for example `{"baked_potato":1,"cooked_beef":2}`. Daily upkeep then takes bread first and listed foods after it, cheapest first; empty keeps the bread-only economy. Recruitment still costs bread. `allowHunting` (false) enables the `hunt` primitive. Re-read by `/sovereignty reload`. See [FARMING.md](FARMING.md).
 
 ## Economy (`economy.json`)
 

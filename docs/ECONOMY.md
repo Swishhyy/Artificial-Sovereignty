@@ -142,13 +142,15 @@ A bed is valid when:
 - both halves are present, the foot's head half is a bed head with the same facing, and it is checked in the dimension where it was assigned;
 - block light at the foot is at least `rules.minimumBedLight` (5);
 - no other King or citizen of any kingdom owns it (when `requireDedicatedBed` is on);
-- with `requireSafeBed` on: both halves stand on solid blocks, the block above each half is empty, nobody is sleeping in it (only when choosing a bed), there is no lava, fire, soul fire, cactus or magma block within 2 blocks of either half, and it is reachable. The hazard list is narrower than the one `travel` avoids, so a campfire can light a bedroom. A bed inside the claim with clear headroom and support counts as reachable. A bed outside the claim needs a vanilla path from the King. It is only judged while the King is idle (not walking), in the same dimension and within 32 blocks (Manhattan distance), so the probe never redirects the King.
+- with `requireSafeBed` on: both halves stand on solid blocks, the block above each half is empty, nobody is sleeping in it (only when choosing a bed), there is no lava, fire, soul fire, cactus or magma block within 2 blocks (`hazardRadius`) of either half, and it is reachable. The hazard list is narrower than the one `travel` avoids, so a campfire can light a bedroom. A bed inside the claim with clear headroom and support counts as reachable. A bed outside the claim needs a vanilla path from the King. It is only judged while the King is idle (not walking), in the same dimension and within 32 blocks (Manhattan distance), so the probe never redirects the King.
 
 Optional extra rules in `config/artificial-sovereignty/housing.json` (all off by default):
 
 - `roofHeight` (0–16): a solid block within this many blocks above each half.
 - `requireEnclosure`: the space above each half cannot see the sky.
 - `minInteriorAir` (0–512): this many connected air cells, starting above the bed, within 8 blocks of it.
+- `requireEntrance`: walkable space (air, doors or fence gates) above the bed must connect to a cell that sees the sky, or to 8 blocks away horizontally. A sealed room fails with "no open way". Unloaded cells count as closed.
+- `hazardRadius` (2, 1–8): how far from either half lava, fire, soul fire, cactus or magma make a bed unsafe (with `requireSafeBed`). Older files without it keep the previous 2 blocks.
 
 ### Losing and regaining a bed
 
@@ -156,12 +158,14 @@ Every `checkIntervalTicks` (600, 100–24000) game ticks, for each kingdom whose
 
 In the same check up to 2 loaded homeless citizens look for a free valid bed within 12 blocks of where they stand, on land the kingdom may edit, and move in (`housing_assigned`). Citizens recruited without a bed (both bed rules off) are also homeless and can be housed this way.
 
-The check also counts the beds within the recruitment area around the King: total, free and valid, and failing the rules.
+The check also counts the beds within the recruitment area around the King: total, free and valid, and failing the rules. When homeless citizens outnumber the free valid beds counted there, the `housing` section reports the shortage, and once per game day a `housing_request` event brings the King's review forward. Nothing is built automatically.
 
 ### King observation
 
 - `housing`: housed and homeless counts with up to 8 homeless citizen IDs, the last bed census, up to six recent housing problems with the game day, and how rehousing works.
-- `citizen condition`: only when fatigue or characteristics are on. For up to 12 citizens: days since sleeping, fatigue, morale and proficiency in the current template, with a note that `sleep` resets fatigue.
+- `injured`: loaded members below full health with their health, so the King can order `treat` (see [FARMING.md](FARMING.md#medical-help-and-alarms)).
+- `alarm`: whether the kingdom alarm is raised, by whom and for how long.
+- `citizen condition`: only when fatigue, characteristics or personal traits are on. With personal traits it adds age, loyalty, favourite food and the latest history line. For up to 12 citizens: days since sleeping, fatigue, morale and proficiency in the current template, with a note that `sleep` resets fatigue.
 
 ### Fatigue (optional)
 
@@ -176,9 +180,15 @@ The check also counts the beds within the recruitment area around the King: tota
 
 Steps per update = base steps × fatigue × proficiency × morale pace, rounded, at least 1 and never above `limits.maxBehaviorStepsPerTick`. The base is the existing 8, or less if the limit is lower, so proficiency above 100% only helps when that limit is raised above 8. All of this is deterministic arithmetic on saved counters. No model is called per citizen.
 
+### Personal traits, aging and natural death (optional)
+
+`personalTraits` (false): from the next housing check each citizen gets a loyalty (starts at 60, 0–100), an innate favourite food (fixed per UUID from a list of 16 vanilla foods) and a personal history of its last 6 notable events (lost or found a bed, went hungry, was treated, enjoyed a favourite meal). Once per game day loyalty rises by 3 for a fed, housed citizen, and falls by 10 for a hungry and 5 for a homeless one. Eating the favourite food with `eat` adds 5. A citizen below 25 loyalty is disloyal and runs half its behavior steps. Nobody deserts or rebels; loyalty only changes pace and what the King sees.
+
+`lifespanDays` (0 = off, 5–100000): age counts from the first housing check after it is enabled (also for citizens already alive). A citizen dies of old age once its age reaches its personal lifespan, 80–120% of this value, fixed per UUID. Only a loaded citizen can die this way, during a housing check while the King is loaded; an unloaded one dies at the first check after it loads. The death is a real vanilla kill (drops fall) and is reported as `natural_death`, followed by the usual `citizen_death`. The King never ages.
+
 ### Limits
 
 - Housing checks run only while the King is loaded. Rehousing searches near the citizen, not the whole claim.
 - Census and rehousing scan a 25×11×25 box. Beds farther away are not counted or offered.
 - A step is one behavior transition or action attempt, so fatigue and proficiency change how much a citizen can do per update, not walking speed.
-- Untested in-game: unit tests cover the rule evaluation, reservations, fatigue and characteristics arithmetic. The live block reads, pathfinding and rehousing loop have only been compiled, not played.
+- Untested in-game: unit tests cover the rule evaluation (including entrance and hazard radius), reservations, fatigue, characteristics and personal-trait arithmetic. The live block reads, pathfinding and rehousing loop have only been compiled, not played.

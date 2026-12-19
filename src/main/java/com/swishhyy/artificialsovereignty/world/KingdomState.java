@@ -125,6 +125,14 @@ public final class KingdomState {
         return contracts;
     }
 
+    /** Named fields, farm production history and livestock census; null in saves made before farming records existed. */
+    public com.swishhyy.artificialsovereignty.farming.FarmingRecord farming;
+
+    public com.swishhyy.artificialsovereignty.farming.FarmingRecord farming() {
+        if (farming == null) farming = new com.swishhyy.artificialsovereignty.farming.FarmingRecord();
+        return farming;
+    }
+
     /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
 

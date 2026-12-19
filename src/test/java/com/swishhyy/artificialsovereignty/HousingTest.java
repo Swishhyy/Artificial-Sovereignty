@@ -20,7 +20,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HousingTest {
-    private static final BedRequirements SAFE = new BedRequirements(5, true, 0, false, 0);
+    private static final BedRequirements SAFE = new BedRequirements(5, true, 0, false, 0, false, 2);
     private static final Cell FOOT = new Cell(0, 1, 0);
     private static final Cell HEAD = new Cell(0, 1, -1);
 
@@ -74,7 +74,7 @@ class HousingTest {
         var floating = new FakeWorld();
         floating.solid.remove(HEAD.offset(0, -1, 0));
         assertEquals(BedProblem.NO_SUPPORT, BedRules.evaluate(floating, FOOT, SAFE, true));
-        assertNull(BedRules.evaluate(floating, FOOT, new BedRequirements(5, false, 0, false, 0), true),
+        assertNull(BedRules.evaluate(floating, FOOT, new BedRequirements(5, false, 0, false, 0, false, 2), true),
             "support is a safety rule, off when requireSafeBed is off");
         var blocked = new FakeWorld();
         blocked.solid.add(FOOT.offset(0, 1, 0));
@@ -108,14 +108,14 @@ class HousingTest {
     @Test
     void optionalRoofEnclosureAndInteriorAir() {
         var open = new FakeWorld();
-        assertEquals(BedProblem.NO_ROOF, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 3, false, 0), true));
+        assertEquals(BedProblem.NO_ROOF, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 3, false, 0, false, 2), true));
         open.solid.add(FOOT.offset(0, 3, 0));
         open.solid.add(HEAD.offset(0, 3, 0));
-        assertNull(BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 3, false, 0), true));
-        assertEquals(BedProblem.NO_ROOF, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 1, false, 0), true));
-        assertEquals(BedProblem.EXPOSED, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 0, true, 0), true));
+        assertNull(BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 3, false, 0, false, 2), true));
+        assertEquals(BedProblem.NO_ROOF, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 1, false, 0, false, 2), true));
+        assertEquals(BedProblem.EXPOSED, BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 0, true, 0, false, 2), true));
         open.sky = false;
-        assertNull(BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 0, true, 0), true));
+        assertNull(BedRules.evaluate(open, FOOT, new BedRequirements(5, true, 0, true, 0, false, 2), true));
 
         var box = new FakeWorld();
         // Seal the two air cells above the bed in solid walls: exactly 2 interior air cells.
@@ -124,9 +124,9 @@ class HousingTest {
                 Cell wall = half.offset(side.x(), side.y(), side.z());
                 if (!wall.equals(FOOT.offset(0, 1, 0)) && !wall.equals(HEAD.offset(0, 1, 0))) box.solid.add(wall);
             }
-        assertNull(BedRules.evaluate(box, FOOT, new BedRequirements(5, true, 0, false, 2), true));
-        assertEquals(BedProblem.CRAMPED, BedRules.evaluate(box, FOOT, new BedRequirements(5, true, 0, false, 3), true));
-        assertNull(BedRules.evaluate(new FakeWorld(), FOOT, new BedRequirements(5, true, 0, false, 200), true),
+        assertNull(BedRules.evaluate(box, FOOT, new BedRequirements(5, true, 0, false, 2, false, 2), true));
+        assertEquals(BedProblem.CRAMPED, BedRules.evaluate(box, FOOT, new BedRequirements(5, true, 0, false, 3, false, 2), true));
+        assertNull(BedRules.evaluate(new FakeWorld(), FOOT, new BedRequirements(5, true, 0, false, 200, false, 2), true),
             "open ground has plenty of connected air");
     }
 
@@ -172,7 +172,7 @@ class HousingTest {
     }
 
     private static HousingSettings settings(int fatigueDays, boolean characteristics) {
-        return new HousingSettings(0, false, 0, 0, fatigueDays, 0, characteristics, 0, 0, 0, 0);
+        return new HousingSettings(0, false, 0, 0, fatigueDays, 0, characteristics, 0, 0, 0, 0, false, 0, false, 0);
     }
 
     @Test
@@ -221,9 +221,9 @@ class HousingTest {
         assertEquals(600, defaults.checkIntervalTicks());
         assertEquals(0, defaults.fatigueDays());
         assertFalse(defaults.characteristics());
-        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(17, false, 0, 0, 0, 0, false, 0, 0, 0, 0).validate());
-        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(0, false, 0, 50, 0, 0, false, 0, 0, 0, 0).validate());
-        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(0, false, 0, 0, 0, 0, false, 0, 400, 0, 0).validate());
+        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(17, false, 0, 0, 0, 0, false, 0, 0, 0, 0, false, 0, false, 0).validate());
+        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(0, false, 0, 50, 0, 0, false, 0, 0, 0, 0, false, 0, false, 0).validate());
+        assertThrows(IllegalArgumentException.class, () -> new HousingSettings(0, false, 0, 0, 0, 0, false, 0, 400, 0, 0, false, 0, false, 0).validate());
     }
 
     @Test

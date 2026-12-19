@@ -19,14 +19,23 @@ import java.nio.file.Path;
  * @param maxProficiencyPercent proficiency cap, 100-300
  * @param hungerMoralePenalty   morale lost per unpaid upkeep day
  * @param homelessMoralePenalty morale lost while homeless
+ * @param requireEntrance       air (or a door or fence gate) above the bed must connect to the open sky within 8 blocks
+ * @param hazardRadius          how far from the bed lava, fire, cactus or magma make it unsafe (1-8, default 2)
+ * @param personalTraits        enables age, loyalty, a favourite food and a short personal history per citizen
+ * @param lifespanDays          0 = off; otherwise citizens die of old age after about this many days (each 80-120% of it)
  */
 public record HousingSettings(int roofHeight, boolean requireEnclosure, int minInteriorAir, int checkIntervalTicks,
                               int fatigueDays, int fatiguedStepPercent,
                               boolean characteristics, int actionsPerProficiencyPercent, int maxProficiencyPercent,
-                              int hungerMoralePenalty, int homelessMoralePenalty) implements SettingsFile.Validated {
+                              int hungerMoralePenalty, int homelessMoralePenalty,
+                              boolean requireEntrance, int hazardRadius, boolean personalTraits, int lifespanDays) implements SettingsFile.Validated {
     public static final String FILE_NAME = "housing.json";
     static final int MAX_ROOF_HEIGHT = 16;
     static final int MAX_INTERIOR_AIR = 512;
+    static final int DEFAULT_HAZARD_RADIUS = 2;
+    static final int MAX_HAZARD_RADIUS = 8;
+    static final int MIN_LIFESPAN_DAYS = 5;
+    static final int MAX_LIFESPAN_DAYS = 100_000;
 
     public HousingSettings {
         if (checkIntervalTicks == 0) checkIntervalTicks = 600;
@@ -35,10 +44,11 @@ public record HousingSettings(int roofHeight, boolean requireEnclosure, int minI
         if (maxProficiencyPercent == 0) maxProficiencyPercent = 150;
         if (hungerMoralePenalty == 0) hungerMoralePenalty = 20;
         if (homelessMoralePenalty == 0) homelessMoralePenalty = 30;
+        if (hazardRadius == 0) hazardRadius = DEFAULT_HAZARD_RADIUS;
     }
 
     public static HousingSettings defaults() {
-        return new HousingSettings(0, false, 0, 0, 0, 0, false, 0, 0, 0, 0);
+        return new HousingSettings(0, false, 0, 0, 0, 0, false, 0, 0, 0, 0, false, 0, false, 0);
     }
 
     public static HousingSettings load(Path directory) {
@@ -56,10 +66,13 @@ public record HousingSettings(int roofHeight, boolean requireEnclosure, int minI
         require(maxProficiencyPercent >= 100 && maxProficiencyPercent <= 300, "maxProficiencyPercent must be 100-300");
         require(hungerMoralePenalty >= 1 && hungerMoralePenalty <= 100, "hungerMoralePenalty must be 1-100");
         require(homelessMoralePenalty >= 1 && homelessMoralePenalty <= 100, "homelessMoralePenalty must be 1-100");
+        require(hazardRadius >= 1 && hazardRadius <= MAX_HAZARD_RADIUS, "hazardRadius must be 1-" + MAX_HAZARD_RADIUS);
+        require(lifespanDays == 0 || (lifespanDays >= MIN_LIFESPAN_DAYS && lifespanDays <= MAX_LIFESPAN_DAYS),
+            "lifespanDays must be 0 (off) or " + MIN_LIFESPAN_DAYS + "-" + MAX_LIFESPAN_DAYS);
     }
 
     BedRequirements requirements(int minimumLight, boolean safety) {
-        return new BedRequirements(minimumLight, safety, roofHeight, requireEnclosure, minInteriorAir);
+        return new BedRequirements(minimumLight, safety, roofHeight, requireEnclosure, minInteriorAir, requireEntrance, hazardRadius);
     }
 
     private static void require(boolean condition, String message) {

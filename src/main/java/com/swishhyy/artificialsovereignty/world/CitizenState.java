@@ -49,6 +49,14 @@ public final class CitizenState {
     public transient String portalDeparture;
     public transient Long portalBlock;
 
+    /** Game time a running fish primitive's bite arrives; rerolled when the action restarts. */
+    public transient Long fishingUntil;
+    /** Optional characteristics (housing.json); null or -1 while disabled and in older saves. */
+    public long bornDay = -1;
+    public Integer loyalty;
+    public String favouriteFood;
+    public java.util.List<String> history;
+
     public void assign(String template) {
         assign(template, null);
     }
