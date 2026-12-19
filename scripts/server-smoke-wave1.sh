@@ -172,7 +172,9 @@ try:
                    f"fill {kx-6} {ky+2} {kz-6} {kx-2} {ky+4} {kz-2} minecraft:oak_leaves[distance=1,persistent=false]",
                    f"fill {kx-4} {ky} {kz-4} {kx-4} {ky+3} {kz-4} minecraft:oak_log",
                    f"setblock {kx+2} {ky} {kz-3} minecraft:stonecutter",
-                   f"summon minecraft:cow {kx-2} {ky} {kz+2}", f"summon minecraft:cow {kx-1} {ky} {kz+2}",
+                   # A small pen keeps the pair together, as on a real farm, while earlier steps run.
+                   f"fill {kx-4} {ky} {kz+1} {kx+1} {ky} {kz+4} minecraft:oak_fence outline",
+                   f"summon minecraft:cow {kx-2} {ky} {kz+2}", f"summon minecraft:cow {kx-1} {ky} {kz+3}",
                    f"summon minecraft:sheep {kx+3} {ky} {kz} {{NoAI:1b}}"]:
         print(command(action))
     assert count("@e[type=minecraft:cow]") == 2 and count("@e[type=minecraft:sheep]") == 1

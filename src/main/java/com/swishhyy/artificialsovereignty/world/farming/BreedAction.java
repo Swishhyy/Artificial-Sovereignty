@@ -31,7 +31,11 @@ public final class BreedAction implements WorldAction {
             context.report().accept("breed needs two adult " + species.getDescription().getString() + " ready to breed nearby.");
             return Outcome.FAILURE;
         }
-        Animal target = eligible.getFirst();
+        // Feed the partner closest to an animal already in love (love lasts only 30 s and partners must be
+        // close), otherwise the animal closest to the actor; a stable choice avoids zig-zagging between targets.
+        Animal anchor = herd.stream().filter(Animal::isInLove).findFirst().orElse(null);
+        Animal target = eligible.stream().min(java.util.Comparator.comparingDouble(
+            animal -> anchor != null ? animal.distanceToSqr(anchor) : context.actor().distanceToSqr(animal))).orElseThrow();
         SimpleContainer inventory = context.actor().getInventory();
         int foodSlot = -1;
         int food = 0;
