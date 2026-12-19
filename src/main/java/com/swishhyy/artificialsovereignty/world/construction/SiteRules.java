@@ -93,7 +93,8 @@ final class SiteRules {
         if (!Sites.inClaim(kingdom, context.config(), pos.getX(), pos.getZ()))
             throw new IllegalArgumentException("Project " + id + " reaches " + pos.getX() + "," + pos.getZ() + ", outside your claim and outposts");
         String holder = reserved.get(pos.asLong());
-        if (holder != null) throw new IllegalArgumentException("Project " + id + " would build over " + holder + " at " + pos.toShortString());
+        // A revised or extended project may keep cells it already occupies, such as a bed placed in it that is now in use.
+        if (holder != null && !occupied.getOrDefault(id, Set.of()).contains(pos.asLong())) throw new IllegalArgumentException("Project " + id + " would build over " + holder + " at " + pos.toShortString());
         for (var other : occupied.entrySet())
             if (!other.getKey().equals(id) && other.getValue().contains(pos.asLong()))
                 throw new IllegalArgumentException("Project " + id + " overlaps project " + other.getKey() + " at " + pos.toShortString());

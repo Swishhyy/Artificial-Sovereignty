@@ -13,8 +13,9 @@ import java.util.Map;
 
 /**
  * demolish_project: takes down a project the King ordered demolished, highest block first, with real
- * drops for the held tool. Only positions holding the design's block are broken. Once none is left it
- * removes the project's scaffolding and then the project itself.
+ * drops for the held tool. Only positions holding the design's block are broken. Blocks site work may
+ * not break (containers, unbreakable or protected blocks) are left standing and reported. Once nothing
+ * breakable is left it removes the project's scaffolding and then the project itself.
  */
 public final class DemolishProjectAction implements WorldAction {
     @Override
@@ -25,11 +26,14 @@ public final class DemolishProjectAction implements WorldAction {
             return fail(context, "Project " + project.id + " is not ordered demolished; the King orders it with projects.demolish.");
         ServerLevel level = context.level();
         boolean unloaded = false;
+        int kept = 0;
         Target highest = null;
         for (Target target : project.targets()) {
-            if (!GatheringSupport.loaded(level, ProjectSurvey.pos(target))) unloaded = true;
-            else if (ProjectSurvey.isPlaced(level, target)
-                && (highest == null || Comparator.comparingInt(Target::y).thenComparingInt(Target::index).compare(target, highest) > 0))
+            BlockPos pos = ProjectSurvey.pos(target);
+            if (!GatheringSupport.loaded(level, pos)) unloaded = true;
+            else if (!ProjectSurvey.isPlaced(level, target)) continue;
+            else if (!SiteMining.mineable(context, pos)) kept++;
+            else if (highest == null || Comparator.comparingInt(Target::y).thenComparingInt(Target::index).compare(target, highest) > 0)
                 highest = target;
         }
         if (highest != null) {
@@ -40,7 +44,8 @@ public final class DemolishProjectAction implements WorldAction {
         Outcome scaffold = ScaffoldWork.dismantle(context, project);
         if (scaffold != Outcome.SUCCESS) return scaffold;
         context.kingdom().construction.projects.remove(project.id);
-        context.report().accept("Project " + project.id + " is demolished and removed.");
+        context.report().accept("Project " + project.id + " is demolished and removed"
+            + (kept == 0 ? "." : "; " + kept + " blocks site work may not break (containers or protected blocks) were left standing."));
         return Outcome.SUCCESS;
     }
 

@@ -771,9 +771,10 @@ public final class SovereigntyGame {
     }
 
     private boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) {
+        if (state.claimEstablished && state.kingDimension.equals(dimension(level))
+            && com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ())) return true;
         return state.claimEstablished && state.kingDimension.equals(dimension(level))
-            && (Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()))
-            || com.swishhyy.artificialsovereignty.construction.ConstructionRecords.inOutpost(state.construction, position.getX(), position.getZ()));
+            && Government.contains(state.centerX, state.centerZ, position.getX(), position.getZ(), Math.min(state.government.radius, config.world().maxClaimRadius()));
     }
 
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position) {

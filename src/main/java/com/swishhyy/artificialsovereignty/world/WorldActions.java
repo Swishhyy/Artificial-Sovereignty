@@ -431,7 +431,9 @@ final class WorldActions {
     }
 
     private Outcome build(Map<String, String> args) {
-        Blueprint blueprint = com.swishhyy.artificialsovereignty.world.construction.Sites.buildDesign(blueprints, args, report);
+        Blueprint blueprint = blueprints.get(args.get("blueprint"));
+        if (blueprint == null) return Outcome.FAILURE;
+        blueprint = com.swishhyy.artificialsovereignty.world.construction.Sites.buildDesign(blueprints, args, report);
         if (blueprint == null) return Outcome.FAILURE;
         BlockPos anchor = position(args);
         if (citizen.blueprintIndex >= blueprint.blocks().size()) { citizen.blueprintIndex = 0; return Outcome.SUCCESS; }

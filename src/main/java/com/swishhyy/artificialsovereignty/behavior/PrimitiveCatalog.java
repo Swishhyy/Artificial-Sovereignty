@@ -98,9 +98,10 @@ public final class PrimitiveCatalog {
             + "  high positions (capped per project by the server) and mines it again once the project is complete.");
         add("prepare_site", "project ID, optional fill=<full block item>. Mines blocks standing in the design's positions and\n"
             + "  wrong blocks in its columns (real drops; needs a suitable tool), then fills empty foundation columns under the lowest\n"
-            + "  layer from carried fill blocks, one block per step. Succeeds when the site is clear and supported.");
+            + "  layer (every column for path projects) from carried fill blocks, one block per step. Beds and containers are left.\n"
+            + "  Succeeds when the site is clear (and, with fill, supported); without fill it reports the gaps left.");
         add("demolish_project", "project ID of a project ordered demolished (projects.demolish). Mines its placed blocks top-down\n"
-            + "  into inventory (real drops), removes its scaffolding, then removes the project. Succeeds when nothing is left.");
+            + "  into inventory (real drops; containers are left standing), removes its scaffolding, then removes the project.");
         add("operate", "x,y,z or remembered position of a lever, button, trapdoor, fence gate or door; operation=toggle,\n"
             + "  on, off or press (buttons). Hand-operated components only (not iron doors/trapdoors). Needs edit rights there.");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");

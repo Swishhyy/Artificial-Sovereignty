@@ -77,7 +77,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
 
-A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
+A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Blueprints may also declare params and include other blueprints as parts (see [CONSTRUCTION.md](CONSTRUCTION.md#parameters-parts-scale-and-substitution)). Example:
 
 ```json
 {"id":"wall","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"},{"x":0,"y":1,"z":0,"item":"oak_planks"}]}
@@ -176,7 +176,7 @@ A King may request its own saved designs with `{"knowledge":["template:harvester
 
 After `find_block`, use optional string offsets `dx`, `dy` and `dz` (each from -16 to 16) relative to the remembered block. Explicit x,y,z coordinates take priority. A worker can now till soil then plant directly on that same position with `interact` operations plant_wheat, plant_carrot, plant_potato or plant_beetroot.
 
-Use `place_block` with a door or bed item and optional cardinal `facing`; `facing` also turns stairs, furnaces and other blocks with a horizontal facing. Hand-operated doors support `interact` with open or close. Both halves must be editable.
+Use `place_block` with a door or bed item and optional cardinal `facing`; `facing` also turns stairs, furnaces and other blocks with a horizontal facing. Hand-operated doors support `interact` with open or close. Both halves must be editable. Construction projects also place doors and beds, and `operate` toggles levers, buttons, trapdoors and fence gates.
 
 Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action; `attack`, `shoot`, `guard` and `patrol` only choose targets they can see within 24 blocks. Permissions are checked during pursuit and on every blow or shot. Squads, war declarations and combat details are in [WARFARE.md](WARFARE.md).
 

@@ -30,18 +30,21 @@ public final class ProjectSurvey {
 
     /**
      * Site analysis for the King: the ground height range under the footprint (highest solid non-design
-     * block within GROUND_PROBE of each column's lowest design block) and how many columns have nothing
-     * solid directly under their lowest block. Skipped while any column is unloaded.
+     * block within GROUND_PROBE of each column's lowest design block) and how many foundation columns
+     * (the lowest layer, or every column of a path) have nothing solid under them. Skipped while any column is unloaded.
      */
     public static void analyzeGround(ServerLevel level, ConstructionProject project) {
         Set<Long> design = new HashSet<>();
         for (Target target : project.targets()) design.add(pos(target).asLong());
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE, gaps = 0;
-        for (var column : project.footprint().entrySet()) {
+        var footprint = project.footprint();
+        int lowestLayer = footprint.values().stream().mapToInt(Integer::intValue).min().orElse(0);
+        for (var column : footprint.entrySet()) {
             int x = (int) (column.getKey() >> 32), z = (int) (long) column.getKey(), bottom = column.getValue();
             BlockPos below = new BlockPos(x, bottom - 1, z);
             if (!GatheringSupport.loaded(level, below)) return;
-            if (!solid(level, below)) gaps++;
+            // Counted where prepare_site fills: the lowest layer of a building, every column of a path.
+            if (!solid(level, below) && !design.contains(below.asLong()) && (project.path != null || bottom == lowestLayer)) gaps++;
             int ground = bottom - GROUND_PROBE;
             for (int y = bottom + GROUND_PROBE; y > bottom - GROUND_PROBE; y--) {
                 BlockPos cell = new BlockPos(x, y - 1, z);
