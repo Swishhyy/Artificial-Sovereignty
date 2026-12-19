@@ -73,6 +73,8 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
+| scout | optional radius 8–24; counts foreign citizens, armed ones and players in line of sight; see [DIPLOMACY.md](DIPLOMACY.md#reconnaissance) |
+| pay_tribute | treaty=<proposer>:<id>; beside the recipient King, hands over this period's owed items; see [DIPLOMACY.md](DIPLOMACY.md#tribute) |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 
@@ -157,7 +159,7 @@ Each kingdom keeps three bounded records, shown to its King at review (`reputati
   - `"response":"wanted","wantedDays":1-30` marks the player as wanted until that day. It is a record only: it grants no attack rights (hostility still needs a `hostile` stance and server permission).
   - Optional `"severity":1-5` (default 1) is stored with each offense.
   - `{"justice":{"pardon":["Name or UUID"],"clear":["Name or UUID"]}}`: pardon lifts wanted status and owed fines; clear erases the criminal record. Reputation facts are never erased.
-- **Treaties**: `{"treaties":{"propose":[{"id":"pact_1","with":"king_2","terms":"...","expiresDay":40}],"accept":["king_1:pact_1"],"reject":[...],"break":[...]}}`. Treaty keys are `proposer:id`. A proposal reaches the other King as correspondence and becomes active only when that King accepts. Unanswered proposals lapse after seven days; active treaties end after `expiresDay` (checked once per game day). Either party may break an active treaty, which is recorded in both kingdoms' history. The mod never enforces terms. In `messenger` mode, proposals and answers need the two Kings within four blocks of each other; a break is always recorded. Each book holds 32 treaties (ended ones are dropped first) and at most three unanswered proposals per pair of Kings.
+- **Treaties**: `{"treaties":{"propose":[{"id":"pact_1","with":"king_2","terms":"...","expiresDay":40}],"accept":["king_1:pact_1"],"reject":[...],"break":[...]}}`. Treaty keys are `proposer:id`. A proposal reaches the other King as correspondence and becomes active only when that King accepts. Unanswered proposals lapse after seven days; active treaties end after `expiresDay` (checked once per game day). Either party may break an active treaty, which is recorded in both kingdoms' history. The free-text terms are never enforced; optional typed terms sent in the `foreign` field are checked by the server (see [DIPLOMACY.md](DIPLOMACY.md)). In `messenger` mode, proposals and answers need the two Kings within four blocks of each other; a break is always recorded. Each book holds 32 treaties (ended ones are dropped first) and at most three unanswered proposals per pair of Kings.
 
 Players can also `@king_1 donate` near the King to give the plain (component-free) item stack in their main hand.
 
