@@ -36,6 +36,16 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
                 context.client().setScreenAndShow(new SovereigntyScreen());
         });
         ClientPlayNetworking.registerGlobalReceiver(AppearancePayload.TYPE, (payload, context) -> AppearanceBook.accept(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.swishhyy.artificialsovereignty.network.KingdomViewPayload.TYPE, (payload, context) -> {
+            com.swishhyy.artificialsovereignty.players.PlayerView view;
+            try {
+                view = com.swishhyy.artificialsovereignty.players.PlayerView.fromJson(payload.json());
+            } catch (RuntimeException malformed) {
+                ArtificialSovereignty.LOGGER.warn("Ignoring a malformed kingdom view from the server", malformed);
+                return;
+            }
+            if (view != null && view.sections() != null) context.client().setScreenAndShow(new KingdomScreen(view));
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             AppearanceBook.clear();
             CitizenAppearance.clear();

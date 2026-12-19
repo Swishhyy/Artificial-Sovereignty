@@ -18,9 +18,11 @@ public final class ForeignAffairs {
     public static final int MAX_REPORTS = 16;
     public static final int MAX_CONTACTS = 64;
 
+    public static final int MAX_NOTED = 64;
+
     /** Treaty key (proposer:id) to its typed terms, held by both parties. */
     public Map<String, TreatyTerms> terms = new LinkedHashMap<>();
-    /** "treatyKey|payer" to that obligation's payments, held by both parties. */
+    /** "treatyKey|payer" to that obligation's payments, kept by the proposer only (one authoritative ledger). */
     public Map<String, TributeLedger> tribute = new LinkedHashMap<>();
     /** "king:<id>", "player:<name>" or "player:<uuid>" this kingdom refuses to trade or contract with. */
     public List<String> sanctions = new ArrayList<>();
@@ -34,6 +36,48 @@ public final class ForeignAffairs {
     public List<String> meetings = new ArrayList<>();
     /** Last game day the daily treaty checks ran for this kingdom. */
     public long checkedDay = -1;
+    /** Lasting conditions already reported as violations ("treatyKey|what|party"), so they are reported once. */
+    public List<String> noted = new ArrayList<>();
+
+    public static final int RENDERED_LOG = 6;
+
+    /**
+     * For the King: typed terms with each obligation's payments (kept by the treaty's proposer, found
+     * through {@code affairsOf}), sanctions, ambassadors, contacts, violations and meetings.
+     */
+    public String render(String self, long day, java.util.function.Function<String, ForeignAffairs> affairsOf) {
+        StringBuilder text = new StringBuilder();
+        terms.forEach((key, clause) -> {
+            text.append(key).append(" ").append(clause.summary());
+            String proposer = key.substring(0, key.indexOf(':'));
+            ForeignAffairs records = proposer.equals(self) ? this : affairsOf.apply(proposer);
+            if (records != null)
+                for (var entry : records.tribute.entrySet())
+                    if (entry.getKey().startsWith(key + "|"))
+                        text.append(" [").append(entry.getKey().substring(key.length() + 1)).append(": ").append(entry.getValue()).append("]");
+            text.append("; ");
+        });
+        if (!sanctions.isEmpty()) text.append("your sanctions: ").append(sanctions).append("; ");
+        if (!ambassadors.isEmpty()) text.append("your ambassadors: ").append(ambassadors).append("; ");
+        if (!contacts.isEmpty()) {
+            text.append("last contact:");
+            contacts.forEach((king, last) -> text.append(" ").append(king).append(" ").append(day - last).append("d ago"));
+            text.append("; ");
+        }
+        if (!violations.isEmpty()) text.append("violations: ").append(tail(violations)).append("; ");
+        if (!meetings.isEmpty()) text.append("meetings: ").append(tail(meetings)).append("; ");
+        return text.toString();
+    }
+
+    public String reconnaissance(long day) {
+        StringBuilder text = new StringBuilder();
+        reconnaissance.forEach((king, report) -> text.append(king).append(": ").append(report.summary(day)).append("; "));
+        return text.toString();
+    }
+
+    private static List<String> tail(List<String> lines) {
+        return lines.subList(Math.max(0, lines.size() - RENDERED_LOG), lines.size());
+    }
 
     public boolean sanctioned(String subject) {
         return sanctions.contains(subject);
@@ -62,6 +106,21 @@ public final class ForeignAffairs {
 
     public void meeting(long day, String text) {
         log(meetings, day, text);
+    }
+
+    /** True the first time this condition is noted; later calls return false until it is forgotten. */
+    public boolean noteOnce(String condition) {
+        if (noted.contains(condition)) return false;
+        noted.add(condition);
+        while (noted.size() > MAX_NOTED) noted.removeFirst();
+        return true;
+    }
+
+    /** Drops typed terms, payments and notes of a treaty that ended. */
+    public void forget(String treatyKey) {
+        terms.remove(treatyKey);
+        tribute.keySet().removeIf(key -> key.startsWith(treatyKey + "|"));
+        noted.removeIf(condition -> condition.startsWith(treatyKey + "|"));
     }
 
     public TributeLedger ledger(String treatyKey, String payer) {

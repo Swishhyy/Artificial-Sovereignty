@@ -65,13 +65,31 @@ public final class Agreements {
         return agreement;
     }
 
-    /** The King ends an agreement it no longer wants; ending is not breaking. */
-    public Agreement end(String id, long day) {
+    /** Ends an agreement by "king" or "player"; ending is not breaking. */
+    public Agreement end(String id, String party, long day) {
         Agreement agreement = agreements.get(id);
         if (agreement == null || agreement.status != Status.ACTIVE)
-            throw new IllegalArgumentException("players.end: " + id + " is not an active agreement");
-        close(agreement, Status.ENDED, "king", day);
+            throw new IllegalArgumentException(id + " is not an active agreement");
+        close(agreement, Status.ENDED, party, day);
         return agreement;
+    }
+
+    public Agreements copy() {
+        Agreements copy = new Agreements();
+        agreements.forEach((id, agreement) -> {
+            Agreement clone = new Agreement();
+            clone.id = agreement.id;
+            clone.player = agreement.player;
+            clone.name = agreement.name;
+            clone.kind = agreement.kind;
+            clone.since = agreement.since;
+            clone.status = agreement.status;
+            clone.endedBy = agreement.endedBy;
+            clone.endedDay = agreement.endedDay;
+            copy.agreements.put(id, clone);
+        });
+        copy.next = next;
+        return copy;
     }
 
     /** Marks the player's active agreement broken by "player" or "king"; returns it, or null when none was active. */

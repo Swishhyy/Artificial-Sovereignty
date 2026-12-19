@@ -31,6 +31,8 @@ public final class PlayerCounter {
         if (!PlayerSettings.active().allowContracts()) return Outcome.refused("Contracts are disabled on this server.");
         Contract contract = kingdom.contracts == null ? null : kingdom.contracts.open(contractId, day);
         if (contract == null) return Outcome.refused("No open contract " + contractId + ". See /kingdom info for open contracts.");
+        if (contract.type().tracked())
+            return Outcome.refused("Contract " + contractId + " is not a delivery: \"accept " + contractId + "\", do the work, then \"claim " + contractId + "\".");
         if (king == null) return Outcome.refused("Approach a friendly King (within 4 blocks) to deliver.");
         Exchange exchange = contract.exchange();
         try {
@@ -46,7 +48,7 @@ public final class PlayerCounter {
         Contract completed = kingdom.contracts().complete(contractId, day);
         String name = player.getName().getString();
         return new Outcome("Contract " + contractId + " completed. Delivered " + contract.deliver() + ", received " + contract.reward() + ".",
-            "traded", "contract " + contractId, "contract", name + " completed contract " + contractId + ": delivered "
+            "contract_fulfilled", contractId + " deliver", "contract", name + " completed contract " + contractId + ": delivered "
             + contract.deliver() + ", received " + contract.reward() + "; completions " + completed.completions()
             + (completed.maxCompletions() == null ? "" : "/" + completed.maxCompletions()));
     }

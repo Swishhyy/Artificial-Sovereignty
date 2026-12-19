@@ -25,6 +25,8 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.memory.RecallField());
         register(new com.swishhyy.artificialsovereignty.identity.IdentityField());
         register(new com.swishhyy.artificialsovereignty.players.ContractsField());
+        register(new com.swishhyy.artificialsovereignty.players.PlayersField());
+        register(new com.swishhyy.artificialsovereignty.diplomacy.ForeignField());
     }
 
     private DecisionFields() {}

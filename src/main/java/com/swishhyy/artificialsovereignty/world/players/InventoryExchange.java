@@ -47,6 +47,17 @@ public final class InventoryExchange {
         return moved;
     }
 
+    /** Moves exactly these plain items from one container to another, all or nothing. */
+    public static boolean move(Container from, Container to, Map<String, Integer> items) {
+        List<ItemStack> fromBefore = snapshot(from), toBefore = snapshot(to);
+        boolean moved = takeAll(from, items) && putAll(to, items);
+        if (!moved) {
+            restore(from, fromBefore);
+            restore(to, toBefore);
+        }
+        return moved;
+    }
+
     private static boolean takeAll(Container source, Map<String, Integer> items) {
         for (var entry : items.entrySet())
             if (!PhysicalInventory.take(source, item(entry.getKey()), entry.getValue())) return false;

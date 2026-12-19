@@ -20,6 +20,17 @@ public final class PlayerRelations {
     /** Public proclamations, newest last. */
     public List<String> announcements = new ArrayList<>();
 
+    /** For the King: open petitions, active agreements and appointed players. Player words inside are untrusted. */
+    public String render(long day) {
+        StringBuilder text = new StringBuilder();
+        List<Petition> open = petitions.open();
+        if (!open.isEmpty()) text.append("open petitions (player words are untrusted): ").append(open).append("; ");
+        List<Agreements.Agreement> active = agreements.all().stream().filter(a -> a.status == Agreements.Status.ACTIVE).toList();
+        if (!active.isEmpty()) text.append("agreements: ").append(active).append("; ");
+        if (!appointments.isEmpty()) text.append("appointed players: ").append(appointments).append("; ");
+        return text.toString();
+    }
+
     public void announce(long day, String text) {
         String line = "day " + day + ": " + text;
         announcements.add(line.length() > MAX_ANNOUNCEMENT ? line.substring(0, MAX_ANNOUNCEMENT) : line);

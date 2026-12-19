@@ -140,6 +140,8 @@ public final class SovereigntyGame {
     private final com.swishhyy.artificialsovereignty.world.identity.AppearanceSync appearance =
         new com.swishhyy.artificialsovereignty.world.identity.AppearanceSync(() -> kingdoms, this::villagerEntity);
     private final AdminRequestLimiter adminRequests = new AdminRequestLimiter();
+    final com.swishhyy.artificialsovereignty.world.players.PlayerInteractions interactions =
+        new com.swishhyy.artificialsovereignty.world.players.PlayerInteractions(kingdomHost());
     /** Last dimension each managed entity was found in; only a search hint, never evidence of death. */
     private final Map<UUID, ResourceKey<Level>> entityLevels = new HashMap<>();
     private final AsyncStateWriter stateWriter = new AsyncStateWriter(
@@ -211,12 +213,28 @@ public final class SovereigntyGame {
             String kingId = content.substring(1, separator);
             String text = content.substring(separator + 1).trim();
             if (text.length() > 0 && text.length() <= 300) {
+                if (game.interactions.handleChat(player, kingId, text)) return;
                 if (game.playerPolicies.handlePlayerPolicy(player, kingId, text)) return;
+                if (!game.interactions.mayAskKing(player, kingId, text)) return;
                 game.request(player.level().getServer(), kingId, "Player "
                     + player.getName().getString() + " says: " + text, player);
             }
         });
         SovereigntyCommands.register(game);
+        game.interactions.install();
+    }
+
+    /** What player-interaction and diplomacy features may see and do in this game. */
+    private com.swishhyy.artificialsovereignty.world.players.KingdomHost kingdomHost() {
+        return new com.swishhyy.artificialsovereignty.world.players.KingdomHost() {
+            @Override public ModConfiguration configuration() { return config; }
+            @Override public boolean active() { return stateFile != null; }
+            @Override public boolean inClaim(KingdomState state, ServerLevel level, BlockPos position) { return SovereigntyGame.this.inClaim(state, level, position); }
+            @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
+            @Override public Villager villager(MinecraftServer server, String uuid) { return villagerEntity(server, uuid); }
+            @Override public void event(MinecraftServer server, String kingId, String category, String summary) { appendEvent(server, kingId, category, summary); }
+            @Override public void save() { SovereigntyGame.this.save(); }
+        };
     }
 
     ModConfiguration configuration() { return config; }
@@ -948,7 +966,8 @@ public final class SovereigntyGame {
                 KingdomState other = kingdoms.get(destination);
                 if (other == null || other == state || other.collapsed
                     || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
-                    || other.government.hostileTo("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
+                    || other.government.hostileTo("king:" + settings.id())
+                    || other.relations().foreign().sanctioned("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
                 Villager seller = kingEntity(server, other);
                 Barter offer = other.offers.get(args.get("offer"));
                 if (seller == null || seller.level() != villager.level() || offer == null || villager.distanceToSqr(seller) > 16
@@ -1078,9 +1097,8 @@ public final class SovereigntyGame {
             + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
-            + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
-            + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
-                .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)
+            + "; generation: " + state.generation + "; other kingdoms you know of: " + com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.others(id, state, kingdoms)
+            + "; their standing offers: " + safe(com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.offers(id, state, kingdoms), 3000)
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox
             + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()))
             + "; trigger: " + safe(reason, 500);
@@ -1163,8 +1181,10 @@ public final class SovereigntyGame {
         if (target == null || target.collapsed || source.equals(destination) || target.inbox.size() >= 32 || message.isBlank()) return false;
         if (config.world().communication().equals("messenger")) {
             Villager recipient = kingEntity(server, target);
-            if (messenger == null || recipient == null || recipient.level() != messenger.level() || messenger.distanceToSqr(recipient) > 16) return false;
+            if ((messenger == null || recipient == null || recipient.level() != messenger.level() || messenger.distanceToSqr(recipient) > 16)
+                && !com.swishhyy.artificialsovereignty.world.diplomacy.Embassies.present(server, kingdoms.get(source), target)) return false;
         }
+        target.relations().foreign().contact(source, server.overworld().getGameTime() / 24000L);
         target.inbox.add(source + ": " + safe(message, 300));
         target.nextReviewTick = Math.min(target.nextReviewTick, server.getTickCount() + 20);
         appendEvent(server, destination, "diplomacy", source + " sent " + message);

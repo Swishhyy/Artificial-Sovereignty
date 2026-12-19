@@ -102,6 +102,10 @@ public final class PrimitiveCatalog {
             + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
         add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
             + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
+        add("scout", "optional radius 8-24 (default 24). Counts foreign citizens, armed ones and players in line of sight, notes a foreign\n"
+            + "  King in sight and, inside a foreign claim, containers and beds within 8 blocks. Dated reports appear under reconnaissance.");
+        add("pay_tribute", "treaty=<proposer>:<id>. Beside the recipient King, hands over this period's items your kingdom owes under\n"
+            + "  that treaty's typed terms from the actor's own inventory; records the payment. Succeeds if already paid this period.");
     }
 
     private PrimitiveCatalog() {}
