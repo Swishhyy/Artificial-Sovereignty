@@ -56,8 +56,11 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
-| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
-| build_project / repair_project | project ID; places (or re-places) a project's missing blocks with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270, mirror none/x/z, scale 1-3, params and substitute; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| build_project / repair_project | project ID, optional scaffold item; places (or re-places) a project's missing blocks lowest first with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| prepare_site | project ID, optional fill item; clears wrong blocks from the footprint and fills foundation gaps (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
+| demolish_project | project ID of a project ordered demolished; mines it top-down with real drops, then removes it |
+| operate | lever, button, wooden trapdoor, fence gate or door position; operation toggle/on/off, or press for buttons |
 | haul | from, to (storage or project:ID), item, count 1–64; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
 | inventory_storage | name; counts a registered storage's real contents |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
