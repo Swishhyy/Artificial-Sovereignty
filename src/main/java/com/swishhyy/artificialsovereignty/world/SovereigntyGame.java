@@ -209,7 +209,8 @@ public final class SovereigntyGame {
             int x = player.blockPosition().getX() + offset;
             int z = player.blockPosition().getZ() + 4;
             int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            Villager villager = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(level, new BlockPos(x, y, z), EntitySpawnReason.COMMAND);
+            Entity spawnedKing = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(level, new BlockPos(x, y, z), EntitySpawnReason.COMMAND);
+            Villager villager = spawnedKing instanceof Villager candidate ? candidate : null;
             if (villager == null) {
                 ArtificialSovereignty.LOGGER.warn("Could not spawn King {}", settings.id());
                 continue;
@@ -346,7 +347,8 @@ public final class SovereigntyGame {
         if (total >= config.limits().maxTotalVillagers()) return false;
         BlockPos bed = availableBed(king, state);
         if (bed == null || !consumeBread(king, config.rules().recruitmentBread())) return false;
-        Villager worker = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn(king.level(), bed.above(), EntitySpawnReason.COMMAND);
+        Entity spawnedWorker = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getValue(net.minecraft.resources.Identifier.withDefaultNamespace("villager")).spawn((ServerLevel) king.level(), bed.above(), EntitySpawnReason.COMMAND);
+        Villager worker = spawnedWorker instanceof Villager candidate ? candidate : null;
         if (worker == null) {
             // Refunding in the physical inventory avoids creating resources from nowhere.
             king.getInventory().addItem(new ItemStack(Items.BREAD, config.rules().recruitmentBread()));
