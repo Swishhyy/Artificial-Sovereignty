@@ -266,6 +266,8 @@ class AdminConfigWave3Test {
         var columns = graph.nodes().stream().collect(java.util.stream.Collectors.toMap(TemplateGraph.Node::id, TemplateGraph.Node::column));
         assertEquals(Map.of("find", 0, "harvest", 1, "rest", 1, "orphan", 2), columns);
         assertEquals(3, graph.columns());
+        assertEquals(4, graph.totalStates());
+        assertEquals(4, TemplateGraph.of(rows.subList(0, 3)).totalStates(), "a partial page still knows the template's size");
         assertTrue(graph.edges().contains(new TemplateGraph.Edge("rest", "success", "STOP")));
     }
 

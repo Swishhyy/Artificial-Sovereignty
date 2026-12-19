@@ -57,7 +57,10 @@ class AdminPanelTest {
                 "inventory", "{minecraft:bread=3}");
         }
         @Override public Map<String, String> civilization(String kingId) { return Map.of("food", "bread 3"); }
-        @Override public ProviderSettings providerSettings() { return ProviderSettings.defaults(); }
+        @Override public ProviderSettings providerSettings() {
+            var fallback = new ProviderSettings.ProviderReference("cli", "m", null, SECRET_ENV, List.of("/usr/bin/tool", CLI_ARG));
+            return new ProviderSettings(null, null, null, null, null, null, Map.of("north", new ProviderSettings.KingPolicy(5, 0, fallback)));
+        }
         @Override public boolean environmentVariableSet(String name) { return true; }
         @Override public long providerDay() { return 0; }
         @Override public SuccessionSettings succession(String kingId) { return SuccessionSettings.defaults(); }

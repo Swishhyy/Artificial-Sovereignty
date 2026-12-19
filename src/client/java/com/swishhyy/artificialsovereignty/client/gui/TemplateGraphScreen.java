@@ -54,8 +54,7 @@ public final class TemplateGraphScreen extends Screen {
         this.parent = parent;
         this.graph = TemplateGraph.of(view.rows());
         int shown = graph.nodes().size();
-        int states = Math.max(0, view.total() - 1);
-        this.note = shown < states ? "Showing " + shown + " of " + states + " states; the rest did not fit one page." : "";
+        this.note = shown < graph.totalStates() ? "Showing " + shown + " of " + graph.totalStates() + " states; the rest did not fit one packet." : "";
     }
 
     @Override protected void init() {

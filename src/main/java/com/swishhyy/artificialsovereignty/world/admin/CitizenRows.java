@@ -1,5 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.admin;
 
+import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
+import com.swishhyy.artificialsovereignty.identity.NameTags;
 import com.swishhyy.artificialsovereignty.management.Department;
 import com.swishhyy.artificialsovereignty.management.Management;
 import com.swishhyy.artificialsovereignty.network.AdminView.Row;
@@ -19,11 +21,12 @@ final class CitizenRows {
 
     private CitizenRows() {}
 
-    static Row row(CitizenState citizen, KingdomState kingdom, AdminWorld world) {
+    static Row row(String kingId, CitizenState citizen, KingdomState kingdom, AdminWorld world) {
         Map<String, String> entity = world.citizenEntity(citizen.uuid);
         Management management = kingdom.management();
         var fields = new LinkedHashMap<String, String>();
-        fields.put("name", entity == null ? UNLOADED : entity.getOrDefault("name", ""));
+        fields.put("name", NameTags.citizen(kingId, kingdom.identity, citizen.title, citizen.uuid));
+        fields.put("appearance", AppearanceRole.of(false, citizen.title).name().toLowerCase(java.util.Locale.ROOT));
         fields.put("title", citizen.title);
         fields.put("rank", rank(management, citizen.uuid));
         String department = management.departmentOf(citizen.uuid);
@@ -35,6 +38,7 @@ final class CitizenRows {
         var task = management.heldBy(citizen.uuid);
         if (task != null) fields.put("task", task.id);
         if (entity != null) {
+            fields.put("position", entity.getOrDefault("position", ""));
             fields.put("health", entity.getOrDefault("health", ""));
             fields.put("equipment", entity.getOrDefault("equipment", ""));
         }

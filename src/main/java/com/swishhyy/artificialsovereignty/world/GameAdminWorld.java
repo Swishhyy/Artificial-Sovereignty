@@ -58,7 +58,6 @@ final class GameAdminWorld implements AdminWorld {
         Villager villager = game.villagerEntity(server, uuid);
         if (villager == null) return null;
         var facts = new LinkedHashMap<String, String>();
-        facts.put("name", villager.getName().getString());
         facts.put("health", String.format(Locale.ROOT, "%.1f/%.1f", villager.getHealth(), villager.getMaxHealth()));
         facts.put("equipment", equipment(villager));
         facts.put("inventory", WorldActions.describe(villager.getInventory()));

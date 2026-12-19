@@ -13,7 +13,7 @@ import java.util.Map;
  * {@link TemplateInspector#EDGES}) becomes a node, placed in the column of its breadth-first distance
  * from the first state (the initial one), and states nothing reaches go in a final column.
  */
-public record TemplateGraph(List<Node> nodes, List<Edge> edges, int columns) {
+public record TemplateGraph(List<Node> nodes, List<Edge> edges, int columns, int totalStates) {
     public record Node(String id, String title, int column, int slot, Map<String, String> fields) {}
 
     /** An outgoing edge; {@code label} is success, failure, timeout or whenN. */
@@ -33,7 +33,20 @@ public record TemplateGraph(List<Node> nodes, List<Edge> edges, int columns) {
             nodes.add(new Node(row.id(), row.title(), column, slots.merge(column, 1, Integer::sum) - 1, row.fields()));
         }
         int columns = nodes.stream().mapToInt(Node::column).max().orElse(-1) + 1;
-        return new TemplateGraph(List.copyOf(nodes), List.copyOf(edges), columns);
+        return new TemplateGraph(List.copyOf(nodes), List.copyOf(edges), columns, totalStates(rows, nodes.size()));
+    }
+
+    /** The template's state count from the overview row, or the states received when it is missing. */
+    private static int totalStates(List<Row> rows, int received) {
+        for (Row row : rows)
+            if (row.id().equals(TemplateInspector.OVERVIEW_ID)) {
+                try {
+                    return Math.max(received, Integer.parseInt(row.fields().getOrDefault(TemplateInspector.STATES, "")));
+                } catch (NumberFormatException missing) {
+                    return received;
+                }
+            }
+        return received;
     }
 
     /** Parses "label:target, label:target" as written by {@link TemplateInspector}. */

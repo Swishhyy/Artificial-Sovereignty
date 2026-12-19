@@ -49,7 +49,7 @@ public final class AdminSnapshotBuilder {
             case CITIZENS -> {
                 List<CitizenState> workers = kingdom == null ? List.of() : kingdom.workers;
                 List<Row> rows = AdminPages.slice(workers, query.offset(), ROWS_PER_PAGE).stream()
-                    .map(c -> CitizenRows.row(c, kingdom, world)).toList();
+                    .map(c -> CitizenRows.row(king, c, kingdom, world)).toList();
                 return view(query, king, kingIds, workers.size(), rows, categories, settings);
             }
             case JOURNAL -> {

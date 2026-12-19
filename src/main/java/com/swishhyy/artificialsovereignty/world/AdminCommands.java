@@ -100,6 +100,7 @@ final class AdminCommands {
     }
 
     private static int dimension(SovereigntyGame game, CommandSourceStack source, String dimension, boolean allow) {
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)) return 0;
         var allowed = new ArrayList<>(WorldAccessSettings.active().allowedDimensions());
         if (allow && !allowed.contains(dimension)) allowed.add(dimension);
         if (!allow) {

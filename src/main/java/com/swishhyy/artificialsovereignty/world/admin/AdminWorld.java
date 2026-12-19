@@ -24,7 +24,7 @@ public interface AdminWorld {
     String performanceReport();
 
     /**
-     * Facts read from a loaded villager (name, health, equipment, inventory), or null when it is not
+     * Facts read from a loaded villager (position, health, equipment, inventory), or null when it is not
      * loaded, which never means it died.
      */
     Map<String, String> citizenEntity(String uuid);

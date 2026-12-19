@@ -25,6 +25,8 @@ public final class TemplateInspector {
     /** Row field holding the outgoing edges as {@code label:target} pairs, which the client draws. */
     public static final String EDGES = "next";
     public static final String OVERVIEW_ID = "";
+    /** Overview field holding the template's total number of states. */
+    public static final String STATES = "states";
     static final String NOT_RUNNING = "not running";
 
     private TemplateInspector() {}
@@ -49,7 +51,7 @@ public final class TemplateInspector {
         var fields = new LinkedHashMap<String, String>();
         fields.put("live version", Integer.toString(kingdom.templateHistory().current(machine.id())));
         fields.put("initial state", machine.initialState());
-        fields.put("states", Integer.toString(machine.states().size()));
+        fields.put(STATES, Integer.toString(machine.states().size()));
         fields.put("workers by state", active.isEmpty() ? "none assigned" : active.toString());
         fields.put("report", report == null ? "no report yet" : report.summary());
         fields.put("validation", diagnostics(machine, order));
