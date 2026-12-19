@@ -18,7 +18,7 @@ public enum EventImportance {
     private static final Set<String> ROUTINE_CATEGORIES = Set.of(
         "observation", "action_failure", "behavior_notice", "behavior_finished", "behavior_stopped",
         "decision", "decision_correction", "damage", "territory_activity", "visitor", "shortage",
-        "tax", "donation", "llm_error", "template", "assignment_skipped");
+        "tax", "donation", "llm_error", "template", "assignment_skipped", "king_message");
 
     public static EventImportance of(String category) {
         if (category == null) return NOTABLE;

@@ -294,6 +294,7 @@ final class SovereigntyScreen extends Screen {
                 rows.add(new AdminView.Row(scope.getKey(), scope.getKey(), scope.getValue() == null ? Map.of() : scope.getValue(), Map.of()));
         }
         if (rows.isEmpty()) list.message("Nothing to show.");
+        else if (tab == AdminPage.JOURNAL) list.showConsole(rows, font);
         else list.show(rows);
         if (view.total() > 0 && tab != AdminPage.SETTINGS)
             statusLine = "Rows " + (view.offset() + 1) + "-" + (view.offset() + view.rows().size()) + " of " + view.total()
