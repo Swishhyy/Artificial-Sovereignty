@@ -149,5 +149,11 @@ public final class KingdomState {
     public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy() {
         if (economy == null) economy = new com.swishhyy.artificialsovereignty.economy.EconomyRecords();
         return economy;
+    /** Facts the kingdom looked up; null in saves made before the ledger existed. */
+    public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger;
+
+    public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger() {
+        if (knowledgeLedger == null) knowledgeLedger = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger();
+        return knowledgeLedger;
     }
 }

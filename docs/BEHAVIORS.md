@@ -44,7 +44,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | transfer_items | target=king/chest, direction=take/give, item, count; chest position optional |
 | equip / unequip | item for equip; empty hand required |
 | stonecut | item (input) and output; stonecutter within 3 blocks; live stonecutting recipes, one input per step |
-| smith | base, template, addition; smithing table within 3 blocks; live smithing recipes, plain inputs only |
+| smith | base, template, addition; smithing table within 3 blocks; live smithing recipes on real carried stacks (upgrades keep enchantments and damage, trims apply) |
+| anvil, grindstone, enchant, brew, fill_bottle, loom, cartography, compost, campfire, collect_experience | station work with real items and the citizen's stored experience; see [CRAFTING.md](CRAFTING.md) |
+| equip_offhand / unequip_offhand / raise_shield | off-hand item (shield, torch, totem); raise_shield blocks with the off-hand shield for 1–120 steps |
 | equip_armor / unequip_armor | item for equip_armor; optional slot=head/chest/legs/feet for unequip_armor (default all) |
 | eat / sleep | optional item (default bread): eat one carried food (bread and server-listed upkeep foods also end hunger); or travel to assigned bed and sleep |
 | attack | optional name; one melee blow at the nearest visible permitted target within 24 blocks, with the held weapon's real damage and cooldown (see [WARFARE.md](WARFARE.md)) |
@@ -135,7 +137,7 @@ Target a nearby furnace, smoker or blast furnace and use `furnace` with `operati
 
 ## Workstations and armor
 
-`stonecut` and `smith` require the station within three blocks of the citizen (walk there first with `find_block` and `move_to`). Both look up the server's live recipe manager, so data packs and mods apply, consume real carried inputs and store the result only if it fits. They handle plain stacks only: a damaged or enchanted base cannot be upgraded and armor trims (whose result carries components) are refused.
+`stonecut` and `smith` require the station within three blocks of the citizen (walk there first with `find_block` and `move_to`). Both look up the server's live recipe manager, so data packs and mods apply, consume real carried inputs and store the result only if it fits. `stonecut` handles plain stacks only. `smith` takes one real stack per input slot, so a netherite upgrade keeps the base's enchantments, damage and name, and armor trims apply; when both a plain and a modified copy of the base are carried, the plain one is used. The other stations (anvil, grindstone, enchanting table, brewing stand, loom, cartography table, composter, campfire) are described in [CRAFTING.md](CRAFTING.md).
 
 `equip_armor` moves one carried piece into its empty armor slot and marks that slot to always drop on death, so worn armor is not lost with the citizen. Armor attributes apply through vanilla equipment handling. Whether villager armor renders on clients is untested; the vanilla villager model has no armor layer, so it most likely does not show.
 
@@ -147,6 +149,17 @@ The `knowledge` decision field accepts prefixed queries answered from live game 
 - `uses:ITEM`: recipes that consume the item, as station and output.
 - `tool:BLOCK`: hardness, whether a correct tool is needed for drops, and the tools that harvest it (or speed it up), ordered by speed.
 - `workstation:ITEM`: which stations produce the item.
+- `requires:ITEM`: a multi-stage plan down to raw materials, steps in dependency order (`station: Nx -> M item from ...`), ignoring stock. Recipes that only pack or unpack the item (ingot from block) are used only when nothing else makes it; cycles and plans deeper than six stages stop at a raw requirement.
+- `craftable:ITEM`: the same plan against what the kingdom legitimately knows it has: the King's carried items plus the last counted contents of registered storage (stale counts are used as they are). It says `craftable now` or lists the missing raw items, and which stock it would use. The first four recipes and ingredient alternatives are tried against the stock, so held birch logs yield a birch-plank path; a `missing` answer still shows only one path and does not prove the item cannot be made another way. Citizens' inventories are not included.
+- `block:ID`: hardness, blast resistance, tool requirement, light, friction, flammability, random ticking, item form, one sampled by-hand drop at the King's position and tags.
+- `item:ID`: stack size, durability, food, tool speed, wear slot, shield, enchantable, anvil repair material, brewing fuel and tags.
+- `food:ITEM`: hunger and saturation from the item's food component.
+- `animal:ENTITY` / `mob:ENTITY`: category (hostile, passive, ...), size, fire immunity, base health, attack, armor and speed, and breeding food from the `<entity>_food` item tag.
+- `biome:ID`: temperature, precipitation and tags. `structure:ID`: type, biomes and placement step (never a location). `dimension:ID`: sky, ceiling, fixed time, height range and coordinate scale of a loaded dimension.
+- `enchantment:ID`: description, maximum level, table cost, anvil cost, applicable items, incompatibilities, curse and whether the table offers it.
+- `brewing:POTION` or `brewing:ITEM`: the server's brewing recipes that make or use a potion, or that use an item as reagent.
+
+Every successful answer is also kept in the kingdom's knowledge ledger and shown as `known facts` (see [MEMORY.md](MEMORY.md)). Answers never reveal where anything is in the world.
 
 Special recipes (dyeing, map copying, trims) are not listed. An invalid or unknown ID returns a short reason in the notes instead of rejecting the decision.
 

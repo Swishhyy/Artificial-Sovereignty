@@ -30,6 +30,9 @@ public final class KingPrompt {
             Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.
             Query template:ID or blueprint:ID to recall a design. Notes share a 5000 character budget.
             Live game data: recipe:ITEM (how it is made), uses:ITEM (recipes consuming it), tool:BLOCK (hardness, harvesting tools), workstation:ITEM.
+            Also requires:ITEM (multi-stage plan to raw materials), craftable:ITEM (that plan against your carried items and counted storage),
+            block:ID, item:ID, food:ITEM, animal:ENTITY, mob:ENTITY, biome:ID, enchantment:ID, brewing:ITEM_OR_POTION, structure:ID, dimension:ID.
+            Answers are kept as known facts; relevant knowledge for recent failures, shortages, missing materials and new finds arrives unasked.
             Reports aggregate completed actions across all users of a template. Waiting does not count.
             Replacing a template with a changed graph starts a new revision and restarts its actors.
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure

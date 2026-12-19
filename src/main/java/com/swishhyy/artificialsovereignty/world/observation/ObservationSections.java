@@ -64,6 +64,12 @@ public final class ObservationSections {
         register("injured", com.swishhyy.artificialsovereignty.world.housing.InjurySection.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.housing.InjurySection::render);
         register("alarm", 200, context -> context.kingdom().housing().renderAlarm(context.server().overworld().getGameTime()));
+        register("known facts", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_KNOWN_FACTS,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::knownFacts);
+        register("relevant knowledge", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_RELEVANT,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::relevant);
+        register("equipment", com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation.MAX_EQUIPMENT,
+            com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeObservation::equipment);
     }
 
     private ObservationSections() {}

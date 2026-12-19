@@ -36,7 +36,7 @@ public final class PrimitiveCatalog {
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
         add("stonecut", "item (input ID) and output ID at a stonecutter within 3 blocks; consumes one input per step, live stonecutting recipes.");
         add("smith", "base, template and addition item IDs at a smithing table within 3 blocks; live smithing recipes.\n"
-            + "  Plain (undamaged, unenchanted) inputs only; armor trims are not supported.");
+            + "  Uses real carried stacks: upgrades keep damage and enchantments; trims apply (template, armor, material).");
         add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
         add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");
         add("interact", "operation=till, plant_wheat, plant_potato, plant_carrot, plant_beetroot, open or close.\n"
@@ -145,6 +145,26 @@ public final class PrimitiveCatalog {
         add("treat", "item (food, potion or golden apple carried), optional citizen=<UUID> else nearest injured member within\n"
             + "  radius 1-16; gives it to them with vanilla effects plus food healing. See the injured observation.");
         add("alarm", "operation=raise (reason, minutes 1-10) or clear; every citizen sees it with check_condition condition=alarm.");
+        add("anvil", "item (carried) plus addition (repair material, same item or enchanted book) and/or name=<text> at an anvil within 3 blocks;\n"
+            + "  vanilla repair/combine/rename costs in levels from the worker's experience (cap 39), may damage the anvil. Needs edit rights.");
+        add("grindstone", "item at a grindstone within 3 blocks; removes non-curse enchantments and drops their experience as orbs.\n"
+            + "  combine=true merges two carried copies of a damaged item (+5% durability).");
+        add("enchant", "item (unenchanted enchantable, or book) and option 1-3 (default 3) at an enchanting table within 3 blocks;\n"
+            + "  bookshelves set power; spends option lapis_lazuli and option levels, needs the rolled cost in levels. Result is random.");
+        add("collect_experience", "optional radius 1-8 (default 4). Absorbs nearby experience orbs into the worker's store (max level 40).\n"
+            + "  Orbs come from mining ores, furnace collection, grindstones and fights.");
+        add("brew", "operation=bottle (item potion/splash_potion/lingering_potion, optional potion=water|awkward|...), ingredient,\n"
+            + "  fuel (item, e.g. blaze_powder) or collect, at a brewing stand within 3 blocks. One item per step; vanilla brew time.\n"
+            + "  Collect waits while the ingredient still brews a bottle, then takes all bottles.");
+        add("fill_bottle", "fills one carried glass_bottle into a water bottle from a water source within 3 blocks.");
+        add("loom", "banner, dye and pattern (banner pattern ID such as stripe_top) at a loom within 3 blocks; adds one layer (max 6).\n"
+            + "  Patterns like creeper or globe need the carried banner pattern item, which is kept.");
+        add("cartography", "operation=clone (+map), extend (+paper) or lock (+glass_pane) on a carried filled_map at a cartography table within 3 blocks.");
+        add("compost", "operation=fill (item, compostable) or collect at a composter within 3 blocks; collect pops bone meal for collect_items.");
+        add("campfire", "item (raw food) onto a lit campfire within 3 blocks; it cooks and drops beside the fire for collect_items.");
+        add("equip_offhand", "item ID; moves one carried item (shield, torch, totem) into the empty off hand.");
+        add("unequip_offhand", "returns the off-hand item to inventory.");
+        add("raise_shield", "optional steps 1-120 (default 20). Holds the off-hand shield up so vanilla blocking applies, then lowers it.");
     }
 
     private PrimitiveCatalog() {}

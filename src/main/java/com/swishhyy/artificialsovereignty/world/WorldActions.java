@@ -360,7 +360,7 @@ final class WorldActions {
 
     /**
      * Advanced crafting uses Minecraft's live recipe manager (including data packs).
-     * The King supplies a 2x2 or 3x3 row-major grid; special component recipes are rejected.
+     * The King supplies a 2x2 or 3x3 row-major grid; real stacks (damaged, enchanted, potions) are used and remainders returned.
      */
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
@@ -393,6 +393,7 @@ final class WorldActions {
         if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
         return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
             actor.getInventory()), ingredients, output.getItem(), output.getCount()) ? Outcome.SUCCESS : Outcome.FAILURE;
+        return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
     }
 
     private Outcome furnace(Map<String, String> args) {
@@ -401,7 +402,15 @@ final class WorldActions {
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
-        return FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        Outcome outcome = FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        // As when a player takes furnace output, the stored smelting experience pops as real orbs for collect_experience.
+        if (outcome == Outcome.SUCCESS && "collect".equals(args.get("operation"))
+            && furnace instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity cooking) {
+            cooking.getRecipesToAwardAndPopExperience(level, actor.position());
+            // Popping does not clear the bank (only the player award does), so clear it or every collect pops it again.
+            ((com.swishhyy.artificialsovereignty.mixin.FurnaceRecipesUsedAccessor) cooking).sovereignty$recipesUsed().clear();
+        }
+        return outcome;
     }
 
     private Outcome transfer(Map<String, String> args) {
