@@ -20,6 +20,7 @@ final class CitizenState {
     public transient int actionTicks;
     public transient String currentAction;
     public transient long lastObservation;
+    public transient long lastOutcomeTick = -10000;
 
     void assign(String template) {
         this.template = template;

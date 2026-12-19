@@ -57,6 +57,23 @@ public final class KingDecision {
                 for (var law : gov.getAsJsonObject("laws").entrySet())
                     if (!law.getKey().matches("[a-zA-Z0-9_-]{1,40}")) throw new IllegalArgumentException("Invalid law id");
             }
+            if (gov.has("taxBread")) {
+                var tax = gov.get("taxBread");
+                if (!tax.isJsonPrimitive() || !tax.getAsJsonPrimitive().isNumber() || tax.getAsInt() < 0 || tax.getAsInt() > 64)
+                    throw new IllegalArgumentException("Tax must be 0–64 bread");
+            }
+            if (gov.has("enforcement")) {
+                var enforcement = gov.getAsJsonObject("enforcement");
+                if (enforcement.size() > 32) throw new IllegalArgumentException("Too many enforcement rules");
+                for (var rule : enforcement.entrySet()) {
+                    var entry = rule.getValue().getAsJsonObject();
+                    if (!Government.EVENTS.contains(entry.get("event").getAsString()) ||
+                        !Government.RESPONSES.contains(entry.get("response").getAsString()))
+                        throw new IllegalArgumentException("Invalid enforcement rule");
+                    if (entry.has("membersExempt") && !entry.getAsJsonPrimitive("membersExempt").isBoolean())
+                        throw new IllegalArgumentException("Invalid member exemption");
+                }
+            }
             if (gov.has("offices")) validateMap(gov.getAsJsonObject("offices"), 32, 200);
             if (gov.has("relationships")) {
                 validateMap(gov.getAsJsonObject("relationships"), 128, 32);

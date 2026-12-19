@@ -25,7 +25,14 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     public record ProtectedArea(String dimension, int x, int z, int radius) {}
 
     public record WorldRules(boolean allowWorldEdits, int maxClaimRadius, boolean inheritHistory,
-                             boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas) {
+                             boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas, String membershipMode) {
+        public WorldRules {
+            if (membershipMode == null) membershipMode = "invitation";
+        }
+        public WorldRules(boolean allowWorldEdits, int maxClaimRadius, boolean inheritHistory,
+                          boolean automaticSpawn, String communication, List<ProtectedArea> protectedAreas) {
+            this(allowWorldEdits, maxClaimRadius, inheritHistory, automaticSpawn, communication, protectedAreas, "invitation");
+        }
         public static WorldRules defaults() {
             return new WorldRules(true, 64, true, true, "instant", List.of());
         }
@@ -47,7 +54,16 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     public record King(String id, boolean enabled, String provider, String model,
                        String endpoint, String apiKeyEnvironmentVariable,
                        List<String> cliCommand, int startingVillagers, int startingBread,
-                       String deathPolicy) {}
+                       String deathPolicy, java.util.Map<String, Integer> startingItems, int starterBeds) {
+        public King {
+            if (startingItems == null) startingItems = java.util.Map.of();
+        }
+        public King(String id, boolean enabled, String provider, String model, String endpoint, String apiKeyEnvironmentVariable,
+                    List<String> cliCommand, int startingVillagers, int startingBread, String deathPolicy) {
+            this(id, enabled, provider, model, endpoint, apiKeyEnvironmentVariable, cliCommand,
+                startingVillagers, startingBread, deathPolicy, java.util.Map.of(), 0);
+        }
+    }
 
     public static ModConfiguration defaults() {
         return new ModConfiguration(
@@ -99,10 +115,34 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
                 field.equals("provider") ? value : k.provider, field.equals("model") ? value : k.model,
                 field.equals("endpoint") ? value : k.endpoint, k.apiKeyEnvironmentVariable,
                 k.cliCommand, k.startingVillagers, k.startingBread,
-                field.equals("deathPolicy") ? value : k.deathPolicy));
+                field.equals("deathPolicy") ? value : k.deathPolicy, k.startingItems, k.starterBeds));
         }
         if (!found) throw new IllegalArgumentException("Unknown King");
         var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
+        validate(next);
+        return next;
+    }
+
+    public ModConfiguration addKing(String id) {
+        var updated = new java.util.ArrayList<>(kings);
+        if (updated.size() >= 64) throw new IllegalArgumentException("King configuration limit");
+        updated.add(new King(id, false, "ollama", "llama3.2", "http://127.0.0.1:11434",
+            "", List.of(), 1, 10, "succession"));
+        var next = new ModConfiguration(rules, limits, List.copyOf(updated), world);
+        validate(next);
+        return next;
+    }
+
+    public ModConfiguration editLimits(String field, String value) {
+        int n = Integer.parseInt(value);
+        var updated = new Limits(field.equals("maxTotalVillagers") ? n : limits.maxTotalVillagers,
+            field.equals("maxVillagersPerKing") ? n : limits.maxVillagersPerKing,
+            field.equals("maxRequestsPerMinute") ? n : limits.maxRequestsPerMinute,
+            field.equals("reviewIntervalDays") ? n : limits.reviewIntervalDays,
+            field.equals("maxBehaviorStepsPerTick") ? n : limits.maxBehaviorStepsPerTick);
+        if (!Set.of("maxTotalVillagers","maxVillagersPerKing","maxRequestsPerMinute","reviewIntervalDays",
+            "maxBehaviorStepsPerTick").contains(field)) throw new IllegalArgumentException("Unknown limit");
+        var next = new ModConfiguration(rules, updated, kings, world);
         validate(next);
         return next;
     }
@@ -125,6 +165,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         }
         if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256
                 || !Set.of("instant", "messenger").contains(config.world.communication)
+                || !Set.of("allow", "invitation", "deny").contains(config.world.membershipMode)
                 || config.world.protectedAreas == null || config.world.protectedAreas.size() > 256)
             throw new IllegalArgumentException("Invalid world settings");
         for (var area : config.world.protectedAreas)
@@ -143,6 +184,10 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
                     || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);
             }
+            if (king.starterBeds < 0 || king.starterBeds > 16 || king.startingItems.size() > 32
+                || king.startingItems.entrySet().stream().anyMatch(e -> e.getKey() == null || !e.getKey().matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
+                    || e.getValue() == null || e.getValue() < 1 || e.getValue() > 512))
+                throw new IllegalArgumentException("Invalid starting supplies for " + king.id);
             if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
                 throw new IllegalArgumentException("CLI Kings require a configured command");
             }

@@ -1,0 +1,86 @@
+package com.swishhyy.artificialsovereignty.world;
+
+import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.Items;
+
+/** Concrete player membership, opt-in tax and event-based local law enforcement. */
+final class PlayerPolicies {
+    private final SovereigntyGame game;
+    PlayerPolicies(SovereigntyGame game) { this.game = game; }
+
+    /** Player-initiated membership/payment messages, no model call or hidden item removal. */
+    boolean handlePlayerPolicy(ServerPlayer player, String id, String text) {
+        KingdomState state = game.kingdom(id);
+        if (state == null || state.collapsed) return false;
+        String name = player.getName().getString();
+        MinecraftServer server = player.level().getServer();
+        if (text.equalsIgnoreCase("leave")) {
+            state.members.remove(name);
+            game.appendEvent(server, id, "membership", name + " left the kingdom.");
+            player.sendSystemMessage(Component.literal("You left " + id + "."));
+            game.save();
+            return true;
+        }
+        if (text.equalsIgnoreCase("join")) {
+            if (!game.configuration().rules().allowPlayerJoining() || game.configuration().world().membershipMode().equals("deny")) {
+                player.sendSystemMessage(Component.literal("Player membership is disabled."));
+                return true;
+            }
+            if (game.configuration().world().membershipMode().equals("allow") || "invited".equals(state.members.get(name))) {
+                if (state.members.size() >= 128 && !state.members.containsKey(name)) return true;
+                state.members.put(name, "member");
+                game.appendEvent(server, id, "membership", name + " joined.");
+                player.sendSystemMessage(Component.literal("You joined " + id + "."));
+                game.save();
+                return true;
+            }
+            // In invitation mode, the King considers the player's request normally.
+            return false;
+        }
+        if (text.equalsIgnoreCase("pay tax")) {
+            Villager king = game.kingEntity(server, state);
+            int tax = state.government.taxBread;
+            if (!"member".equals(state.members.get(name)) || king == null || king.level() != player.level()
+                || player.distanceToSqr(king) > 16 || tax <= 0) {
+                player.sendSystemMessage(Component.literal("No payable tax here. Be a member and approach the King."));
+                return true;
+            }
+            long day = king.level().getGameTime() / 24000L;
+            if (state.taxPaidDay.getOrDefault(name, -1L) == day) {
+                player.sendSystemMessage(Component.literal("Tax already paid today."));
+                return true;
+            }
+            if (!PhysicalInventory.transfer(player.getInventory(), king.getInventory(), Items.BREAD, tax)) {
+                player.sendSystemMessage(Component.literal("Tax is " + tax + " bread; insufficient bread or King inventory full."));
+                return true;
+            }
+            state.taxPaidDay.put(name, day);
+            game.appendEvent(server, id, "tax", name + " voluntarily paid " + tax + " bread.");
+            player.sendSystemMessage(Component.literal("Paid " + tax + " bread to " + id + "."));
+            game.save();
+            return true;
+        }
+        return false;
+    }
+
+    void enforceLaw(MinecraftServer server, String id, KingdomState state, ServerPlayer player, String event) {
+        for (var entry : state.government.enforcement.entrySet()) {
+            var rule = entry.getValue();
+            String member = state.members.get(player.getName().getString());
+            if (!rule.event().equals(event) || (rule.membersExempt() && "member".equals(member))) continue;
+            String law = state.government.laws.get(entry.getKey());
+            if (law == null) continue;
+            if (!rule.response().equals("report")) player.sendSystemMessage(Component.literal("[" + id + "] Law: " + law));
+            if (rule.response().equals("hostile") && game.configuration().rules().allowPlayerHostility()) {
+                try { state.government.setRelationship("player:" + player.getName().getString(), "hostile"); }
+                catch (IllegalArgumentException ignored) { }
+            }
+            game.appendEvent(server, id, "law_event", player.getName().getString() + " triggered " + entry.getKey());
+        }
+    }
+
+}

@@ -22,7 +22,8 @@ public final class KingPrompt {
              "recruit":0,"recruitTemplate":"template ID",
              "government":{"name":"name","constitution":"principles","radius":32,
                "laws":{"id":"text, empty removes"},"relationships":{"player:Name":"neutral",
-               "king:king_id":"peaceful"},"offices":{"role":"description"}},
+               "king:king_id":"peaceful"},"offices":{"role":"description"},"taxBread":0,
+                "enforcement":{"law_id":{"event":"entry","response":"warn","membersExempt":true}}},
              "diplomacy":{"king_id":"message"},"membership":{"PlayerName":"invited"},
              "blueprint":{"id":"design","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"}]}}
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure
@@ -44,7 +45,11 @@ public final class KingPrompt {
             - equip: item ID, equips from inventory into empty main hand. unequip: return to inventory.
             - build: blueprint ID, x,y,z anchor or remembered block. Relative designs can have up to 256 distinct positions,
               x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.
-            Membership statuses: member, invited, denied, none. Server can disable player membership.
+            Membership statuses: member, invited, denied, none. Players explicitly join/leave via chat;
+            invited players can accept. Server can disable membership. Laws can have optional enforcement:
+            event=entry/block_break/harm, response=warn/report/hostile, membersExempt=true/false.
+            A hostile response changes the diplomatic stance, but only your state machines can execute combat.
+            taxBread (0–64) is a daily opt-in member payment using chat "pay tax" near the King.
             - eat: consume bread and recover; sleep: travel to assigned safe bed.
             - attack: optional target name; only permitted hostile targets; approaches and attacks in melee.
             - check_condition: condition=inventory (item,count), hungry, has_bed, or block (block ID and position).

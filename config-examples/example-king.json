@@ -8,5 +8,7 @@
   "cliCommand": [],
   "startingVillagers": 1,
   "startingBread": 10,
-  "deathPolicy": "succession"
+  "deathPolicy": "succession",
+  "startingItems": {},
+  "starterBeds": 0
 }
