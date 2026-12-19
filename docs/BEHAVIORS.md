@@ -58,8 +58,12 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z, optional rotation 0/90/180/270 and mirror none/x/z; one block at a time, actual inventory (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
 | build_project / repair_project | project ID; places (or re-places) a project's missing blocks with per-position reservations, fetching from the project's storage (see [CONSTRUCTION.md](CONSTRUCTION.md)) |
-| haul | from, to (storage or project:ID), item, count 1–64; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
+| haul | from, to (storage or project:ID), item, count 1–64, optional route; walks real items between registered storage (see [ECONOMY.md](ECONOMY.md#logistics)) |
 | inventory_storage | name; counts a registered storage's real contents |
+| deliver_request | optional id, optional route; hauls one load of an open material request (see [ECONOMY.md](ECONOMY.md#material-requests)) |
+| follow_route | route, optional reverse=true; walks a named transport route through loaded chunks |
+| collect_wages | optional storage; takes the actor's owed department wages from treasury storage (see [ECONOMY.md](ECONOMY.md#money-wages-and-budgets)) |
+| deliver_to_king | deal; makes one physical delivery of an accepted deal at the other King (see [ECONOMY.md](ECONOMY.md#deals-between-kings)) |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
 | travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |

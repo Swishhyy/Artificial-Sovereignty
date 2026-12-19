@@ -12,7 +12,7 @@ Kings can name real containers as storage, count what they hold, and have citize
 
 - Each name (lowercase `a-z0-9_-`, up to 32 characters) must point at a block entity that is a container (chest, barrel, shulker box, furnace and so on). It must be inside the King's claim, in the King's dimension, and in a loaded chunk when the decision is applied. Otherwise the whole decision is rejected with the reason.
 - `""` forgets a name. Forgetting an unknown name rejects the decision. At most 24 storages.
-- `category` is a free label for the King's own use.
+- `category` is a free label for the King's own use, except `treasury`, which marks government reserves (see [Money, wages and budgets](#money-wages-and-budgets)).
 - Re-registering a name at the same position keeps its counts and clears a DESTROYED flag. Moving it clears the counts.
 - A double chest is two containers. Only the half at the registered position is counted and used.
 
@@ -26,6 +26,23 @@ The `storage` observation section (1200 characters) shows:
 - "STALE" when counts are more than 2 days old;
 - "never counted";
 - "DESTROYED" when a citizen found the loaded position empty of any container.
+- free slots at the last count (capacity).
+
+### Logistics observation
+
+The `logistics` section (1800 characters) is built only from the kingdom's own records:
+- **shortages**: per item, what unfinished projects still miss plus open material requests to storages, minus the indexed totals;
+- **surplus**: the largest indexed stocks no project or request needs;
+- open material requests and named routes;
+- **indexed stock change by day**: a snapshot of indexed totals is kept for each of the last 8 days on which anything was counted, and the day-over-day change is shown. This mixes production, consumption, hauling to uncounted places and re-counts, and is labelled so;
+- each storage's in/out ledger (what citizens deposited and withdrew there, at most 32 items each);
+- the last 12 citizen transfers (who, what, where, which day).
+
+The `recipes for shortages` section (900 characters) shows the live crafting/smelting recipes for the four largest shortages, so the King can trace them back to raw materials. It does not plan a production chain.
+
+### Changes made outside logistics
+
+Citizens re-count a storage right after every transfer they make. When a citizen later opens it and the contents differ from that count, the difference (for example `bread -4, dirt +3`) is journaled as a `storage` event: it was made by a player, a hopper, a plain `transfer_items`, or theft. The mod cannot tell which, and does not accuse anyone.
 
 ### Reservations and hauling
 
@@ -47,13 +64,72 @@ Failures are reported to the King in recent events:
 - a storage was destroyed (it is then marked DESTROYED in the index);
 - the target is full. The report gives the remaining room, and the hauler keeps what it carries, so nothing is lost.
 
+### Material requests
+
+```json
+{"requests":{"stone_for_hall":{"item":"minecraft:cobblestone","count":128,"to":"project:hall","from":"quarry","priority":5},"old":""}}
+```
+
+- At most 16 open requests. `to` is a registered storage or `project:<id>`; `from` is an optional source storage; `priority` -100..100; `""` cancels. Unknown storages, projects or items reject the decision.
+- A citizen running `deliver_request` (optionally `id=<request>`, else the highest priority, then oldest) hauls one load of up to 64 with the same `haul` code: from `from`, or the counted storage in its dimension indexing the most of the item. A delivered load is added to the request; the request closes and is journaled once complete.
+- If the target project was cancelled, the next `deliver_request` on it closes the request and journals how much was delivered. Items already hauled stay where they are, and the hauler keeps what it carries; nothing is handed back automatically.
+
+### Transport routes
+
+```json
+{"routes":{"north_road":["farm","bridge","town"],"old":""}}
+```
+
+A route is 2–16 of the King's named places (see `places`), at most 8 routes. `follow_route route=north_road` walks it, optionally `reverse=true`, starting from the stop nearest the walker, with the same short loaded-chunk hops as `travel`. `haul` and `deliver_request` accept `route=<name>`: once loaded, a hauler whose target is more than 64 blocks away follows the route first, then walks to the target. Every stop must be in the walker's dimension and legs are bounded like `travel` (512 blocks).
+
 ### Limits
 
 - `haul` moves at most 64 items of one kind per action. It does not split a load across several storages or accept a partial delivery.
 - Storage positions must be within 64 blocks of the worker when the action starts. Use `travel` for longer trips.
 - Haulers carry items in their own villager inventory, so its capacity bounds each load.
 - There is no standalone `reserve_items` primitive. Reservations are made automatically by `haul` and by `build_project` fetches.
-- Not yet tested in game; only the reservation and index bookkeeping are unit-tested.
+- Reservations are transient and not tied to projects; cancelling a project does not release them early (they expire on their own).
+- Not yet tested in game; the reservation, index, history, request and ledger bookkeeping are unit-tested.
+
+## Money, wages and budgets
+
+```json
+{"economy":{"currency":{"name":"crown","item":"minecraft:gold_nugget"},
+  "wages":{"builders":{"item":"currency","count":2}},
+  "budgets":{"builders":{"minecraft:oak_planks":64}},
+  "embargo":["king:other","player:Name"]}}
+```
+
+Each key is optional and replaces only what it names.
+
+- **Currency** (needs `allowCurrencies`): a name for a real backing item. There is no virtual balance: one crown *is* one gold nugget in some inventory. In `requests`, `wages`, `budgets` and `deals`, the item `"currency"` resolves to the backing item. Standing `offers` take the backing item ID directly. Other Kings see each declared currency in their `economy` section. `""` withdraws it.
+- **Reserves**: storage registered with category `treasury`. The `economy` section shows what treasury storage held at its last counts.
+- **Wages**: daily pay per existing department (`""` ends it). Pay is owed from the day the wage was set; changing the amount keeps that date. A member running `collect_wages` (optionally `storage=<treasury>`, else the counted treasury in its dimension holding the most) walks there and takes whole days owed, at most `wageBackpayDays`. A short treasury pays the days it can; the shortfall is reported and journaled once per department per day. Wages are only paid when a citizen collects them in person; nothing is paid by a background task.
+- **Department budgets**: until any budget exists, treasury storage is open to every citizen. Once one exists, only budgeted departments may take budgeted items from treasury storage, up to the daily amount; the King himself and wage collection are exempt. The `economy` section shows what is left today. Budgets reset each game day and do not limit non-treasury storage.
+- **Embargo** (sanctions): the list replaces the previous one. Embargoed Kings cannot take this King's offers (and this King's citizens cannot take theirs), deals with them cannot be proposed, accepted or delivered, and embargoed players are refused with a message. No hostility is declared.
+
+## Deals between Kings
+
+```json
+{"deals":{"propose":{"grain_for_iron":{"to":"king_2","give":"minecraft:wheat","quantity":32,"receive":"minecraft:iron_ingot","price":4,"times":3,"everyDays":7}},
+  "accept":["king_2:their_id"],"reject":["king_2:other_id"],"cancel":["grain_for_iron"]}}
+```
+
+- A deal is a binding exchange: the proposer gives `quantity` of `give`, the other King gives `price` of `receive`. Either side may be omitted, which makes tribute or a gift. `times` (1–64) deliveries, `everyDays` (0–30) schedules one per period; 0 means all may be delivered at once.
+- Proposals live with the proposer (at most 12 open); the other King is journaled and reviews soon. It accepts or rejects by `proposer:id`. Negotiation is reject plus a new proposal. Unanswered proposals expire after `dealProposalDays`.
+- `deliver_to_king deal=<proposer:id>`: a carrier (caravan) from either side walks to the other King, which must be loaded within 48 blocks (use `travel` or `follow_route` first), and makes one all-or-nothing exchange between its own inventory and that King's. Both trade books and journals record it.
+- Missed scheduled deliveries are shown as `MISSED` in the `deals` section and journaled once each to both Kings as a `breach`. A late delivery clears the count. Cancelling an accepted deal breaks it, and the deal records who broke it. Consequences are up to the Kings.
+- Deals are refused under hostility or embargo, and when `allowDeals` is off.
+
+## Trade records
+
+Every taken offer (citizen or player) and deal delivery is recorded for both sides. The `trade` section (1500 characters) shows per-partner import and export totals (at most 16 partners), how often each of this King's offers was taken, the last 12 exchanges, and how often other Kings' offers were taken, as a public demand signal.
+
+### Limits
+
+- Deals are delivered only between loaded Kings in the same dimension; there is no off-screen caravan.
+- Nothing enforces a breached deal or unpaid wages beyond journaling; Kings decide what to do.
+- Not yet tested in game; parsing, scheduling, budgets, wages, trade books and persistence are unit-tested.
 
 ## Housing and population
 

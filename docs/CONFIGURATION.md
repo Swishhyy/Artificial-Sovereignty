@@ -23,6 +23,17 @@ Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the 
 
 Optional bed rules (roof, enclosure, interior air), the bed recheck interval, fatigue and citizen characteristics. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
 
+## Economy (`economy.json`)
+
+`config/artificial-sovereignty/economy.json` is optional and re-read by `/sovereignty reload`. Missing fields take their defaults.
+
+- `allowCurrencies` (true): Kings may declare a named currency backed by a real item.
+- `allowDeals` (true): Kings may propose, accept and deliver deals (trade contracts, tribute) with each other.
+- `wageBackpayDays` (7, 1–30): most days of unpaid wages one `collect_wages` can collect; older unpaid days are forgiven.
+- `dealProposalDays` (5, 1–30): days an unanswered deal proposal stays open.
+
+See [ECONOMY.md](ECONOMY.md#money-wages-and-budgets).
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.
