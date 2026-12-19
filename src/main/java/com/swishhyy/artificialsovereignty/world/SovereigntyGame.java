@@ -41,7 +41,13 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import com.swishhyy.artificialsovereignty.network.AdminSnapshot;
-import com.swishhyy.artificialsovereignty.network.AdminView;
+import com.swishhyy.artificialsovereignty.network.AdminRequest;
+import com.swishhyy.artificialsovereignty.world.admin.AdminPages;
+import com.swishhyy.artificialsovereignty.world.admin.AdminQuery;
+import com.swishhyy.artificialsovereignty.world.admin.AdminRequestLimiter;
+import com.swishhyy.artificialsovereignty.world.admin.AdminSnapshotBuilder;
+import com.swishhyy.artificialsovereignty.world.admin.AdminWorld;
+import net.minecraft.server.permissions.Permissions;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
@@ -132,6 +138,7 @@ public final class SovereigntyGame {
     private final Housing housing;
     private final com.swishhyy.artificialsovereignty.world.identity.AppearanceSync appearance =
         new com.swishhyy.artificialsovereignty.world.identity.AppearanceSync(() -> kingdoms, this::villagerEntity);
+    private final AdminRequestLimiter adminRequests = new AdminRequestLimiter();
     /** Last dimension each managed entity was found in; only a search hint, never evidence of death. */
     private final Map<UUID, ResourceKey<Level>> entityLevels = new HashMap<>();
     private final AsyncStateWriter stateWriter = new AsyncStateWriter(
@@ -154,6 +161,9 @@ public final class SovereigntyGame {
         PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.AppearancePayload.TYPE,
             com.swishhyy.artificialsovereignty.network.AppearancePayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(game.appearance::startTracking);
+        PayloadTypeRegistry.serverboundPlay().register(AdminRequest.TYPE, AdminRequest.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(AdminRequest.TYPE,
+            (payload, context) -> game.onAdminRequest(context.server(), context.player(), payload));
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             if (generated && game.config.world().automaticSpawn() && game.generatedSites.size() < 64) {
                 var center = chunk.getPos().getWorldPosition().offset(8, 0, 8);
@@ -170,6 +180,7 @@ public final class SovereigntyGame {
             game.performance.reset();
             game.generatedSites.clear();
             game.appearance.clear();
+            game.adminRequests.clear();
             game.stateFile = null;
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
@@ -177,6 +188,7 @@ public final class SovereigntyGame {
         ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
             String suffix = ":" + listener.player.getUUID();
             game.visits.keySet().removeIf(key -> key.endsWith(suffix));
+            game.adminRequests.forget(listener.player.getUUID());
         });
         ServerTickEvents.END_SERVER_TICK.register(game::onTick);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -288,40 +300,46 @@ public final class SovereigntyGame {
     }
 
     int panel(MinecraftServer server, ServerPlayer player) {
+        return panel(server, player, AdminQuery.OPENING);
+    }
+
+    private int panel(MinecraftServer server, ServerPlayer player, AdminQuery query) {
         if (!ServerPlayNetworking.canSend(player, AdminSnapshot.TYPE)) {
             player.sendSystemMessage(Component.literal(status()));
             return 1;
         }
-        var rows = new ArrayList<AdminView.KingRow>();
-        for (var settings : config.kings()) {
-            var state = kingdoms.get(settings.id());
-            Map<String, String> fields = new java.util.LinkedHashMap<>();
-            fields.put("provider", settings.provider());
-            fields.put("model", settings.model());
-            fields.put("endpoint", settings.endpoint() == null ? "" : settings.endpoint());
-            fields.put("deathPolicy", settings.deathPolicy());
-            fields.put("startingVillagers", Integer.toString(settings.startingVillagers()));
-            fields.put("startingBread", Integer.toString(settings.startingBread()));
-            fields.put("starterBeds", Integer.toString(settings.starterBeds()));
-            rows.add(new AdminView.KingRow(settings.id(), settings.enabled(), fields,
-                state == null ? "Not spawned" : safe(inspect(server, settings.id(), state), 1100)));
-            if (rows.size() >= 12) break;
-        }
-        Map<String, Map<String, String>> globals = new java.util.LinkedHashMap<>();
-        for (String scope : List.of("rules", "limits", "world")) {
-            Object source = switch (scope) {
-                case "rules" -> config.rules();
-                case "limits" -> config.limits();
-                default -> config.world();
-            };
-            var fields = new java.util.LinkedHashMap<String, String>();
-            for (var entry : GSON.toJsonTree(source).getAsJsonObject().entrySet())
-                if (entry.getValue().isJsonPrimitive()) fields.put(entry.getKey(), entry.getValue().getAsString());
-            globals.put(scope, fields);
-        }
-        var view = new AdminView(rows, safe(status(), 1200), globals);
-        ServerPlayNetworking.send(player, new AdminSnapshot(GSON.toJson(view)));
+        ServerPlayNetworking.send(player, new AdminSnapshot(AdminPages.toJson(AdminSnapshotBuilder.build(query, adminWorld(server)))));
         return 1;
+    }
+
+    /** A page request from an open panel; permission is re-checked on every request. */
+    private void onAdminRequest(MinecraftServer server, ServerPlayer player, AdminRequest request) {
+        if (!player.permissions().hasPermission(Permissions.COMMANDS_MODERATOR)
+            || !adminRequests.allow(player.getUUID(), server.getTickCount())) return;
+        AdminQuery query;
+        try {
+            query = AdminQuery.of(request.page(), request.king(), request.offset(), request.text(), request.category());
+        } catch (IllegalArgumentException invalid) {
+            player.sendSystemMessage(Component.literal("Panel request rejected: " + invalid.getMessage()));
+            return;
+        }
+        panel(server, player, query);
+    }
+
+    private AdminWorld adminWorld(MinecraftServer server) {
+        return new AdminWorld() {
+            @Override public ModConfiguration configuration() { return config; }
+            @Override public Map<String, KingdomState> kingdoms() { return SovereigntyGame.this.kingdoms(); }
+            @Override public int population() { return SovereigntyGame.this.population(); }
+            @Override public long[] serverTickNanos() { return server.getTickTimesNanos(); }
+            @Override public float tickRate() { return server.tickRateManager().tickrate(); }
+            @Override public String providerHealth(ModConfiguration.King king) { return providers.healthReport(king); }
+            @Override public String performanceReport() { return SovereigntyGame.this.performanceReport(server); }
+            @Override public String inventory(String uuid) {
+                Villager villager = villagerEntity(server, uuid);
+                return villager == null ? null : WorldActions.describe(villager.getInventory());
+            }
+        };
     }
 
     String status() {
