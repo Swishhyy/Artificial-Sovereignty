@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Layered event memory; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory;
+
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory() {
+        if (eventMemory == null) eventMemory = new com.swishhyy.artificialsovereignty.memory.KingdomMemory();
+        return eventMemory;
+    }
 }

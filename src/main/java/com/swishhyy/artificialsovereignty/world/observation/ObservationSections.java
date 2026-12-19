@@ -25,6 +25,8 @@ public final class ObservationSections {
         register("food", 600, FoodSection::render);
         register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
+        register("recalled events", com.swishhyy.artificialsovereignty.memory.KingdomMemory.MAX_RECALL_NOTE,
+            context -> context.kingdom().eventMemory().recallNote());
     }
 
     private ObservationSections() {}

@@ -1052,7 +1052,7 @@ public final class SovereigntyGame {
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
             + "; activity by day: " + state.chronicle.recent(1200)
-            + "; recent events: " + state.history + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
+            + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
             + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
@@ -1144,14 +1144,16 @@ public final class SovereigntyGame {
 
     void appendEvent(MinecraftServer server, String id, String category, String summary) {
         KingdomState state = kingdoms.get(id);
+        long day = server.overworld().getGameTime() / 24000L;
         if (state != null) {
-            state.chronicle.add(server.overworld().getGameTime() / 24000L, category);
-            String updated = (state.history == null ? "" : state.history) + "\n" + category + ": " + safe(summary, 500);
-            state.history = updated.substring(Math.max(0, updated.length() - 4000));
+            state.chronicle.add(day, category);
+            // Succession bumps the generation before its event, so the first event of a new reign resets memory.
+            state.eventMemory().onSuccession(state.generation, config.world().inheritHistory(), java.time.Instant.now());
+            state.eventMemory().record(day, category, summary);
         }
         if (stateFile == null) return;
         try {
-            new EventJournal(stateFile.getParent().resolve("as-events"), id).append(id, category, summary);
+            new EventJournal(stateFile.getParent().resolve(EventJournal.DIRECTORY), id).append(id, day, category, summary);
         } catch (IOException exception) {
             ArtificialSovereignty.LOGGER.warn("Cannot write King journal", exception);
         }
