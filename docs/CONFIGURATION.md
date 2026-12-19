@@ -23,6 +23,10 @@ Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the 
 
 Optional bed rules (roof, enclosure, interior air), the bed recheck interval, fatigue and citizen characteristics. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
 
+## Warfare (`warfare.json`) and succession (`succession.json`)
+
+`warfare.json` controls friendly fire, war destruction, plunder, prisoners and territory transfer; destruction and plunder are off by default. See [WARFARE.md](WARFARE.md#warfarejson). `succession.json` controls succession modes, successor models, instability, reserved King slots, secession, mergers and re-founding; everything that can split or merge kingdoms is off by default. See [GOVERNMENT.md](GOVERNMENT.md#successionjson). Both are re-read by `/sovereignty reload`.
+
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.
