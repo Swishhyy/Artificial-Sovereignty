@@ -88,6 +88,14 @@ public final class SovereigntyGame {
         return state != null && !state.collapsed && active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
     }
 
+    /** King ID whose established claim contains the position, for observations made by an entity standing there. */
+    public static String claimOwnerAt(ServerLevel level, BlockPos position) {
+        if (active == null) return null;
+        for (var entry : active.kingdoms.entrySet())
+            if (!entry.getValue().collapsed && active.inClaim(entry.getValue(), level, position)) return entry.getKey();
+        return null;
+    }
+
     private void indexEntities() {
         managed.clear();
         for (var entry : kingdoms.entrySet()) {

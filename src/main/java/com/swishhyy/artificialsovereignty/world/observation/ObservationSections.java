@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.world.observation;
 
+import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -19,6 +20,7 @@ public final class ObservationSections {
         register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(6, 2));
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
+        register("geography", 1500, context -> GeographyMemory.of(context.kingdom()).render(context.day()));
     }
 
     private ObservationSections() {}

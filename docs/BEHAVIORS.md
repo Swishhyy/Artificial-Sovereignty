@@ -51,6 +51,9 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
 | set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
+| travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
+| explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
+| retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 
@@ -141,3 +144,25 @@ Guards can branch on `check_condition` with health_below (health threshold) or h
 The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
 
 A proposed government is validated against a copy of the existing laws before changes take effect. A rule referencing a missing law invalidates the proposal. A blank office description removes that office. Tax rates and claim radii must be whole numbers.
+
+## Travel, exploration and geography
+
+`travel` crosses distances beyond vanilla pathfinding by walking hops of 8–24 blocks toward the destination. If the citizen gets no closer for 8 attempts, it tries headings 40, 80 and 120 degrees to either side, and fails once every heading has failed without progress or after 900 attempts. Each hop ends on the surface of its column (the highest motion-blocking block, ignoring leaves). That column must be loaded with entities ticking, and the feet, head and floor there must not be lava, fire, cactus, magma or a similar hazard. The destination gets the same check once its chunk is loaded. Falls along the way are limited by vanilla pathfinding, which keeps calm villagers to drops of at most 3 blocks. Progress resets the runtime's 130-attempt cap, so a long journey is bounded by travel's own timeout.
+
+Limits:
+
+- Travel ignores a place's `y` and ends on the surface of the target column. Use `move_to x,y,z` for the last few blocks into a building or cave.
+- Because it aims at the surface, travel is wrong under roofs, and in the Nether it aims for the roof.
+- Villagers do not load chunks, and the mod never force-loads them, so a citizen can only travel through areas that players keep loaded. At the edge of that area travel fails with a report that says so.
+
+`explore` follows a compass direction or a square spiral, with legs 16 blocks apart. Each second it looks at the loaded blocks within 6 blocks horizontally and 3 below to 4 above, and keeps only blocks with an exposed face. It records logs, water, ores, farmland, beds and bells, and hazards. It also records another kingdom's claim, but only when the explorer stands inside it. Remembered features in that box that are gone, such as mined ore, are forgotten.
+
+Each kingdom's geography memory holds up to 96 features, merged when the same kind is seen nearby again. When it is full, the oldest and least-seen feature is evicted. Entries not seen for over 7 days are marked stale. The King names places separately, up to 32, and discoveries never evict them:
+
+```json
+{"places":{"granary":{"x":120,"y":64,"z":-40,"note":"wheat store"},"old_camp":""}}
+```
+
+`""` forgets a place, and forgetting an unknown name rejects the whole decision. The King sees named places and features, with their age, in the `geography` section of its observation. That section is capped at 1500 characters, with places first and then the freshest features.
+
+`retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.

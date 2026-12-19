@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.llm;
 
+import com.swishhyy.artificialsovereignty.navigation.PlacesField;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -14,6 +15,7 @@ public final class DecisionFields {
         register(new TemplatesField());
         register(new com.swishhyy.artificialsovereignty.governance.JusticeField());
         register(new com.swishhyy.artificialsovereignty.governance.TreatiesField());
+        register(new PlacesField());
     }
 
     private DecisionFields() {}

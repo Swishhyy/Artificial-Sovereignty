@@ -3,6 +3,8 @@ package com.swishhyy.artificialsovereignty.world.decision;
 import com.swishhyy.artificialsovereignty.llm.AssignField;
 import com.swishhyy.artificialsovereignty.llm.DecisionFields;
 import com.swishhyy.artificialsovereignty.llm.TemplatesField;
+import com.swishhyy.artificialsovereignty.navigation.PlacesField;
+import com.swishhyy.artificialsovereignty.world.navigation.PlacesHandler;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -15,6 +17,7 @@ public final class DecisionHandlers {
         register(TemplatesField.NAME, new TemplatesHandler());
         register("justice", new com.swishhyy.artificialsovereignty.world.governance.JusticeHandler());
         register("treaties", new com.swishhyy.artificialsovereignty.world.governance.TreatyHandler());
+        register(PlacesField.NAME, new PlacesHandler());
     }
 
     private DecisionHandlers() {}

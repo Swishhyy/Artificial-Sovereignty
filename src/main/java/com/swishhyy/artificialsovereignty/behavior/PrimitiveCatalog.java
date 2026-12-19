@@ -49,6 +49,13 @@ public final class PrimitiveCatalog {
         add("wait", "ticks 20–2400.");
         add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
             + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.");
+        add("travel", "x,z or place=<named place>; walks up to 512 blocks to the surface of that column in short hops\n"
+            + "  (ignores y; finish indoors or underground with move_to). Only through already loaded chunks; detours around\n"
+            + "  obstacles; refuses lava, fire, cactus, magma and similar hazards at stops and the destination.");
+        add("explore", "direction=north/south/east/west/northeast/... or spiral (default), distance 16–256 (default 64).\n"
+            + "  Remembers forests, water, exposed ores, farmland, beds/bells, hazards and foreign claims it sees (see geography).");
+        add("retreat", "optional radius 4–32 (default 16). Moves away from the nearest hostile creature, to its bed or\n"
+            + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
     }
 
     private PrimitiveCatalog() {}

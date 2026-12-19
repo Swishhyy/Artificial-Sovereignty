@@ -3,6 +3,7 @@ package com.swishhyy.artificialsovereignty.world;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.Blackboard;
 import java.util.Map;
+import com.swishhyy.artificialsovereignty.navigation.Journey;
 
 /** Persistent identity, assignment and housing; transient action execution state. */
 public final class CitizenState {
@@ -28,6 +29,8 @@ public final class CitizenState {
     public Map<String, String> arguments;
     /** set_var variables; null until first used. */
     public Blackboard variables;
+    /** Route progress of the running travel or explore action; rebuilt when the action restarts. */
+    public transient Journey journey;
 
     public void assign(String template) {
         assign(template, null);
