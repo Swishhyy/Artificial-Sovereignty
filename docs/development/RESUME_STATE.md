@@ -43,3 +43,8 @@ The user asked (2026-12-19) to finish ALL code first and then do one comprehensi
 
 - First real-model sessions: every King decision was rejected. Messages improved since; real-model behaviour is unverified.
 - Nothing from waves 1–3 has been played in a real client.
+
+## CI notes for the test pass (seen while coding, not yet investigated)
+
+- Run 50530280081 (after the construction merge): wave-1 smoke failed at `assert "gather" not in smoke["templates"] and "journey" in smoke["templates"]` (scripts/server-smoke-wave1.sh ~line 258); likely changed retire/template semantics in wave 3.
+- Runs after the updater merge failed at server start: the update command used a lambda permission predicate (fixed in the next commit).
