@@ -14,7 +14,7 @@ Update after each milestone. Read this and IMPLEMENTATION_TRACKER.md first when 
 - Item and block reservations use overworld game time and are saved.
 - Grid crafting uses `world/crafting/GridCraft` (real stacks, remainders).
 - `ConditionCatalog` validates every condition at publish; `ConditionCoverageTest` keeps it in step with runtime conditions and loads ActionRegistry/DecisionHandlers/ObservationSections so duplicate names fail the build.
-- Duplicate primitives resolved: `escort` = navigation follow-and-guard (military copy removed); law escort = `escort_prisoner`; `equip_offhand` = crafting set (military copy removed); diplomacy reconnaissance = `reconnoiter`, `scout` = military intel; one `use_bucket` (dimensions, water and lava).
+- Duplicate primitives resolved: `escort` = navigation follow-and-guard (military copy removed); law escort = `escort_prisoner`; `equip_offhand` = crafting set (military copy removed); `scout` = military intel and diplomacy reconnaissance (`reconnoiter` merged into it in wave 3b); one `use_bucket` (dimensions, water and lava).
 - Edit claims = main claim adjusted by ceded/annexed areas, plus outposts.
 - Governance settings are owned by `CivicAuthority`; admin reads the game through `GameAdminWorld`.
 - `MixinConfigTest`: each mixin package holds exactly its listed mixins.
@@ -25,7 +25,7 @@ Update after each milestone. Read this and IMPLEMENTATION_TRACKER.md first when 
 2. Mod Menu integration (optional dependency; categories General, AI Providers, AI Settings, Kingdoms, World, Performance, Gameplay, Diagnostics; reuse admin-config scopes; local edit before a world; server authority; no credentials to clients).
 3. GitHub issues #7, #8, #9, #10, #11, #12, #13, #15 (check what wave 3 already covers first).
 4. Ponytail audit findings (docs/development/AUDIT_2026-12-19.md, written against wave 2; re-verify each).
-5. Unify overlaps: trade embargo (`TradeLog.embargoed`) vs diplomatic sanctions (`Relations.foreign().sanctioned`); `scout` vs `reconnoiter`.
+5. Unify overlaps: done on `feature/w3b-identity-diplomacy` (economy embargo merged into `foreign` sanctions with save migration; `reconnoiter` merged into `scout`).
 
 Then: adversarial review of waves 3/3b, docs and example configs, then the single comprehensive test pass (all smoke scripts incl. removing the light_portal known_bug marker, new wave-3 scenarios, client start, live qwen3:8b sessions, benchmarks), PR to main, release JAR, final report.
 

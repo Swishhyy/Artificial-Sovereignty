@@ -122,13 +122,15 @@ public final class KingDecision {
             validateMap(object(gov, "government.offices", example), "government.offices", 32, 200, example);
         }
         if (gov.has("relationships")) {
-            String example = "{\"king:king_2\":\"peaceful\",\"player:Steve\":\"neutral\"}";
+            String example = com.swishhyy.artificialsovereignty.diplomacy.StanceOrder.EXAMPLE;
             JsonObject relationships = object(gov, "government.relationships", example);
-            validateMap(relationships, "government.relationships", 128, 32, example);
-            for (var relation : relationships.entrySet())
-                if (!Government.STANCES.contains(relation.getValue().getAsString()))
-                    throw new IllegalArgumentException("Field 'government.relationships': stance for " + relation.getKey() + " must be one of "
-                        + new TreeSet<>(Government.STANCES) + ", got '" + relation.getValue().getAsString() + "'; e.g. " + example);
+            if (relationships.size() > Government.MAX_RELATIONSHIPS)
+                throw new IllegalArgumentException("Field 'government.relationships' allows at most " + Government.MAX_RELATIONSHIPS + " entries; e.g. " + example);
+            for (var relation : relationships.entrySet()) {
+                if (relation.getKey().isBlank() || relation.getKey().length() > 64)
+                    throw new IllegalArgumentException("Field 'government.relationships' has a blank or over-64-character key '" + relation.getKey() + "'; e.g. " + example);
+                com.swishhyy.artificialsovereignty.diplomacy.StanceOrder.parse(relation.getValue(), "government.relationships." + relation.getKey());
+            }
         }
     }
 

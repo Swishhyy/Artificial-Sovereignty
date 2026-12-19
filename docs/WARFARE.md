@@ -9,7 +9,7 @@ Every target is checked against the attacking kingdom's permission (`mayAttack`)
 - **Monsters**: always permitted.
 - **Players**: only with `allowPlayerHostility` on, a `hostile` stance toward that player, not in creative or spectator mode, and outside administrator protected areas.
 - **Kings and citizens of other kingdoms**: only with `allowKingWarfare` on, a `hostile` stance toward that King (`king:<id>`), and outside protected areas.
-- **Never permitted**: your own kingdom, and neutral, peaceful or allied Kings' people.
+- **Never permitted**: your own kingdom, and neutral, wary, peaceful or allied Kings' people.
 - Wandering villagers who belong to no kingdom and passive animals are never targets.
 
 Targets are only chosen from loaded entities the citizen can see (line of sight) within 24 blocks. Nobody is tracked across the world. The older `move_to target=hostile:Name` keeps its existing 64-block pursuit rule.

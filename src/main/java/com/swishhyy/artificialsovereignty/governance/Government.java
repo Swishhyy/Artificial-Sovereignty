@@ -169,7 +169,8 @@ public final class Government {
             throw new IllegalArgumentException("Enforcement authority " + rule.authority + " is not an office");
         enforcement.put(law, rule);
     }
-    public static final Set<String> STANCES = Set.of("neutral", "peaceful", "allied", "hostile");
+    /** "wary" carries no mechanics beyond neutral; it lets a King record distrust without hostility. */
+    public static final Set<String> STANCES = Set.of("neutral", "wary", "peaceful", "allied", "hostile");
     public static final int MAX_RELATIONSHIPS = 128;
 
     public boolean hostileTo(String subject) {

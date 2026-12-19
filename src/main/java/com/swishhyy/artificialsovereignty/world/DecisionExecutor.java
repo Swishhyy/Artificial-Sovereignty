@@ -124,6 +124,8 @@ final class DecisionExecutor {
                 game.appendEvent(server, settings.id(), "template", "King published behavior " + machine.id() + " v" + version);
             }
             applyAssignments(server, settings, state, response);
+            com.swishhyy.artificialsovereignty.diplomacy.StanceChanges.record(state.government.relationships, government.relationships, response,
+                server.overworld().getGameTime() / 24000L, state.relations().foreign(), (category, text) -> game.appendEvent(server, settings.id(), category, text));
             state.government = government;
             if (response.has("diplomacy") && response.get("diplomacy").isJsonObject()) {
                 for (var entry : response.getAsJsonObject("diplomacy").entrySet())
