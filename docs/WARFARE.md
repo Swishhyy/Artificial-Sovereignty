@@ -54,7 +54,7 @@ Targets are only chosen from loaded entities the citizen can see (line of sight)
 **Squads**
 - `squads` replaces every squad; `{}` disbands all.
 - Limits: at most 8 squads of 16 members. A citizen (or your King) may be in only one squad, and the leader must be a member.
-- The rally point is recorded in your King's current dimension.
+- The rally point is recorded in the kingdom's home (claim) dimension.
 - Squads grant no powers. They only give `rally` and `follow_leader` something to refer to.
 
 **War declarations**

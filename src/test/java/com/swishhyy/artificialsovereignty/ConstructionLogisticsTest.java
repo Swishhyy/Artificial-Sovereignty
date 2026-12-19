@@ -185,4 +185,26 @@ class ConstructionLogisticsTest {
         assertNull(old.construction);
         assertTrue(old.construction().projects.isEmpty());
     }
+
+    @Test void storageUsedByAProjectCannotBeForgottenUnlessTheProjectIsCancelled() {
+        var config = com.swishhyy.artificialsovereignty.config.ModConfiguration.defaults();
+        var kingdom = new KingdomState();
+        kingdom.construction().storage().register("site", 0, 64, 0, "minecraft:overworld", null);
+        kingdom.construction().projects.put("hall", new ConstructionProject("hall", new Blueprint("b", List.of(new Blueprint.Placement(0, 0, 0, "stone"))),
+            0, 64, 0, "minecraft:overworld", com.swishhyy.artificialsovereignty.construction.Orientation.NONE, "site", 0));
+        var handler = new com.swishhyy.artificialsovereignty.world.logistics.StorageHandler();
+        var forget = JsonParser.parseString("{\"site\":\"\"}");
+        var alone = JsonParser.parseString("{\"storage\":{\"site\":\"\"}}").getAsJsonObject();
+        var error = assertThrows(IllegalArgumentException.class, () -> handler.prepare(context(config, kingdom, alone), forget));
+        assertTrue(error.getMessage().contains("project hall uses it"), error.getMessage());
+        var withCancel = JsonParser.parseString("{\"storage\":{\"site\":\"\"},\"projects\":{\"cancel\":[\"hall\"]}}").getAsJsonObject();
+        assertNotNull(handler.prepare(context(config, kingdom, withCancel), forget));
+        assertEquals(java.util.Set.of("site"), StorageField.forgotten(forget));
+    }
+
+    private static com.swishhyy.artificialsovereignty.world.decision.DecisionContext context(
+            com.swishhyy.artificialsovereignty.config.ModConfiguration config, KingdomState kingdom, com.google.gson.JsonObject decision) {
+        return new com.swishhyy.artificialsovereignty.world.decision.DecisionContext(null, config, config.kings().getFirst(), kingdom,
+            Map.of(), (id, category, summary) -> {}, decision);
+    }
 }

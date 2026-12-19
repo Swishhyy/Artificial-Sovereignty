@@ -16,7 +16,7 @@ public final class MilitaryField implements DecisionField {
             + "\"war\":{\"declare\":[\"king_id\"],\"peace\":[\"king_id\"]}}\n"
             + "  Optional. \"squads\" replaces every squad ({} disbands all; at most " + MilitaryOrders.MAX_SQUADS + " squads of "
             + MilitaryOrders.MAX_MEMBERS + "); a citizen is in at most one squad; leader must be a member; the rally point is in your\n"
-            + "  King's current dimension. Squads only feed rally and follow_leader; they grant no powers. Declaring war sets your\n"
+            + "  kingdom's home (claim) dimension. Squads only feed rally and follow_leader; they grant no powers. Declaring war sets your\n"
             + "  stance toward that King to hostile, is recorded in both kingdoms' history and delivered to them as correspondence;\n"
             + "  it needs inter-king war allowed by the server; re-declaring only re-asserts hostility. Peace is unilateral: it ends\n"
             + "  your declaration, resets a hostile stance toward that King to neutral and tells them.";

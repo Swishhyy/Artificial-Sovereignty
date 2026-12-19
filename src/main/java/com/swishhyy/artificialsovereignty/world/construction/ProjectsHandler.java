@@ -5,6 +5,7 @@ import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.construction.ConstructionProject;
 import com.swishhyy.artificialsovereignty.construction.ConstructionRecords;
 import com.swishhyy.artificialsovereignty.construction.ProjectsField;
+import com.swishhyy.artificialsovereignty.logistics.StorageField;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
@@ -31,6 +32,8 @@ public final class ProjectsHandler implements DecisionHandler {
             if (blueprint == null)
                 throw new IllegalArgumentException("Project " + order.id() + ": unknown blueprint " + order.blueprint() + "; known: "
                     + kingdom.blueprints.keySet() + ". A blueprint published in this decision can be used from the next one");
+            if (order.storage() != null && StorageField.forgotten(context.field("storage")).contains(order.storage()))
+                throw new IllegalArgumentException("Project " + order.id() + ": storage " + order.storage() + " is forgotten in this same decision");
             if (order.storage() != null && (kingdom.construction == null || !kingdom.construction.storage().sites.containsKey(order.storage())))
                 throw new IllegalArgumentException("Project " + order.id() + ": storage " + order.storage()
                     + " is not registered; storage registered in this decision can be used from the next one");

@@ -31,6 +31,18 @@ public final class StorageField implements DecisionField {
         parse(value);
     }
 
+    /** Names a "storage" value forgets; empty when the field is absent (its own validation reports bad values). */
+    public static java.util.Set<String> forgotten(JsonElement value) {
+        if (value == null) return java.util.Set.of();
+        try {
+            var names = new java.util.HashSet<String>();
+            parse(value).forEach((name, site) -> { if (site == null) names.add(name); });
+            return names;
+        } catch (IllegalArgumentException invalid) {
+            return java.util.Set.of();
+        }
+    }
+
     public static Map<String, Site> parse(JsonElement value) {
         JsonObject storages = JsonRead.object(value, NAME);
         if (storages.size() > StorageRegistry.MAX_SITES)

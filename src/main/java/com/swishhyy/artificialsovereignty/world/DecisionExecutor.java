@@ -56,7 +56,7 @@ final class DecisionExecutor {
             }
             // Every extension field is prepared before anything is mutated, so one bad field rejects the whole decision.
             var context = new DecisionContext(server, game.configuration(), settings, state, game.kingdoms(),
-                (id, category, summary) -> game.appendEvent(server, id, category, summary));
+                (id, category, summary) -> game.appendEvent(server, id, category, summary), response);
             var appliers = new java.util.ArrayList<Runnable>();
             for (var entry : response.entrySet()) {
                 DecisionHandler handler = DecisionHandlers.get(entry.getKey());

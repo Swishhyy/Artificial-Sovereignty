@@ -68,6 +68,19 @@ public final class LightPortalAction implements WorldAction {
         }
         Outcome reach = GatheringSupport.approach(context, interior, GatheringSupport.REACH);
         if (reach != Outcome.SUCCESS) return reach;
+        context.actor().getNavigation().stop();
+        // Non-player entities pass through a portal at once, so the lighter must not stand in the opening.
+        Direction.Axis axis = frameAxis(level, interior);
+        if (context.actor().getBoundingBox().intersects(opening(level, interior, axis))) {
+            // Step out on whichever face of the frame the lighter already leans toward.
+            Direction.Axis across = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+            double lean = across == Direction.Axis.Z ? context.actor().getZ() - (interior.getZ() + .5)
+                : context.actor().getX() - (interior.getX() + .5);
+            BlockPos aside = interior.relative(Direction.fromAxisAndDirection(across,
+                lean >= 0 ? Direction.AxisDirection.POSITIVE : Direction.AxisDirection.NEGATIVE), 2);
+            return context.actor().getNavigation().moveTo(aside.getX() + .5, aside.getY(), aside.getZ() + .5, 0.6)
+                ? Outcome.RUNNING : Outcome.FAILURE;
+        }
         shape.createPortalBlocks(level);
         if (!Portals.isPortal(level, interior)) {
             context.report().accept("light_portal: the frame at " + interior.toShortString() + " did not open.");
@@ -83,6 +96,32 @@ public final class LightPortalAction implements WorldAction {
         Portals.sighted(context, interior);
         context.report().accept("Lit nether portal at " + interior.toShortString() + ".");
         return Outcome.SUCCESS;
+    }
+
+    private static final int MAX_SPAN = 21;
+
+    /** The frame's horizontal axis: the one whose air run from the interior ends in frame blocks on both sides. */
+    private static Direction.Axis frameAxis(ServerLevel level, BlockPos interior) {
+        return PortalShape.FRAME.test(level.getBlockState(edge(level, interior, Direction.EAST)))
+            && PortalShape.FRAME.test(level.getBlockState(edge(level, interior, Direction.WEST))) ? Direction.Axis.X : Direction.Axis.Z;
+    }
+
+    /** The air rectangle inside the frame, which createPortalBlocks fills. */
+    private static net.minecraft.world.phys.AABB opening(ServerLevel level, BlockPos interior, Direction.Axis axis) {
+        Direction along = Direction.fromAxisAndDirection(axis, Direction.AxisDirection.POSITIVE);
+        BlockPos low = edge(level, interior, along.getOpposite()).relative(along);
+        BlockPos high = edge(level, interior, along).relative(along.getOpposite());
+        int bottom = edge(level, interior, Direction.DOWN).getY() + 1;
+        int top = edge(level, interior, Direction.UP).getY() - 1;
+        return new net.minecraft.world.phys.AABB(Math.min(low.getX(), high.getX()), bottom, Math.min(low.getZ(), high.getZ()),
+            Math.max(low.getX(), high.getX()) + 1, top + 1, Math.max(low.getZ(), high.getZ()) + 1);
+    }
+
+    /** First non-air block from the interior in one direction, at most the largest portal span away. */
+    private static BlockPos edge(ServerLevel level, BlockPos from, Direction direction) {
+        BlockPos pos = from;
+        for (int i = 0; i < MAX_SPAN && level.getBlockState(pos).isAir(); i++) pos = pos.relative(direction);
+        return pos;
     }
 
     /** The given block, then its six neighbours, so a remembered frame block also finds the interior beside it. */

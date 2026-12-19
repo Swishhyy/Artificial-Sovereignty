@@ -10,7 +10,18 @@ import java.util.Map;
  * anything in {@code prepare}; all mutation happens in the returned applier.
  */
 public record DecisionContext(MinecraftServer server, ModConfiguration config, ModConfiguration.King settings,
-                              KingdomState kingdom, Map<String, KingdomState> kingdoms, EventSink events) {
+                              KingdomState kingdom, Map<String, KingdomState> kingdoms, EventSink events,
+                              com.google.gson.JsonObject decision) {
+    public DecisionContext(MinecraftServer server, ModConfiguration config, ModConfiguration.King settings,
+                           KingdomState kingdom, Map<String, KingdomState> kingdoms, EventSink events) {
+        this(server, config, settings, kingdom, kingdoms, events, new com.google.gson.JsonObject());
+    }
+
+    /** Another field of the same decision, read-only, for handlers whose orders depend on each other; null if absent. */
+    public com.google.gson.JsonElement field(String name) {
+        return decision == null ? null : decision.get(name);
+    }
+
     @FunctionalInterface
     public interface EventSink {
         void append(String kingId, String category, String summary);
