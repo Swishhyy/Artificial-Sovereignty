@@ -5,7 +5,9 @@ import java.util.Set;
 
 /** Notable things an explorer can see, classified from block IDs so the rules stay Minecraft-free. */
 public enum FeatureKind {
-    FOREST(24), WATER(24), ORE(8), FARMLAND(16), SETTLEMENT(24), DANGER(16), CLAIM(64);
+    FOREST(24), WATER(24), ORE(8), FARMLAND(16), SETTLEMENT(24), DANGER(16), CLAIM(64),
+    /** Open space underground, recorded by miners and cave explorers rather than classified from a block. */
+    CAVE(24);
 
     private static final Set<String> DANGEROUS = Set.of("lava", "fire", "soul_fire", "cactus", "magma_block",
         "campfire", "soul_campfire", "powder_snow", "wither_rose", "sweet_berry_bush");

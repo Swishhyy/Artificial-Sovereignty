@@ -4,6 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
+import com.swishhyy.artificialsovereignty.world.mining.SiteWork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,9 @@ public final class FellTreeAction implements WorldAction {
     static final int MAX_ATTEMPTS_PER_LOG = 60;
     /** Logs inspected for attached leaves; wider than MAX_LOGS so tall bare trunks are still recognised. */
     static final int FOLIAGE_SCAN_LOGS = 256;
+    /** Vanilla leaves decay beyond distance 6 from a log, so a tree's own leaves lie within this many steps. */
+    static final int LEAF_DEPTH = 6;
+    static final int MAX_LEAVES = 128;
     private static final int DEFAULT_SEARCH_RADIUS = 8;
     private static final int MAX_SEARCH_RADIUS = 16;
     private static final int SEARCH_HEIGHT = 4;
@@ -54,6 +58,8 @@ public final class FellTreeAction implements WorldAction {
 
     private FellingPlan plan(ActionContext context, Map<String, String> args) {
         ServerLevel level = context.level();
+        String site = args.get("site");
+        if (site != null) SiteWork.check(context, site);
         BlockPos start = startLog(context, args);
         if (start == null || !GatheringSupport.loaded(level, start) || !level.getBlockState(start).is(BlockTags.LOGS)) {
             context.report().accept("fell_tree found no log to fell.");
@@ -76,7 +82,11 @@ public final class FellTreeAction implements WorldAction {
         }
         Deque<BlockPos> remaining = new ArrayDeque<>();
         for (Cell c : order) remaining.add(pos(c));
-        return new FellingPlan(origin, log, remaining);
+        Deque<BlockPos> leaves = new ArrayDeque<>();
+        if ("true".equals(args.get("clear_leaves")))
+            for (Cell c : TreeScan.foliage(order, c -> naturalFoliage(level, pos(c)) && context.mayEdit().test(pos(c)), LEAF_DEPTH, MAX_LEAVES))
+                leaves.add(pos(c));
+        return new FellingPlan(origin, log, remaining, leaves, site);
     }
 
     private Outcome step(ActionContext context, FellingPlan plan, boolean replant) {
@@ -87,7 +97,7 @@ public final class FellTreeAction implements WorldAction {
             plan.remaining.poll();
             plan.attemptsOnCurrent = 0;
         }
-        if (plan.remaining.isEmpty()) return replant ? replant(context, plan) : Outcome.SUCCESS;
+        if (plan.remaining.isEmpty()) return finishLeaves(context, plan, replant);
         BlockPos target = plan.remaining.peek();
         if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) return Outcome.FAILURE;
         BlockState state = level.getBlockState(target);
@@ -98,12 +108,30 @@ public final class FellTreeAction implements WorldAction {
         }
         if (++plan.attemptsOnCurrent < needed) return Outcome.RUNNING;
         if (!GatheringSupport.breakAndCollect(context, target)) return Outcome.FAILURE;
+        if (plan.site != null) SiteWork.record(context, plan.site, BuiltInRegistries.BLOCK.getKey(plan.log).toString());
         plan.remaining.poll();
         plan.attemptsOnCurrent = 0;
         // Each log is its own paced unit of work, as in build; the action-attempt limit applies per log.
         context.citizen().actionTicks = 0;
-        if (!plan.remaining.isEmpty()) return Outcome.RUNNING;
-        return replant ? replant(context, plan) : Outcome.SUCCESS;
+        return Outcome.RUNNING;
+    }
+
+    /** Breaks the remembered natural leaves one paced block per step, then replants if asked. */
+    private Outcome finishLeaves(ActionContext context, FellingPlan plan, boolean replant) {
+        ServerLevel level = context.level();
+        while (!plan.leaves.isEmpty() && !naturalFoliage(level, plan.leaves.peek())) {
+            plan.leaves.poll();
+            plan.attemptsOnCurrent = 0;
+        }
+        if (plan.leaves.isEmpty()) return replant ? replant(context, plan) : Outcome.SUCCESS;
+        BlockPos leaf = plan.leaves.peek();
+        if (!context.mayEdit().test(leaf)) return Outcome.FAILURE;
+        if (++plan.attemptsOnCurrent < GatheringSupport.breakAttempts(context, level.getBlockState(leaf), leaf)) return Outcome.RUNNING;
+        if (!GatheringSupport.breakAndCollect(context, leaf)) return Outcome.FAILURE;
+        plan.leaves.poll();
+        plan.attemptsOnCurrent = 0;
+        context.citizen().actionTicks = 0;
+        return Outcome.RUNNING;
     }
 
     private Outcome replant(ActionContext context, FellingPlan plan) {

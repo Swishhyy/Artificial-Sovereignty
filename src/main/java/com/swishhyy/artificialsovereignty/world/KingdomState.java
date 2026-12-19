@@ -132,4 +132,7 @@ public final class KingdomState {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
         return portals;
     }
+
+    /** Designated mines, quarries and other extraction sites; null in saves made before it existed. Use ExtractionSites.of. */
+    public com.swishhyy.artificialsovereignty.world.mining.ExtractionSites extraction;
 }

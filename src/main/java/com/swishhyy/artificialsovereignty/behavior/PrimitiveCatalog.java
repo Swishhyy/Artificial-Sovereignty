@@ -25,7 +25,8 @@ public final class PrimitiveCatalog {
         add("trade", "king and offer IDs. Approach the other King first and carry payment.\n"
             + "  Publish or replace all standing offers using \"offers\":{\"sale\":{\"give\":\"bread\",\"quantity\":1,\"receive\":\"wheat\",\"price\":3}}.\n"
             + "  Use {} to withdraw. Both participants must have real goods and space.");
-        add("mine_block", "remembered block or x,y,z; optional block ID verification. Appropriate equipped tool required for hard blocks; produces actual drops.");
+        add("mine_block", "remembered block or x,y,z; optional block ID verification. Appropriate equipped tool required for hard blocks; produces actual drops.\n"
+            + "  Takes the survival breaking time for the held tool. Refuses when lava/water touches the block or sand/gravel would fall on the miner.");
         add("collect_items", "optional item ID, picks up nearby dropped items physically.");
         add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
             + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
@@ -50,7 +51,9 @@ public final class PrimitiveCatalog {
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
-        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).");
+        add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).\n"
+            + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
+            + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned).");
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
@@ -65,10 +68,13 @@ public final class PrimitiveCatalog {
             + "  the claim center when that lies away from the threat. Succeeds when none is within radius or home is reached.");
         add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
             + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
-            + "  real drops go to inventory, overflow falls. replant=true then plants the matching sapling from inventory.");
+            + "  real drops go to inventory, overflow falls. clear_leaves=true then breaks up to 128 of its natural leaves for\n"
+            + "  their real drops (saplings, sticks, apples). replant=true then plants the matching sapling from inventory.\n"
+            + "  site=<active site> credits each log to that extraction site (e.g. a tree farm).");
         add("plant_sapling", "item (sapling ID) and remembered position or x,y,z; plants on top of soil. Needs a real sapling and valid ground.");
-        add("select_tool", "block ID, or the block at the remembered position/x,y,z. Holds the fastest suitable inventory tool,\n"
-            + "  putting the held item away. Fails if no inventory tool can harvest or speed up that block.");
+        add("select_tool", "block ID, or the block at the remembered position/x,y,z. Holds the fastest suitable inventory tool\n"
+            + "  (Efficiency counts), preferring any tool with more than 5 uses left, putting the held item away. Fails if no\n"
+            + "  inventory tool can harvest or speed up that block.");
         add("harvest_plant", "remembered position or x,y,z. Picks ripe sweet berries, replants mature cocoa or nether wart from drops,\n"
             + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem. Real drops.");
         add("breed", "species entity ID (e.g. cow), optional radius 1-16. Feeds two adults their real breeding food from inventory;\n"
@@ -102,6 +108,18 @@ public final class PrimitiveCatalog {
             + "  Carried flint_and_steel loses one durability (else one fire_charge is used); invalid frames cost nothing. Needs edit rights.");
         add("use_portal", "optional x,y,z of a lit portal block, else nearest within radius 1-16 (default 8). Walks in and waits for\n"
             + "  vanilla to carry the actor to the other dimension; succeeds on arrival. Recorded in the portals observation.");
+        add("mine_tunnel", "direction north/south/east/west (default facing), length 1-64 (default 16), height 2-3. Digs forward from\n"
+            + "  its feet one paced block per step under survival tool rules and breaking time; drops (Fortune/Silk Touch apply) go to\n"
+            + "  inventory. Stops at liquids, open drops/caves, unbreakable or protected blocks, full inventory. Options for all\n"
+            + "  shafts: light=true places carried torches every light_spacing 4-16 (default 8) dark blocks; ores=true also takes\n"
+            + "  ores exposed in the walls; seal=<block item> walls off lava/water; site=<active site> records the yield there.");
+        add("mine_staircase", "direction, depth 1-48 (default 16). Like mine_tunnel but one block down per block forward, 3 blocks of headroom.");
+        add("branch_mine", "direction, length 1-64 (default 32), spacing 2-8 (default 3), branch 1-32 (default 8), height 2-3. A main\n"
+            + "  tunnel with side branches both ways every spacing blocks, like mine_tunnel (same options). Up to 4096 blocks.");
+        add("explore_cave", "hops 1-32 (default 8). Underground: walks to open sky-hidden spots it can see through connected air,\n"
+            + "  farthest from where it has been, recording caves, exposed ores and hazards in geography. Fails if no cave is visible.");
+        add("survey_site", "site=<name> (stand within 48 blocks). Counts visible (exposed) resource blocks within 8 blocks;\n"
+            + "  none marks the site depleted, some reactivates a depleted site. See the sites decision field.");
     }
 
     private PrimitiveCatalog() {}

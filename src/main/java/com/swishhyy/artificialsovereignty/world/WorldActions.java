@@ -42,6 +42,8 @@ import java.util.function.Predicate;
 
 /** Bounded, local, synchronous primitives. No model or command execution. */
 final class WorldActions {
+    /** Paced attempts above this cannot finish within the game's per-action attempt limit. */
+    private static final int MAX_MINE_ATTEMPTS = 120;
     private final ServerLevel level;
     private final Villager actor;
     private final CitizenState citizen;
@@ -198,16 +200,20 @@ final class WorldActions {
             var state = level.getBlockState(p);
             if (!state.isAir()) blocks.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), 1, Integer::sum);
         }
-        return "At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory());
+        return "At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory())
+            + "; holding " + com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.held(actor);
     }
 
     static String describe(Container inventory) {
         Map<String, Integer> counts = new TreeMap<>();
+        StringBuilder worn = new StringBuilder();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack s = inventory.getItem(i);
             if (!s.isEmpty()) counts.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+            if (s.isDamaged()) worn.append(", ").append(com.swishhyy.artificialsovereignty.world.gathering.ToolWear.describe(
+                BuiltInRegistries.ITEM.getKey(s.getItem()).getPath(), s.getDamageValue(), s.getMaxDamage()));
         }
-        return counts.toString();
+        return worn.isEmpty() ? counts.toString() : counts + " worn: " + worn.substring(2);
     }
 
     private Outcome harvest(Map<String, String> args) {
@@ -246,8 +252,23 @@ final class WorldActions {
         if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
-        // Mining is paced, never an instantaneous bulk edit.
-        if (citizen.actionTicks < Math.max(1, Math.min(15, (int) Math.ceil(state.getDestroySpeed(level, pos) * 2)))) return Outcome.RUNNING;
+        String hazard = com.swishhyy.artificialsovereignty.world.mining.MiningHazards.singleBlock(level, pos, actor.blockPosition());
+        if (hazard != null) {
+            report.accept("mine_block refused: " + hazard + ".");
+            return Outcome.FAILURE;
+        }
+        // Mining is paced by the survival breaking time for the held tool, never an instantaneous bulk edit.
+        int needed = com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.breakAttempts(level, actor.getMainHandItem(), state, pos);
+        if (needed > MAX_MINE_ATTEMPTS) {
+            report.accept("Mining " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " is too slow with the held tool.");
+            return Outcome.FAILURE;
+        }
+        if (citizen.breakingBlock == null || citizen.breakingBlock != pos.asLong()) {
+            citizen.breakingBlock = pos.asLong();
+            citizen.breakingAttempts = 0;
+        }
+        if (++citizen.breakingAttempts < needed) return Outcome.RUNNING;
+        citizen.breakingBlock = null;
         boolean removed = level.destroyBlock(pos, false, actor);
         if (removed) {
             Block.dropResources(state, level, pos, null, actor, actor.getMainHandItem());

@@ -1071,6 +1071,8 @@ public final class SovereigntyGame {
     private BehaviorInterpreter.Outcome worldAction(MinecraftServer server, ModConfiguration.King settings,
             KingdomState state, CitizenState worker, Villager villager, String action, Map<String, String> args) {
         var context = actionContext(server, settings, state, worker, villager);
+        if ("check_condition".equals(action) && com.swishhyy.artificialsovereignty.world.mining.MiningConditions.handles(args))
+            return com.swishhyy.artificialsovereignty.world.mining.MiningConditions.check(context, args);
         return new WorldActions(villager, worker, context.king(), context.mayEdit(), context.mayAttack(),
             context.report(), state.blueprints).perform(action, args);
     }

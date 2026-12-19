@@ -43,6 +43,10 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("extraction sites", com.swishhyy.artificialsovereignty.world.mining.MiningObservation.MAX_SITE_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.mining.MiningObservation::sites);
+        register("tools in hand", com.swishhyy.artificialsovereignty.world.mining.MiningObservation.MAX_TOOL_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.mining.MiningObservation::tools);
     }
 
     private ObservationSections() {}

@@ -36,7 +36,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | observe | Scan nearby blocks and inventory |
 | find_block | block ID, radius 1–16, mature=true for crops; remembers position |
 | move_to | target=king/nearest_player/bed/block/king:other_id, or x,y,z |
-| mine_block | remembered target or x,y,z; optional block filter; correct tools, real drops |
+| mine_block | remembered target or x,y,z; optional block filter; correct tools, survival breaking time, real drops; refuses next to lava/water |
 | collect_items | optional item ID; picks up nearby physical drops |
 | place_block | item, remembered position or x,y,z; actual item consumed |
 | craft | item; basic recipe reference, or grid (comma-separated row-major IDs / '-' for empty), size 2/3 and optional expected item |
@@ -52,7 +52,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | guard | optional x,y,z post, radius 4–24, watch 10–120 steps; engages permitted hostiles near the post, then returns |
 | patrol | route=x,z;x,z;... or places=a,b,...; walks one lap engaging permitted hostiles it sees |
 | rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
-| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
+| check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block; also tool_durability_below, dark, block_tag, site_status (see [MINING.md](MINING.md)) |
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
@@ -64,15 +64,18 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | travel | x,z or place=<named place>; walks up to 512 blocks to the surface there in short hops |
 | explore | direction (north, southeast, ...) or spiral, distance 16–256; remembers what it sees |
 | retreat | optional radius 4–32; moves away from the nearest hostile creature, home if that is away from it |
-| fell_tree | explicit x,y,z log, else remembered log, else nearest log (radius 1–16); optional replant=true |
+| fell_tree | explicit x,y,z log, else remembered log, else nearest log (radius 1–16); optional clear_leaves=true and replant=true |
 | plant_sapling | item (sapling ID), remembered position or x,y,z; plants on top of soil |
-| select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool |
+| select_tool | block ID or the block at the remembered position/x,y,z; holds the fastest suitable inventory tool (Efficiency counted), sparing nearly broken ones |
 | harvest_plant | remembered position or x,y,z; berries, cocoa, nether wart, sugar cane, bamboo, cactus, melon, pumpkin |
 | breed | species entity ID, optional radius 1–16; feeds two adults real breeding food |
 | shear | optional radius 1–16; held shears, nearest woolly sheep |
 | milk | optional radius 1–16; empty bucket from inventory, nearest adult cow or mooshroom |
 | light_portal | remembered position or x,y,z in or beside an empty obsidian frame; flint_and_steel durability or one fire_charge; see [DIMENSIONS.md](DIMENSIONS.md) |
 | use_portal | optional x,y,z of a portal block, else nearest within radius 1–16; walks in and waits for vanilla's transition |
+| mine_tunnel / mine_staircase / branch_mine | direction, length/depth (branch_mine: spacing, branch), height; optional light, ores, seal, site (see [MINING.md](MINING.md)) |
+| explore_cave | hops 1–32; walks open underground space it can see and records caves and ores |
+| survey_site | site; counts visible resource blocks and marks the site depleted when none remain |
 
 A blueprint is a reusable relative block list (max 256 positions), each with an optional facing. Example:
 
@@ -204,9 +207,9 @@ Each kingdom's geography memory holds up to 96 features, merged when the same ki
 `retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
 ## Gathering, farming and livestock
 
-- `fell_tree` walks to the base of a tree and fells up to 64 connected logs of the same block (8 blocks sideways, 32 up), farthest first and the base last. Each log takes as long as survival breaking with the held tool (hardness and tool speed, one attempt per second) and wears the tool. Real drops go into the inventory and overflow falls at the actor. Logs must touch natural (non-persistent) leaves or wart blocks, so log buildings are refused. The actor works from the base and does not climb, which is a simplification for tall trees. With `replant=true` it plants the matching sapling from inventory on the base block; the action fails if no sapling is carried or the ground is unsuitable. Crimson and warped stems are felled but not replanted. One sapling does not regrow 2x2 trees such as dark oak. Trees with more than 64 logs are felled only up to the 64 nearest the base, leaving the rest standing. Without coordinates the nearest log is used even if it belongs to a building or a bare stump, in which case the action fails; pass x,y,z or a remembered log to choose the tree.
+- `fell_tree` walks to the base of a tree and fells up to 64 connected logs of the same block (8 blocks sideways, 32 up), farthest first and the base last. Each log takes as long as survival breaking with the held tool (hardness and tool speed, one attempt per second) and wears the tool. Real drops go into the inventory and overflow falls at the actor. Logs must touch natural (non-persistent) leaves or wart blocks, so log buildings are refused. The actor works from the base and does not climb, which is a simplification for tall trees. With `clear_leaves=true` it then breaks up to 128 of the tree's natural leaves (within 6 blocks of its logs, the same range vanilla leaves survive in), one paced block per step, for their real loot: saplings, sticks and apples. With `replant=true` it plants the matching sapling from inventory on the base block; the action fails if no sapling is carried or the ground is unsuitable. Crimson and warped stems are felled but not replanted. One sapling does not regrow 2x2 trees such as dark oak. Trees with more than 64 logs are felled only up to the 64 nearest the base, leaving the rest standing. Without coordinates the nearest log is used even if it belongs to a building or a bare stump, in which case the action fails; pass x,y,z or a remembered log to choose the tree.
 - `plant_sapling` plants any item in the saplings tag (including azalea and mangrove propagule) where it can survive.
-- `select_tool` compares the held item with every inventory stack for one block and holds the fastest one that can harvest it, or that is faster than a hand for blocks that need no tool. It fails if nothing is suitable or the held item cannot be put away. Efficiency enchantments are not considered.
+- `select_tool` compares the held item with every inventory stack for one block and holds the fastest one that can harvest it, or that is faster than a hand for blocks that need no tool. It fails if nothing is suitable or the held item cannot be put away. Efficiency counts (level² + 1 added to the tool speed, as vanilla does), and a tool with 5 or fewer uses left is only chosen when no healthier suitable tool is carried.
 - `harvest_plant` picks sweet berries at age 2 or above using the vanilla harvest loot table and leaves the bush at age 1. It replants cocoa and nether wart from their own drops. It cuts sugar cane, bamboo or cactus one paced segment per step from the top down, keeping the bottom block, and breaks melons and pumpkins (the stem stays). Wheat, carrots, potatoes and beetroot still use `harvest`.
 - `breed` feeds the nearest adults of a species that are ready to breed, consuming one real food item each from inventory (any item the animal accepts; the held item is not used), and succeeds once two are in love. Love lasts 30 seconds, so a slow second approach can let the first animal cool down. Vanilla AI then spawns the baby. It fails without enough food or two ready adults.
 - `shear` needs shears in the main hand, shears one woolly sheep and wears the shears. Wool drops beside the sheep; follow with `collect_items item=white_wool` (or the colour).
