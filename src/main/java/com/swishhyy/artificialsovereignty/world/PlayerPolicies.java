@@ -8,6 +8,8 @@ import com.swishhyy.artificialsovereignty.governance.Government;
 import com.swishhyy.artificialsovereignty.governance.Justice;
 import com.swishhyy.artificialsovereignty.governance.Treaty;
 import com.swishhyy.artificialsovereignty.governance.Visit;
+import com.swishhyy.artificialsovereignty.players.PlayerSettings;
+import com.swishhyy.artificialsovereignty.world.players.PlayerCounter;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
@@ -76,6 +78,10 @@ final class PlayerPolicies {
         }
         if (text.equalsIgnoreCase("offers")) {
             player.sendSystemMessage(Component.literal(id + " offers " + state.offers));
+            return true;
+        }
+        if (text.startsWith("trade ") && !PlayerSettings.active().allowTrading()) {
+            player.sendSystemMessage(Component.literal("Player trading is disabled on this server."));
             return true;
         }
         if (text.startsWith("trade ")) {
@@ -148,7 +154,23 @@ final class PlayerPolicies {
             return true;
         }
         if (text.equalsIgnoreCase("donate")) {
-            donate(server, id, state, player);
+            if (PlayerSettings.active().allowDonations()) donate(server, id, state, player);
+            else player.sendSystemMessage(Component.literal("Donations are disabled on this server."));
+            return true;
+        }
+        if (text.startsWith("deliver ") || text.startsWith("donate ")) {
+            Villager king = game.kingEntity(server, state);
+            boolean reachable = nearKing(player, king, NEAR_KING_DISTANCE_SQR) && !player.isSpectator();
+            boolean deliver = text.startsWith("deliver ");
+            PlayerCounter.Outcome outcome = deliver
+                ? PlayerCounter.deliver(state, reachable && !state.government.hostileToPlayer(name, uuid) ? king : null, player, text.substring(8).trim(), day(server))
+                : PlayerCounter.donate(reachable ? king : null, player, text.substring(7));
+            player.sendSystemMessage(Component.literal(outcome.reply()));
+            if (outcome.completed()) {
+                note(server, state, player, outcome.ledgerKind(), outcome.ledgerDetail());
+                game.appendEvent(server, id, outcome.eventCategory(), outcome.eventSummary());
+                game.save();
+            }
             return true;
         }
         return false;

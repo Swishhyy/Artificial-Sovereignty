@@ -74,4 +74,12 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Contracts posted for players; null in saves made before contracts existed. */
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts;
+
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts() {
+        if (contracts == null) contracts = new com.swishhyy.artificialsovereignty.players.ContractBoard();
+        return contracts;
+    }
 }

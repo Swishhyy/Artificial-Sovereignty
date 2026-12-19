@@ -137,6 +137,7 @@ final class SovereigntyCommands {
                     return 1;
                 }))
             ));
+        KingdomCommand.register(game);
     }
 
 }

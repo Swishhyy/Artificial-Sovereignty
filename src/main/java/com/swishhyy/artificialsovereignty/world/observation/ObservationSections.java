@@ -25,6 +25,8 @@ public final class ObservationSections {
         register("food", 600, FoodSection::render);
         register("tasks and departments", com.swishhyy.artificialsovereignty.world.management.ManagementObservation.MAX_CHARACTERS,
             com.swishhyy.artificialsovereignty.world.management.ManagementObservation::render);
+        register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
+            : context.kingdom().contracts.summary(context.day()));
     }
 
     private ObservationSections() {}

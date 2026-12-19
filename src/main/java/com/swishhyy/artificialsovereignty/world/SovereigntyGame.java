@@ -21,6 +21,7 @@ import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import com.swishhyy.artificialsovereignty.performance.AsyncStateWriter;
 import com.swishhyy.artificialsovereignty.performance.PerformanceMonitor;
 import com.swishhyy.artificialsovereignty.performance.PerformanceSettings;
+import com.swishhyy.artificialsovereignty.players.PlayerSettings;
 import com.swishhyy.artificialsovereignty.performance.SimulationTier;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
@@ -132,6 +133,7 @@ public final class SovereigntyGame {
         this.config = config;
         this.performance = new PerformanceMonitor(performanceSettings);
         this.providers = ProviderGateway.create(ProviderSettings.load(configDirectory));
+        PlayerSettings.activate(PlayerSettings.load(configDirectory));
     }
 
     public static void install(Path directory, ModConfiguration config) {
@@ -199,9 +201,11 @@ public final class SovereigntyGame {
         // Load every file before applying any, so one invalid file leaves all settings unchanged.
         var performanceSettings = PerformanceSettings.load(configDirectory);
         var providerSettings = ProviderSettings.load(configDirectory);
+        var playerSettings = PlayerSettings.load(configDirectory);
         config = ModConfiguration.load(configDirectory);
         performance.apply(performanceSettings);
         providers.configure(providerSettings);
+        PlayerSettings.activate(playerSettings);
         invalidatePendingDecisions();
     }
 
@@ -683,6 +687,7 @@ public final class SovereigntyGame {
                 state.reports.clear();
             }
             state.offers.clear();
+            state.contracts = null;
             state.government = new Government();
             state.successionPending = false;
             state.nextReviewTick = server.getTickCount() + 20;

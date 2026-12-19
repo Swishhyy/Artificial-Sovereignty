@@ -20,6 +20,11 @@ public final class TreatyBook {
         return treaties.get(key);
     }
 
+    /** Treaties currently in force. */
+    public List<Treaty> active() {
+        return treaties.values().stream().filter(treaty -> treaty.status == Treaty.Status.ACTIVE).toList();
+    }
+
     public List<String> history() {
         return List.copyOf(history);
     }
