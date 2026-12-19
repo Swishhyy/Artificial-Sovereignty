@@ -21,6 +21,7 @@ import com.swishhyy.artificialsovereignty.llm.RequestBudget;
 import com.swishhyy.artificialsovereignty.performance.AsyncStateWriter;
 import com.swishhyy.artificialsovereignty.performance.PerformanceMonitor;
 import com.swishhyy.artificialsovereignty.performance.PerformanceSettings;
+import com.swishhyy.artificialsovereignty.military.FriendlyFire;
 import com.swishhyy.artificialsovereignty.performance.SimulationTier;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
@@ -740,18 +741,18 @@ public final class SovereigntyGame {
     }
 
     private boolean mayAttack(KingdomState state, LivingEntity entity) {
-        if (entity instanceof ServerPlayer player) {
-            for (var area : config.world().protectedAreas())
-                if (area.dimension().equals(dimension(player.level())) && Government.contains(area.x(), area.z(),
-                    player.blockPosition().getX(), player.blockPosition().getZ(), area.radius())) return false;
-            return config.rules().allowPlayerHostility()
-            && !player.isCreative() && !player.isSpectator() && state.government.hostileToPlayer(player.getName().getString(), player.getUUID().toString());
-        }
+        boolean inProtectedArea = false;
+        for (var area : config.world().protectedAreas())
+            if (entity.level() instanceof ServerLevel level && area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(),
+                entity.blockPosition().getX(), entity.blockPosition().getZ(), area.radius())) inProtectedArea = true;
+        if (entity instanceof ServerPlayer player)
+            return FriendlyFire.mayStrikePlayer(config.rules().allowPlayerHostility(), player.isCreative() || player.isSpectator(),
+                inProtectedArea, state.government.playerStance(player.getName().getString(), player.getUUID().toString()));
         if (entity instanceof Villager) {
-            if (!config.rules().allowKingWarfare()) return false;
             for (var entry : kingdoms.entrySet())
-                if (entry.getValue() != state && (entity.getUUID().toString().equals(entry.getValue().kingUuid) || entry.getValue().workers.stream().anyMatch(w -> entity.getUUID().toString().equals(w.uuid))))
-                    return state.government.hostileTo("king:" + entry.getKey());
+                if (entity.getUUID().toString().equals(entry.getValue().kingUuid) || entry.getValue().workers.stream().anyMatch(w -> entity.getUUID().toString().equals(w.uuid)))
+                    return FriendlyFire.mayStrikeCitizen(entry.getValue() == state, config.rules().allowKingWarfare(), inProtectedArea,
+                        state.government.relationships.get("king:" + entry.getKey()));
             return false;
         }
         return entity instanceof Monster;

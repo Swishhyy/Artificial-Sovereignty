@@ -47,7 +47,8 @@ public final class PrimitiveCatalog {
             + "  x/z within 16 and y -8..16. Builds one physical block per step; no creative resources.");
         add("eat", "consume bread and recover.");
         add("sleep", "travel to assigned safe bed.");
-        add("attack", "optional target name; only permitted hostile targets; approaches and attacks in melee.");
+        add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
+            + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
         add("check_condition", "condition=inventory (item,count), hungry, has_bed, health_below (health), hostile_nearby (radius 1-32, optional name), or block (block ID and position).");
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
@@ -77,6 +78,16 @@ public final class PrimitiveCatalog {
             + "  Keeps a task you already hold. Switches to the task's template if it names one. Fails when nothing is claimable;\n"
             + "  like any failure this can prompt an early royal review, so avoid tight claim loops on an empty board.");
         add("finish_task", "outcome=done or failed, optional note; closes the task you hold.");
+        add("shoot", "optional name, range 4-24 (default 16). Held bow or crossbow; draws (1s, crossbow 1.25s) then looses one real\n"
+            + "  arrow from inventory at the nearest visible permitted target in range. Holds fire if anyone else is in the line.");
+        add("guard", "optional x,y,z post (default where it stands), radius 4-24 (default 12), watch 10-120 steps (default 60).\n"
+            + "  Engages permitted hostiles within radius of the post (bow at range when carrying arrows), then returns to it.\n"
+            + "  Succeeds when the watch ends; loop the state to keep guarding.");
+        add("patrol", "route=x,z;x,z;... or places=a,b,... (2-16 waypoints, legs up to 64 blocks, loop closes back to the first),\n"
+            + "  radius 4-16 (default 8). Walks one lap engaging permitted hostiles it sees; succeeds when the lap is done.");
+        add("rally", "walk to your squad's rally point (within 48 blocks; see the military decision field).");
+        add("follow_leader", "distance 2-8 (default 3). Takes position that far behind your squad leader; succeeds once in place,\n"
+            + "  fails if the leader is not loaded within 24 blocks.");
         add("manage_department", "officers only, own department only: assign the default template to idle members up to\n"
             + "  workerQuota (assign_idle), reopen tasks held by dead citizens (release_missing), record a report (report).");
     }

@@ -47,7 +47,11 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | smith | base, template, addition; smithing table within 3 blocks; live smithing recipes, plain inputs only |
 | equip_armor / unequip_armor | item for equip_armor; optional slot=head/chest/legs/feet for unequip_armor (default all) |
 | eat / sleep | Bread consumption or travel to assigned bed and sleep |
-| attack | optional name; server rules and diplomatic stance determine legal targets |
+| attack | optional name; one melee blow at the nearest visible permitted target within 24 blocks, with the held weapon's real damage and cooldown (see [WARFARE.md](WARFARE.md)) |
+| shoot | optional name, range 4–24; held bow or crossbow, one real arrow from inventory per shot |
+| guard | optional x,y,z post, radius 4–24, watch 10–120 steps; engages permitted hostiles near the post, then returns |
+| patrol | route=x,z;x,z;... or places=a,b,...; walks one lap engaging permitted hostiles it sees |
+| rally / follow_leader | squad rally point within 48 blocks / formation distance 2–8 behind the squad leader |
 | check_condition | condition=inventory/hungry/has_bed/block, relevant item/count/block |
 | delegate | citizen UUID and template ID |
 | send_message | text, optional king destination |
@@ -166,7 +170,7 @@ After `find_block`, use optional string offsets `dx`, `dy` and `dz` (each from -
 
 Use `place_block` with a door or bed item and optional cardinal `facing`. Hand-operated doors support `interact` with open or close. Both halves must be editable.
 
-Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action. Permissions are checked during pursuit and combat.
+Guards can branch on `check_condition` with health_below (health threshold) or hostile_nearby (radius and optional name). A `move_to` target of `hostile:PlayerName` tracks an eligible player within 64 blocks. Use `attack` with the name as a separate action; `attack`, `shoot`, `guard` and `patrol` only choose targets they can see within 24 blocks. Permissions are checked during pursuit and on every blow or shot. Squads, war declarations and combat details are in [WARFARE.md](WARFARE.md).
 
 The King also receives daily counts of events such as recruitment, losses and diplomatic messages. Up to 14 active simulation days are retained in the world save. Review prompts include the newest complete days that fit the character budget. Disabling history inheritance resets the counts, recent events and template statistics on succession.
 
