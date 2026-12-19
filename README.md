@@ -12,6 +12,8 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Status includes claim coordinates.
 5. Check local laws with `@king_1 laws` or speak in ordinary chat using `@king_1 Hello, who are you?`.
 
+For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md#two-king-playtest).
+
 ## Runtime systems
 
 - Per-King model and provider configuration: Ollama, OpenAI-compatible, native Anthropic/Gemini and administrator-defined CLI.

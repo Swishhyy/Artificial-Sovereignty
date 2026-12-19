@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 
-/** Append-only human-readable event history. World-scoped storage integration is still pending. */
+/** Append-only human-readable event history. Stored in the current world data directory. */
 public final class EventJournal {
     private static final Gson GSON = new Gson();
     private final Path logFile;

@@ -130,7 +130,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
             check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run sovereignty status")
             if "king=spawned" not in check: continue
             print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
@@ -156,7 +156,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
             break
     else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
     command("stop")
@@ -168,6 +168,7 @@ try:
         assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
     assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
     assert restored["smoke"]["reports"] == snapshot["smoke"]["reports"]
+    assert restored["smoke"]["chronicle"]["days"][0]["counts"]["recruitment"] == 1
     assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
     print("Offline restart passed")
     # Both rulers die without an available provider. Only the succession kingdom may recover.

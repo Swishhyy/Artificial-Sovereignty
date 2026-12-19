@@ -6,6 +6,7 @@ import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.WorkReport;
+import com.swishhyy.artificialsovereignty.memory.Chronicle;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.llm.InferenceClient;
 import com.swishhyy.artificialsovereignty.memory.EventJournal;
@@ -539,7 +540,11 @@ public final class SovereigntyGame {
             state.objective = "";
             state.memory = "";
             state.knowledgeNotes = "";
-            if (!config.world().inheritHistory()) state.history = "";
+            if (!config.world().inheritHistory()) {
+                state.history = "";
+                state.chronicle = new Chronicle();
+                state.reports.clear();
+            }
             state.offers.clear();
             state.government = new Government();
             state.successionPending = false;
@@ -566,6 +571,9 @@ public final class SovereigntyGame {
             + state.government.relationships + "\nMembership: " + state.members + "\nRequests: " + state.requests + " failures: " + state.failedRequests
             + " prompt/response characters: " + state.promptCharacters + "/" + state.responseCharacters
             + "\nReported input/output tokens: " + state.inputTokens + "/" + state.outputTokens + " (" + state.tokenReportedRequests + " responses reported usage)"
+            + "\nKing behavior: " + state.kingBehavior.template + " state="
+            + (state.kingBehavior.completed ? "stopped" : state.kingBehavior.savedState)
+            + "\nRecent days: " + state.chronicle.recent(500)
             + "\nWork reports: " + safe(state.reports.toString(), 1800)
             + "\nKing inventory: " + (king == null ? "unloaded" : WorldActions.describe(king.getInventory())));
         for (var citizen : state.workers) {
@@ -868,6 +876,7 @@ public final class SovereigntyGame {
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
+            + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.history + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
@@ -920,6 +929,7 @@ public final class SovereigntyGame {
     void appendEvent(MinecraftServer server, String id, String category, String summary) {
         KingdomState state = kingdoms.get(id);
         if (state != null) {
+            state.chronicle.add(server.overworld().getGameTime() / 24000L, category);
             String updated = (state.history == null ? "" : state.history) + "\n" + category + ": " + safe(summary, 500);
             state.history = updated.substring(Math.max(0, updated.length() - 4000));
         }

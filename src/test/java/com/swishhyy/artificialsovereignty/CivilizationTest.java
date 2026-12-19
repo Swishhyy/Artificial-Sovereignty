@@ -115,4 +115,23 @@ class CivilizationTest {
         Correspondence.acknowledge(inbox, List.of("different"));
         assertEquals(3, inbox.size());
     }
+
+    @Test void loadTwoKingProfile(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        java.nio.file.Files.copy(java.nio.file.Path.of("config-examples/two-kings.json"), directory.resolve("config.json"));
+        var profile = ModConfiguration.load(directory);
+        assertEquals(List.of("north", "south"), profile.kings().stream().map(ModConfiguration.King::id).toList());
+        assertTrue(profile.kings().stream().allMatch(ModConfiguration.King::enabled));
+        assertFalse(profile.rules().allowPlayerHostility());
+    }
+
+    @Test void chroniclesRetainOnlyRecentActiveDaysAndWholeLines() {
+        var chronicle = new com.swishhyy.artificialsovereignty.memory.Chronicle();
+        for (int day = 0; day < 16; day++) chronicle.add(day, "trade");
+        chronicle.add(15, "trade");
+        String report = chronicle.recent(1200);
+        assertEquals(14, report.lines().count());
+        assertTrue(report.startsWith("day 15 {trade=2}"));
+        assertFalse(report.contains("day 1 "));
+        assertEquals("", chronicle.recent(5));
+    }
 }
