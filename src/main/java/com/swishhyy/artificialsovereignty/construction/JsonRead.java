@@ -10,6 +10,8 @@ import java.util.regex.Pattern;
 public final class JsonRead {
     public static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,32}");
     public static final Pattern BLUEPRINT = Pattern.compile("[a-zA-Z0-9_-]{1,64}");
+    /** Short King-chosen labels such as a building's purpose; letters, digits, spaces, _ and -. */
+    public static final Pattern LABEL = Pattern.compile("[a-zA-Z0-9 _-]{1,32}");
     public static final int MAX_HORIZONTAL = 30_000_000;
     public static final int MAX_VERTICAL = 2_048;
 
@@ -48,6 +50,21 @@ public final class JsonRead {
         if (value != Math.rint(value) || value < minimum || value > maximum)
             throw new IllegalArgumentException(field + " must be a whole number " + minimum + " to " + maximum);
         return (int) value;
+    }
+
+    /** An optional string-to-string object (params, substitutions); numbers are read as their text. */
+    public static java.util.Map<String, String> strings(JsonElement element, String field, int maxSize) {
+        JsonObject object = object(element, field);
+        if (object.size() > maxSize) throw new IllegalArgumentException(field + " allows at most " + maxSize + " entries");
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        for (var entry : object.entrySet()) {
+            JsonElement value = entry.getValue();
+            if (value == null || !value.isJsonPrimitive() || value.getAsJsonPrimitive().isBoolean())
+                throw new IllegalArgumentException(field + "." + entry.getKey() + " must be text or a whole number");
+            values.put(entry.getKey(), value.getAsJsonPrimitive().isNumber()
+                ? Integer.toString(integer(value, field + "." + entry.getKey(), 0, 999)) : value.getAsString());
+        }
+        return values;
     }
 
     /** Required integer block coordinates x, y and z of an object. */
