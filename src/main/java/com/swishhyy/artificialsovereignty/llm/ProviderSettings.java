@@ -17,7 +17,8 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
                                Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings,
                                Integer maxConcurrentRequests, Map<String, Integer> providerConcurrency,
                                Integer maxResponseTokens, Integer maxContextCharacters,
-                               Map<String, ModelPrice> pricing, String currency)
+                               Map<String, ModelPrice> pricing, String currency,
+                               Integer maxObservationSectionCharacters)
         implements SettingsFile.Validated {
     public static final String FILE_NAME = "providers.json";
     private static final Set<String> PROVIDERS = Set.of("ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli");
@@ -27,6 +28,9 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
     private static final int MIN_RESPONSE_TOKENS = 256, MAX_RESPONSE_TOKENS = 65_536;
     private static final int MIN_CONTEXT_CHARACTERS = 20_000, MAX_CONTEXT_CHARACTERS = 2_000_000;
     private static final int MAX_PRICED_MODELS = 256;
+    /** Default total for the optional observation sections; with the compact system prompt this suits a 32k-token local model. */
+    public static final int DEFAULT_OBSERVATION_SECTION_CHARACTERS = 12_000;
+    private static final int MIN_OBSERVATION_SECTION_CHARACTERS = 2_000, MAX_OBSERVATION_SECTION_CHARACTERS = 1_000_000;
     private static final double MAX_PRICE_PER_MILLION = 10_000;
 
     /** Another provider used while the primary is unhealthy. A CLI fallback needs an explicit argv. */
@@ -94,6 +98,19 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
         if (maxContextCharacters == null) maxContextCharacters = 200_000;
         pricing = pricing == null ? Map.of() : Map.copyOf(pricing);
         if (currency == null) currency = "USD";
+        if (maxObservationSectionCharacters == null) maxObservationSectionCharacters = DEFAULT_OBSERVATION_SECTION_CHARACTERS;
+    }
+
+    /** The settings shape before the observation section budget existed. */
+    public ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, Integer maxBackoffMillis,
+                            Integer requestTimeoutSeconds, Integer unhealthyAfterFailures,
+                            Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings,
+                            Integer maxConcurrentRequests, Map<String, Integer> providerConcurrency,
+                            Integer maxResponseTokens, Integer maxContextCharacters,
+                            Map<String, ModelPrice> pricing, String currency) {
+        this(maxRetries, baseBackoffMillis, maxBackoffMillis, requestTimeoutSeconds, unhealthyAfterFailures,
+            fallbackCooldownSeconds, kings, maxConcurrentRequests, providerConcurrency, maxResponseTokens,
+            maxContextCharacters, pricing, currency, null);
     }
 
     /** The settings shape before concurrency, context and pricing options existed. */
@@ -101,7 +118,7 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
                             Integer requestTimeoutSeconds, Integer unhealthyAfterFailures,
                             Integer fallbackCooldownSeconds, Map<String, KingPolicy> kings) {
         this(maxRetries, baseBackoffMillis, maxBackoffMillis, requestTimeoutSeconds, unhealthyAfterFailures,
-            fallbackCooldownSeconds, kings, null, null, null, null, null, null);
+            fallbackCooldownSeconds, kings, null, null, null, null, null, null, null);
     }
 
     public static ProviderSettings defaults() {
@@ -147,6 +164,8 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
                     || !validPrice(price.inputPerMillion()) || !validPrice(price.outputPerMillion()))
                 throw new IllegalArgumentException("pricing needs model IDs with inputPerMillion/outputPerMillion 0-" + (int) MAX_PRICE_PER_MILLION);
         }
+        if (maxObservationSectionCharacters < MIN_OBSERVATION_SECTION_CHARACTERS || maxObservationSectionCharacters > MAX_OBSERVATION_SECTION_CHARACTERS)
+            throw new IllegalArgumentException("maxObservationSectionCharacters must be " + MIN_OBSERVATION_SECTION_CHARACTERS + "-" + MAX_OBSERVATION_SECTION_CHARACTERS);
         if (!currency.matches("[A-Za-z]{1,8}")) throw new IllegalArgumentException("currency must be a short label such as USD");
     }
 

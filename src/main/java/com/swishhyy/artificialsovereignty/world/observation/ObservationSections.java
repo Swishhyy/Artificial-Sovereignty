@@ -18,6 +18,7 @@ public final class ObservationSections {
     static {
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
+        register("jobs", JobsSection.MAX_CHARACTERS, context -> JobsSection.render(context.kingdom().templates, context.kingdom().workers));
         register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(6, 2));
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));
@@ -119,15 +120,43 @@ public final class ObservationSections {
         return sections;
     }
 
-    /** Rendered as "; label: text" pairs; empty sections are omitted. */
-    public static String render(ObservationContext context) {
-        StringBuilder text = new StringBuilder();
+    /**
+     * Rendered as "; label: text" pairs; empty sections are omitted. Together they stay within
+     * {@code budget} characters: lowest-priority sections are trimmed or left out first and named.
+     */
+    public static String render(ObservationContext context, int budget) {
+        List<ObservationBudget.Rendered> rendered = new ArrayList<>();
         for (Section section : SECTIONS) {
             String value = section.renderer().apply(context);
             if (value == null || value.isBlank()) continue;
             if (value.length() > section.maxCharacters()) value = value.substring(0, section.maxCharacters());
-            text.append("; ").append(section.label()).append(": ").append(value);
+            rendered.add(new ObservationBudget.Rendered(section.label(), value, ObservationPriority.of(section.label())));
         }
-        return text.toString();
+        return ObservationBudget.fit(rendered, budget);
+    }
+
+    /**
+     * One section by label (case-insensitive), truncated to its own limit, for a "section:LABEL"
+     * knowledge query. Empty for an unknown label; a section that fails to render says so.
+     */
+    public static java.util.Optional<String> section(ObservationContext context, String label) {
+        for (Section section : SECTIONS) {
+            if (!section.label().equalsIgnoreCase(label.strip())) continue;
+            String value;
+            try {
+                value = section.renderer().apply(context);
+            } catch (RuntimeException failure) {
+                com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.warn("Could not render section {} for a query", section.label(), failure);
+                return java.util.Optional.of("unavailable right now");
+            }
+            if (value == null || value.isBlank()) return java.util.Optional.of("nothing to report");
+            return java.util.Optional.of(value.length() > section.maxCharacters() ? value.substring(0, section.maxCharacters()) : value);
+        }
+        return java.util.Optional.empty();
+    }
+
+    /** Every section label, in order. */
+    public static List<String> labels() {
+        return SECTIONS.stream().map(Section::label).toList();
     }
 }

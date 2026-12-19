@@ -30,7 +30,7 @@ public final class PrimitiveCatalog {
         add("collect_items", "optional item ID, picks up nearby dropped items physically.");
         add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
             + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
-        add("craft", "item ID (see recipe reference); consumes physical materials, nearby crafting table for larger recipes.\n"
+        add("craft", "item ID (query recipe:ITEM); consumes physical materials, nearby crafting table for larger recipes.\n"
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
@@ -280,7 +280,12 @@ public final class PrimitiveCatalog {
         return PRIMITIVES.containsKey(name);
     }
 
-    /** Reference lines for the King's system prompt, one bullet per primitive. */
+    /** Full reference text of one primitive, or null for an unknown name. */
+    public static String reference(String name) {
+        return PRIMITIVES.get(name);
+    }
+
+    /** Full reference, one bullet per primitive; served on demand and in docs, not in the system prompt. */
     public static String reference() {
         StringBuilder text = new StringBuilder();
         PRIMITIVES.forEach((name, reference) -> text.append("- ").append(name).append(": ").append(reference).append('\n'));

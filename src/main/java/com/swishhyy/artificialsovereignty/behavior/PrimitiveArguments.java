@@ -89,6 +89,11 @@ public final class PrimitiveArguments {
         return rule == null ? Map.of() : rule.ids();
     }
 
+    /** The publish-time rule of a primitive, or null when it accepts any text arguments. */
+    public static ArgumentRule rule(String primitive) {
+        return RULES.get(primitive);
+    }
+
     static void check(String where, String primitive, Map<String, String> arguments) {
         if ("check_condition".equals(primitive)) {
             ConditionCatalog.check(where, arguments == null ? Map.of() : arguments);

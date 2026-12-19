@@ -265,7 +265,22 @@ Relationships accept `player:<uuid>` as well as `player:Name`; when both exist t
 
 Each template records successful and failed actions across the King and workers. A running action counts only when it resolves. The King receives a bounded summary at strategic review, including the most frequently failed state and the previous revision's totals. Operators can read it via `/sovereignty inspect king_1`.
 
-A King may request its own saved designs with `{"knowledge":["template:harvester","blueprint:cottage"]}`. Results share the 5,000-character notes limit. Submitting a changed graph under the same ID restarts assigned actors. An identical graph preserves progress unless the King explicitly reassigns an actor.
+A King may request its own saved designs with `{"knowledge":["template:harvester","blueprint:cottage"]}`. Results share the 5,000-character notes limit; an answer that no longer fits is not cut but listed as "Not answered for length" so the King can ask again next review.
+
+### Jobs and blueprints
+
+Jobs are the King's behavior templates: the King invents, names, edits, retires and assigns them through validated decisions (`behavior`, `templates`, `assignments`, `assign`); no job list is built in. Building blueprints are separate designs used by `build` and projects. The King's observation has a `jobs` section (each job with its state count, how many citizens hold it and which state they are in, and how many citizens have no job) next to the `blueprint materials` section, and the operator panel has separate Jobs and Blueprints pages (see [ADMIN_GUIDE.md](ADMIN_GUIDE.md)).
+
+### Reference queries
+
+The system prompt lists every primitive, condition and decision field by name with a short summary only. The full text is one knowledge query away and arrives in the next review's knowledge notes:
+
+- `primitive:NAME`: the full reference of a primitive plus its publish-time checks (required keys, ranges, choices, ID formats) and an example.
+- `field:NAME`: the full JSON shape and meaning of an optional decision field (case-insensitive name).
+- `condition:NAME`: a condition's arguments and an example.
+- `section:LABEL`: one observation section in full, for sections the observation budget left out (see [PROVIDERS.md](PROVIDERS.md)).
+
+Reference answers are not recorded as known facts. Long field references (up to about 2,300 characters) mean only two or three fit in one review's 5,000-character notes. Rejected decisions still name the field, the broken rule and a corrected example; the correction request also suggests these queries. Submitting a changed graph under the same ID restarts assigned actors. An identical graph preserves progress unless the King explicitly reassigns an actor.
 
 ## Local actions
 

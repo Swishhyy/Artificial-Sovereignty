@@ -38,6 +38,18 @@ public final class ArgumentRule {
 
     public String example() { return example; }
 
+    /** The publish-time checks in words, for the King's on-demand reference ("needs item; count 1-64; e.g. {...}"). */
+    public String describe() {
+        List<String> parts = new ArrayList<>();
+        if (!required.isEmpty()) parts.add("needs " + String.join(", ", required.stream().map(keys -> keys.replace("|", " or ")).toList()));
+        ranges.forEach((key, bounds) -> parts.add(key + " " + bounds[0] + "-" + bounds[1]));
+        choices.forEach((key, allowed) -> parts.add(key + "=" + String.join("/", new java.util.TreeSet<>(allowed))));
+        ids.forEach((key, kind) -> parts.add(key + " is a " + kind.name().toLowerCase(java.util.Locale.ROOT) + " ID"));
+        for (String group : coordinateGroups) parts.add(group + " together as whole numbers");
+        parts.add("e.g. " + example);
+        return String.join("; ", parts);
+    }
+
     /** Throws with the field, the broken rule and a corrected example. */
     void check(String where, String name, Map<String, String> arguments) {
         Map<String, String> args = arguments == null ? Map.of() : arguments;

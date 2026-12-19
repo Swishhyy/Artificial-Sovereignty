@@ -71,28 +71,35 @@ final class DecisionExecutor {
             snapshot = KingdomSnapshot.capture(game.kingdoms());
             if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
-                StringBuilder notes = new StringBuilder();
+                var notes = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes();
                 for (var query : response.getAsJsonArray("knowledge")) {
                     String term = query.getAsString();
                     if (term.startsWith("template:") || term.startsWith("blueprint:")) {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
-                        notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
+                        notes.add(term, term + "=" + GSON.toJson(design));
+                        continue;
+                    }
+                    var reference = com.swishhyy.artificialsovereignty.llm.KingReference.answer(term)
+                        .or(() -> com.swishhyy.artificialsovereignty.world.observation.SectionQuery.answer(term, () -> new com.swishhyy.artificialsovereignty.world.observation.ObservationContext(
+                            server, game.configuration(), settings, state, game.kingEntity(server, state), game.kingdoms())));
+                    if (reference.isPresent()) {
+                        notes.add(term, reference.get());
                         continue;
                     }
                     var liveAnswer = com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeAnswers.answer(server, state, game.kingEntity(server, state), term);
                     if (liveAnswer.isPresent()) {
-                        notes.append(liveAnswer.get()).append('\n');
+                        notes.add(term, liveAnswer.get());
                         continue;
                     }
-                    notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));
                     String lower = term.toLowerCase(java.util.Locale.ROOT);
-                    notes.append(" item IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
-                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
-                    notes.append(" block IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream()
-                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList()).append('\n');
+                    notes.add(term, term + ": " + com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term)
+                        + " item IDs: " + net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
+                            .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList()
+                        + " block IDs: " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream()
+                            .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
                 }
-                state.knowledgeNotes = safe(notes.toString(), 5000);
+                state.knowledgeNotes = safe(notes.render(), com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes.MAX_CHARACTERS);
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 200);
             }
             if (blueprint != null) state.blueprints.put(blueprint.id(), blueprint);
