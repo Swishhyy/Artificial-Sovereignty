@@ -14,8 +14,8 @@ public final class ObservationPriority {
     static {
         set(Priority.ESSENTIAL, "your last rejected decision", "jobs", "threats", "alarm", "injured", "food");
         set(Priority.HIGH, "tasks and departments", "housing", "citizen condition", "storage", "construction", "military",
-            "relevant knowledge", "foreign affairs", "civic affairs", "player petitions and agreements", "justice", "treaties");
-        set(Priority.LOW, "known facts", "recalled events", "ender eye bearings", "citizen names", "portals", "reconnaissance",
+            "relevant knowledge", "recalled events", "foreign affairs", "civic affairs", "player petitions and agreements", "justice", "treaties");
+        set(Priority.LOW, "known facts", "ender eye bearings", "citizen names", "portals", "reconnaissance",
             "reputation", "your identity", "offline work (estimates are not goods)", "settlement plan", "blueprint materials",
             "tools in hand", "equipment", "farm production", "livestock", "citizens abroad");
     }
@@ -24,6 +24,11 @@ public final class ObservationPriority {
 
     private static void set(Priority priority, String... labels) {
         for (String label : labels) PRIORITIES.put(label, priority);
+    }
+
+    /** Every label given a priority here, so a test can catch one that no longer names a section. */
+    public static java.util.Set<String> labels() {
+        return java.util.Collections.unmodifiableSet(PRIORITIES.keySet());
     }
 
     public static Priority of(String label) {

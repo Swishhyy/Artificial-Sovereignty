@@ -95,8 +95,8 @@ class KingPromptBudgetTest {
     @Test void everyPrioritisedLabelIsARealSection() {
         List<String> labels = ObservationSections.labels();
         assertTrue(labels.contains("jobs"));
-        for (String label : List.of("your last rejected decision", "known facts", "relevant knowledge", "offline work (estimates are not goods)"))
-            assertTrue(labels.contains(label), label);
+        for (String label : com.swishhyy.artificialsovereignty.world.observation.ObservationPriority.labels())
+            assertTrue(labels.contains(label), "prioritised label is not a section: " + label);
         assertEquals(labels.size(), labels.stream().distinct().count());
     }
 
@@ -124,6 +124,34 @@ class KingPromptBudgetTest {
         String rendered = notes.render();
         assertTrue(rendered.length() <= KnowledgeNotes.MAX_CHARACTERS);
         assertTrue(rendered.endsWith("Not answered for length (ask again next review): field:military"), rendered);
+    }
+
+    @Test void anAnswerLongerThanTheBudgetIsClippedNotDeferredForever() {
+        var notes = new KnowledgeNotes();
+        notes.add("template:castle_builder", "t".repeat(6000));
+        String rendered = notes.render();
+        assertTrue(rendered.length() <= KnowledgeNotes.MAX_CHARACTERS);
+        assertTrue(rendered.contains("[cut for length]"), rendered.substring(rendered.length() - 40));
+        assertFalse(rendered.contains("Not answered"));
+    }
+
+    @Test void craftShortcutsStayKnown() {
+        String prompt = KingPrompt.system(ModConfiguration.defaults());
+        assertTrue(prompt.contains("craft item= accepts these basic recipes"));
+        for (String item : com.swishhyy.artificialsovereignty.economy.SurvivalRecipes.RECIPES.keySet()) assertTrue(prompt.contains(item), item);
+        assertTrue(KingReference.answer("primitive:craft").orElseThrow().contains("bread: 3 wheat → 1 at table"));
+    }
+
+    @Test void namedMapFieldsShowTheirShapeNotExampleNames() {
+        String fields = KingReference.fieldIndex();
+        assertTrue(fields.contains("- \"places\": name → {x, y, z, dimension, note}"), fields);
+        assertTrue(fields.contains("- \"routes\": name → [list]"), fields);
+        assertTrue(fields.contains("- \"citizenNames\": name → text"), fields);
+        assertTrue(fields.contains("- \"departments\": name → {members, officers"), fields);
+        assertTrue(fields.contains("- \"emergency\": active, reason"), fields);
+        // Examples that are not strict JSON still show their keys.
+        assertTrue(fields.contains("- \"succession\": heir, family"), fields);
+        assertTrue(fields.contains("- \"civics\": verdicts, bounties"), fields);
     }
 
     @Test void observationBudgetIsAProviderSetting() {

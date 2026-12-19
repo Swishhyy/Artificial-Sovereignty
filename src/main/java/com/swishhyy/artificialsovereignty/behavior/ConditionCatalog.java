@@ -59,6 +59,11 @@ public final class ConditionCatalog {
         add("dark", rule().range("light", 1, 15).example("{\"condition\":\"dark\",\"light\":\"8\"}"));
         add("block_tag", rule().require("tag").together("x,y,z")
             .example("{\"condition\":\"block_tag\",\"tag\":\"minecraft:logs\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"}"));
+        // Evaluated by the dimensions cluster in WorldActions; listed so templates using them can be published.
+        add("lava_nearby", rule().range("radius", 1, 8).example("{\"condition\":\"lava_nearby\",\"radius\":\"4\"}"));
+        add("mob_nearby", rule().require("entity").id("entity", IdKind.ENTITY).range("radius", 1, 32)
+            .example("{\"condition\":\"mob_nearby\",\"entity\":\"ghast\",\"radius\":\"16\"}"));
+        add("in_dimension", rule().require("dimension").example("{\"condition\":\"in_dimension\",\"dimension\":\"the_nether\"}"));
         add("site_status", rule().require("site").require("status").choice("status", "active", "depleted", "abandoned")
             .example("{\"condition\":\"site_status\",\"site\":\"north_mine\",\"status\":\"depleted\"}"));
     }

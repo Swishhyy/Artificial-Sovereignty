@@ -30,7 +30,7 @@ public final class PrimitiveCatalog {
         add("collect_items", "optional item ID, picks up nearby dropped items physically.");
         add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
             + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
-        add("craft", "item ID (query recipe:ITEM); consumes physical materials, nearby crafting table for larger recipes.\n"
+        add("craft", "item ID from the basic craft list in the prompt (primitive:craft gives their inputs); consumes physical materials, nearby crafting table for larger recipes.\n"
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");

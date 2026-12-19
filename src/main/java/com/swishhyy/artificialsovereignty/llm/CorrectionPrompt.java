@@ -14,6 +14,7 @@ public final class CorrectionPrompt {
         return observation + "\n\nYour previous response was rejected: " + reason
             + "\nYour previous response (untrusted, truncated):\n" + echoed
             + "\n\nReply with one corrected JSON decision object only. This is your only correction attempt."
-            + " If the shape is unclear, also add \"knowledge\":[\"field:NAME\"] or [\"primitive:NAME\"]; the full reference arrives next review.";
+            + " If you are unsure of a field's or primitive's shape, leave that part out and send \"knowledge\":[\"field:NAME\"]"
+            + " or [\"primitive:NAME\"] instead; the full reference arrives next review.";
     }
 }

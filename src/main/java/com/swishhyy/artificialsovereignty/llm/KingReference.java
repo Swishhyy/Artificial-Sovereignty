@@ -1,9 +1,15 @@
 package com.swishhyy.artificialsovereignty.llm;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.swishhyy.artificialsovereignty.behavior.ArgumentRule;
 import com.swishhyy.artificialsovereignty.behavior.ConditionCatalog;
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveArguments;
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
+import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +34,7 @@ public final class KingReference {
     /** Most top-level keys listed for one decision field. */
     static final int MAX_FIELD_KEYS = 8;
     private static final String CLIPPED = "…";
+    private static final String CRAFT = "craft";
     /** A sentence end, not the dot of "e.g." or "i.e.". */
     private static final Pattern SENTENCE_END = Pattern.compile("(?<!e\\.g)(?<!i\\.e)\\.\\s");
 
@@ -74,7 +81,22 @@ public final class KingReference {
         StringBuilder text = new StringBuilder(PRIMITIVE_QUERY).append(name).append(": ").append(oneLine(reference));
         ArgumentRule rule = PrimitiveArguments.rule(name);
         if (rule != null) text.append(" Checked when published: ").append(rule.describe());
+        if (CRAFT.equals(name)) text.append(" Basic recipes for item=: ").append(basicRecipes());
         return text.toString();
+    }
+
+    /** Names craft item= accepts without a grid. */
+    public static String basicCraftItems() {
+        return String.join(", ", new java.util.TreeSet<>(SurvivalRecipes.RECIPES.keySet()));
+    }
+
+    /** "bread: 3 wheat → 1 at table" for each basic recipe. */
+    static String basicRecipes() {
+        List<String> recipes = new ArrayList<>();
+        new java.util.TreeMap<>(SurvivalRecipes.RECIPES).forEach((item, recipe) -> recipes.add(item + ": "
+            + String.join(" + ", new java.util.TreeMap<>(recipe.inputs()).entrySet().stream().map(input -> input.getValue() + " " + input.getKey()).toList())
+            + " → " + recipe.output() + (recipe.table() ? " at table" : "")));
+        return String.join("; ", recipes);
     }
 
     private static String field(String name) {
@@ -104,41 +126,81 @@ public final class KingReference {
     }
 
     /**
-     * A field documented by a JSON example is summarised by its top-level keys (a list of objects as
-     * "list of {keys}"); anything else by its first sentence.
+     * A field documented by a JSON example is summarised by its shape: the top-level keys, a list of
+     * objects as "list of {keys}", or a map of King-chosen names (an example entry is "" to forget, or
+     * the only entry holds an object) as "name → {keys}". Anything else by its first sentence.
      */
     static String fieldSummary(String reference) {
-        List<String> keys = topLevelKeys(reference);
-        if (keys.isEmpty()) return summary(reference);
-        String shown = String.join(", ", keys.stream().limit(MAX_FIELD_KEYS).toList());
-        if (keys.size() > MAX_FIELD_KEYS) shown += ", +" + (keys.size() - MAX_FIELD_KEYS) + " more";
-        return reference.strip().startsWith("[") ? "list of {" + shown + "}" : shown;
+        JsonElement example = leadingJson(reference);
+        if (example == null) {
+            List<String> keys = textualKeys(reference);
+            return keys.isEmpty() ? summary(reference) : String.join(", ", keys.stream().limit(MAX_FIELD_KEYS).toList());
+        }
+        if (example.isJsonArray()) {
+            JsonArray list = example.getAsJsonArray();
+            return list.isEmpty() || !list.get(0).isJsonObject() ? summary(reference) : "list of {" + keys(list.get(0).getAsJsonObject()) + "}";
+        }
+        JsonObject object = example.getAsJsonObject();
+        if (object.isEmpty()) return summary(reference);
+        boolean namedMap = object.size() == 1 && object.entrySet().iterator().next().getValue().isJsonObject()
+            || object.entrySet().stream().anyMatch(entry -> isEmptyText(entry.getValue()));
+        if (!namedMap) return keys(object);
+        JsonElement entry = object.entrySet().iterator().next().getValue();
+        String value = entry.isJsonObject() ? "{" + keys(entry.getAsJsonObject()) + "}" : entry.isJsonArray() ? "[list]" : "text";
+        return "name → " + value;
     }
 
-    /**
-     * Keys of the leading JSON object of a reference text (or of the first object in a leading list),
-     * in order; empty if the text does not start with one.
-     */
-    static List<String> topLevelKeys(String reference) {
+    private static boolean isEmptyText(JsonElement value) {
+        return value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() && value.getAsString().isEmpty();
+    }
+
+    private static String keys(JsonObject object) {
+        List<String> keys = new ArrayList<>(object.keySet());
+        String shown = String.join(", ", keys.stream().limit(MAX_FIELD_KEYS).toList());
+        return keys.size() > MAX_FIELD_KEYS ? shown + ", +" + (keys.size() - MAX_FIELD_KEYS) + " more" : shown;
+    }
+
+    /** The JSON object or list a reference text starts with, or null when it starts with prose or is not valid JSON. */
+    static JsonElement leadingJson(String reference) {
+        String text = reference.strip();
+        if (!text.startsWith("{") && !text.startsWith("[")) return null;
+        int depth = 0;
+        for (int index = 0; index < text.length(); index++) {
+            char character = text.charAt(index);
+            if (character == '"') {
+                index = closingQuote(text, index);
+                if (index < 0) return null;
+            } else if (character == '{' || character == '[') {
+                depth++;
+            } else if ((character == '}' || character == ']') && --depth == 0) {
+                try {
+                    return JsonParser.parseString(text.substring(0, index + 1));
+                } catch (JsonParseException notJson) {
+                    // A hand-written example that is not strict JSON is summarised by its prose instead.
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Top-level keys of a leading example that is JSON-like but not strict JSON (e.g. "a"|null). */
+    static List<String> textualKeys(String reference) {
         List<String> keys = new ArrayList<>();
         String text = reference.strip();
-        int keyDepth;
-        if (text.startsWith("{")) keyDepth = 1;
-        else if (text.startsWith("[") && next(text, 1) == '{') keyDepth = 2;
-        else return keys;
+        if (!text.startsWith("{")) return keys;
         int depth = 0;
         for (int index = 0; index < text.length(); index++) {
             char character = text.charAt(index);
             if (character == '"') {
                 int end = closingQuote(text, index);
                 if (end < 0) return keys;
-                if (depth == keyDepth && next(text, end + 1) == ':' && !keys.contains(text.substring(index + 1, end)))
-                    keys.add(text.substring(index + 1, end));
+                if (depth == 1 && end + 1 < text.length() && text.charAt(end + 1) == ':') keys.add(text.substring(index + 1, end));
                 index = end;
             } else if (character == '{' || character == '[') {
                 depth++;
-            } else if (character == '}' || character == ']') {
-                if (--depth == 0) return keys;
+            } else if ((character == '}' || character == ']') && --depth == 0) {
+                return keys;
             }
         }
         return keys;
@@ -150,12 +212,6 @@ public final class KingReference {
             else if (text.charAt(index) == '"') return index;
         }
         return -1;
-    }
-
-    private static char next(String text, int from) {
-        for (int index = from; index < text.length(); index++)
-            if (!Character.isWhitespace(text.charAt(index))) return text.charAt(index);
-        return 0;
     }
 
     private static String oneLine(String text) {
