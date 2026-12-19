@@ -37,7 +37,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | find_block | block ID, radius 1–16, mature=true for crops; remembers position |
 | move_to | target=king/nearest_player/bed/block/king:other_id, or x,y,z |
 | mine_block | remembered target or x,y,z; optional block filter; correct tools, survival breaking time, real drops; refuses next to lava/water |
-| collect_items | optional item ID; picks up nearby physical drops, only where the kingdom may edit (never protected areas, other claims, or anywhere when world edits are off) and never stacks still under their pickup delay |
+| collect_items | optional item ID; picks up nearby physical drops, only where the kingdom may edit (never protected areas, other claims, or anywhere when world edits are off) and never takes stacks still under their pickup delay (it keeps running until they can be picked up) |
 | place_block | item, remembered position or x,y,z; actual item consumed |
 | craft | item; basic recipe reference, or grid (comma-separated row-major IDs / '-' for empty), size 2/3 and optional expected item |
 | interact | operation=till/plant_wheat/plant_carrot/plant_potato/plant_beetroot/open/close (doors and fence gates), remembered position or x,y,z |

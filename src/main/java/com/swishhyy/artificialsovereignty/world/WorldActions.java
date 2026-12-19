@@ -324,11 +324,12 @@ final class WorldActions {
     private Outcome collect(Map<String, String> args) {
         Item filter = args.containsKey("item") ? item(args.get("item")) : null;
         var nearby = level.getEntitiesOfClass(ItemEntity.class, actor.getBoundingBox().inflate(8),
-            // Like any other world edit: only where the kingdom may work (never protected areas or other claims), and never
-            // items still under their pickup delay (fresh drops, including a player's death drops).
-            e -> e.isAlive() && !e.hasPickUpDelay() && mayEdit.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
-        ItemEntity closest = nearby.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
-        if (closest == null) return Outcome.FAILURE;
+            // Like any other world edit: only where the kingdom may work (never protected areas or other claims).
+            e -> e.isAlive() && mayEdit.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
+        // Items under their pickup delay (fresh drops, a player's death drops) are waited for, never taken early.
+        ItemEntity closest = nearby.stream().filter(e -> !e.hasPickUpDelay())
+            .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+        if (closest == null) return nearby.isEmpty() ? Outcome.FAILURE : Outcome.RUNNING;
         if (actor.distanceToSqr(closest) > 4) return navigate(closest.blockPosition(), 1.5);
         var stack = closest.getItem();
         // Never strip item components from special stacks: only ordinary default stacks are handled.

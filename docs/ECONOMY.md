@@ -14,7 +14,7 @@ Kings can name real containers as storage, count what they hold, and have citize
 - `""` forgets a name. Forgetting an unknown name rejects the decision. At most 24 storages.
 - `category` is a free label for the King's own use, except `treasury`, which marks government reserves (see [Money, wages and budgets](#money-wages-and-budgets)).
 - Re-registering a name at the same position keeps its counts and clears a DESTROYED flag. Moving it clears the counts.
-- A double chest registered at either half is counted and used as the whole 54-slot chest while both halves are loaded (only the registered half otherwise). Registering both halves under two names counts the same items twice. The first count after this change on an older save may journal the other half's contents once as a change made outside logistics.
+- A double chest registered at either half is counted and used as the whole 54-slot chest while both halves are loaded (only the registered half otherwise). Registering both halves under two names counts the same items twice. Department budgets apply to `transfer_items` at either half. The first count after this change on an older save may journal the other half's contents once as a change made outside logistics.
 
 ### Inventory index
 

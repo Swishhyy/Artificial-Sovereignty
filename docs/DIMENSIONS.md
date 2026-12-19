@@ -72,7 +72,7 @@ The King sees two new observation sections:
 - `citizens abroad`: each loaded citizen outside the home dimension, with dimension, position, health, carried item count, lava within 4 blocks and the creatures in line of sight within 16 blocks by type (hostile ones marked). At most 1200 characters.
 - `ender eye bearings`: the last 12 throws, newest first.
 
-`travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`.
+`travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`. `collect_items` only picks up items where the kingdom may edit; outside the King's claim that currently means nowhere (see the known limit in [the audit status](development/AUDIT_2026-12-19.md)).
 
 ### dimensions.json
 

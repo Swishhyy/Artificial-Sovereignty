@@ -67,6 +67,15 @@ public final class StorageAccess {
         return containerAt(level, pos(site));
     }
 
+    /** True when both positions open the same container: the same block, or the two halves of one double chest. */
+    public static boolean sameContainer(ServerLevel level, BlockPos first, BlockPos second) {
+        if (first.equals(second)) return true;
+        if (!GatheringSupport.loaded(level, first)) return false;
+        BlockState state = level.getBlockState(first);
+        return state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+            && ChestBlock.getConnectedBlockPos(first, state).equals(second);
+    }
+
     /**
      * The container at a loaded position, or null. A chest joined to a loaded neighbour is the combined 54-slot
      * double chest, as a player opening either half sees it; an unloaded other half leaves just this half.
