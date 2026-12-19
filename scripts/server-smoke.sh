@@ -48,6 +48,7 @@ class MockModel(http.server.BaseHTTPRequestHandler):
             # A review should not interrupt a pending furnace operation.
             decision.pop("behavior")
             decision.pop("kingBehavior")
+            decision["knowledge"] = ["template:smoke_craft"]
         response = json.dumps({"message":{"content":json.dumps(decision)}}).encode()
         self.send_response(200); self.send_header("Content-Type","application/json")
         self.send_header("Content-Length",str(len(response))); self.end_headers(); self.wfile.write(response)
@@ -112,7 +113,7 @@ try:
         if calls and "smoke-test-passed" in status and "rival-smoke-passed" in status and "workers=1" in status:
             inspection=command("sovereignty inspect smoke")
             print(inspection)
-            if "oak_planks=4" in inspection and "bread=5" in inspection and any(call.get("model") == "test-rival" and "Greetings from smoke" in json.dumps(call) for call in calls): break
+            if sum(c.get("model") == "test-model" for c in calls) >= 2 and "oak_planks=4" in inspection and "bread=5" in inspection and any(call.get("model") == "test-rival" and "Greetings from smoke" in json.dumps(call) for call in calls): break
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
@@ -135,6 +136,8 @@ try:
     snapshot=json.loads((run/"world/data/artificial-sovereignty.json").read_text())
     assert snapshot["smoke"]["kingUuid"] and snapshot["smoke"]["objective"]=="smoke-test-passed"
     assert "smoke_craft" in snapshot["smoke"]["templates"]
+    assert snapshot["smoke"]["reports"]["smoke_craft"]["successes"] >= 8
+    assert "iron_ingot" in snapshot["smoke"]["knowledgeNotes"]
     assert len(snapshot["smoke"]["workers"]) == 1
     assert snapshot["rival"]["kingUuid"] and snapshot["rival"]["objective"] == "rival-smoke-passed"
     assert snapshot["rival"]["kingUuid"] != snapshot["smoke"]["kingUuid"]
@@ -158,6 +161,7 @@ try:
         assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
         assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
     assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
+    assert restored["smoke"]["reports"] == snapshot["smoke"]["reports"]
     assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
     print("Offline restart passed")
     print("Sovereignty dedicated-server smoke test passed")

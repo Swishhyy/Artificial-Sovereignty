@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.llm.InferenceClient;
 import com.swishhyy.artificialsovereignty.memory.EventJournal;
@@ -431,6 +432,7 @@ public final class SovereigntyGame {
                 var result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
                     : perform(server, settings, state, citizen, villager, action, args);
                 if (result != BehaviorInterpreter.Outcome.RUNNING) {
+                    state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).record(key, result);
                     citizen.currentAction = null;
                     if (result == BehaviorInterpreter.Outcome.FAILURE && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
                         citizen.lastOutcomeTick = server.getTickCount();
@@ -464,8 +466,14 @@ public final class SovereigntyGame {
         String id = managed.get(entity.getUUID());
         if (id == null) return;
         var state = kingdoms.get(id);
-        if (state == null || state.collapsed || server.getTickCount() - state.lastIncidentTick < 100) return;
-        state.lastIncidentTick = server.getTickCount();
+        if (state == null || state.collapsed || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return;
+        if (attacker instanceof ServerPlayer player) {
+            Visit visit = visits.computeIfAbsent(id + ":" + player.getUUID(), ignored -> new Visit());
+            if (!visit.allow("harm", server.getTickCount())) return;
+        } else {
+            if (server.getTickCount() - state.lastIncidentTick < 100) return;
+            state.lastIncidentTick = server.getTickCount();
+        }
         appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard" : attacker.getName().getString())
             + " hurt " + entity.getName().getString());
         if (attacker instanceof ServerPlayer player) playerPolicies.enforceLaw(server, id, state, player, "harm");
@@ -557,6 +565,7 @@ public final class SovereigntyGame {
             + state.government.relationships + "\nMembership: " + state.members + "\nRequests: " + state.requests + " failures: " + state.failedRequests
             + " prompt/response characters: " + state.promptCharacters + "/" + state.responseCharacters
             + "\nReported input/output tokens: " + state.inputTokens + "/" + state.outputTokens + " (" + state.tokenReportedRequests + " responses reported usage)"
+            + "\nWork reports: " + safe(state.reports.toString(), 1800)
             + "\nKing inventory: " + (king == null ? "unloaded" : WorldActions.describe(king.getInventory())));
         for (var citizen : state.workers) {
             var entity = villagerEntity(server, citizen.uuid);
@@ -854,6 +863,7 @@ public final class SovereigntyGame {
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
             + "; behavior templates: " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
+            + "; action outcomes by template: " + safe(state.reports.toString(), 2400)
             + "; objective: " + safe(state.objective, 400)
             + "; memory: " + safe(state.memory, 1500)
             + "; recent events: " + state.history + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)

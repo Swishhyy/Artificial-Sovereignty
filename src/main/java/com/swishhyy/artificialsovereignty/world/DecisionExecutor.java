@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.Government;
@@ -41,6 +42,12 @@ final class DecisionExecutor {
                 StringBuilder notes = new StringBuilder();
                 for (var query : response.getAsJsonArray("knowledge")) {
                     String term = query.getAsString();
+                    if (term.startsWith("template:") || term.startsWith("blueprint:")) {
+                        String id = term.substring(term.indexOf(':') + 1);
+                        Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
+                        notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
+                        continue;
+                    }
                     notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));
                     String lower = term.toLowerCase(java.util.Locale.ROOT);
                     notes.append(" item IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
@@ -77,8 +84,9 @@ final class DecisionExecutor {
                 BehaviorMachine machine = BehaviorMachine.parse(response.get("behavior").toString());
                 if (state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
                     throw new IllegalArgumentException("Template limit reached");
-                boolean replacing = state.templates.put(machine.id(), machine) != null;
-                if (replacing) {
+                BehaviorMachine previous = state.templates.put(machine.id(), machine);
+                if (previous != null && !previous.equals(machine)) {
+                    state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).revise();
                     for (CitizenState worker : state.workers)
                         if (machine.id().equals(worker.template)) worker.assign(machine.id());
                     if (machine.id().equals(state.kingBehavior.template)) state.kingBehavior.assign(machine.id());

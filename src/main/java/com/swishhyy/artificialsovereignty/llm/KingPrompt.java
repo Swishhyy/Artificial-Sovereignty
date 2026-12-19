@@ -27,6 +27,9 @@ public final class KingPrompt {
              "diplomacy":{"king_id":"message"},"membership":{"PlayerName":"invited"},"knowledge":["mechanical topic"],
              "blueprint":{"id":"design","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"}]}}
             Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.
+            Query template:ID or blueprint:ID to recall a design. Notes share a 5000 character budget.
+            Reports aggregate completed actions across all users of a template. Waiting does not count.
+            Replacing a template with a changed graph starts a new revision and restarts its actors.
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure
             may name another state or STOP; STOP stops a citizen until reassigned. Cycles are allowed.
             Arguments are string values. No arbitrary code or commands. All actions may fail.

@@ -92,4 +92,14 @@ class CivilizationTest {
         assertTrue(second.allow("block_break", 190));
         assertTrue(first.allow("block_break", 280));
     }
+
+    @Test void workReportsKeepSeparateRevisionTotals() {
+        var report = new com.swishhyy.artificialsovereignty.behavior.WorkReport();
+        report.record("walk", BehaviorInterpreter.Outcome.RUNNING);
+        report.record("walk", BehaviorInterpreter.Outcome.SUCCESS);
+        report.record("cut", BehaviorInterpreter.Outcome.FAILURE);
+        assertEquals("v1 success=1 failure=1 most failed=cut=1", report.summary());
+        report.revise();
+        assertEquals("v2 success=0 failure=0 prior v1 success=1 failure=1", report.summary());
+    }
 }

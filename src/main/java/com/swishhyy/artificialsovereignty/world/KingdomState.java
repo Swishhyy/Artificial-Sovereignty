@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
+import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.governance.Government;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,6 +31,7 @@ final class KingdomState {
     public Map<String, String> members = new HashMap<>();
     public Map<String, Long> taxPaidDay = new HashMap<>();
     public Map<String, BehaviorMachine> templates = new HashMap<>();
+    public Map<String, WorkReport> reports = new HashMap<>();
     public List<CitizenState> workers = new ArrayList<>();
     public CitizenState kingBehavior = new CitizenState();
     public transient long lastIncidentTick = -10000;
