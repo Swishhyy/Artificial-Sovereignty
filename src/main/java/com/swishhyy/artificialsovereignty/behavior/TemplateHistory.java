@@ -58,7 +58,7 @@ public final class TemplateHistory {
     /** The recorded totals of a kept version, or null when it has none (live, never ran, or from an older save). */
     public String summary(String id, int number) {
         return versions().getOrDefault(id, List.of()).stream().filter(v -> v.number() == number)
-            .map(Version::summary).findFirst().orElse(null);
+            .findFirst().map(Version::summary).orElse(null);
     }
 
     public void forget(String id) {
