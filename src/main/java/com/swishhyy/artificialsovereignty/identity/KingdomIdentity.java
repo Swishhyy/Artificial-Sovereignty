@@ -1,0 +1,103 @@
+package com.swishhyy.artificialsovereignty.identity;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** A kingdom's self-chosen name, colors and naming notes. Persisted on the kingdom; parsed strictly from King output. */
+public final class KingdomIdentity {
+    public static final int MAX_NAME = 48;
+    public static final int MAX_EMBLEM = 32;
+    public static final int MAX_CITIZEN_NAMING = 120;
+    public static final int MAX_SETTLEMENTS = 16;
+    public static final int MAX_SETTLEMENT_NAME = 48;
+    private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final Pattern PLACE = Pattern.compile("[a-z0-9_-]{1,32}");
+    private static final Set<String> KEYS = Set.of("name", "colors", "emblem", "settlementNames", "citizenNaming");
+    private static final Set<String> COLOR_KEYS = Set.of("primary", "secondary");
+
+    public String name;
+    public String primary;
+    public String secondary;
+    public String emblem;
+    public Map<String, String> settlementNames = new LinkedHashMap<>();
+    public String citizenNaming;
+
+    /** 0xRRGGBB, or Palette.NO_COLOR when a hand-edited save holds something else, so the tick never fails on it. */
+    public int primaryRgb() {
+        return rgb(primary);
+    }
+
+    public int secondaryRgb() {
+        return rgb(secondary);
+    }
+
+    private static int rgb(String hex) {
+        return hex != null && COLOR.matcher(hex).matches() ? Palette.parseHex(hex) : Palette.NO_COLOR;
+    }
+
+    /** Parses a whole replacement identity; throws IllegalArgumentException naming the offending part. */
+    public static KingdomIdentity parse(JsonElement value) {
+        if (value == null || !value.isJsonObject()) throw new IllegalArgumentException("identity must be an object");
+        JsonObject object = value.getAsJsonObject();
+        for (String key : object.keySet())
+            if (!KEYS.contains(key)) throw new IllegalArgumentException("identity has unknown key " + key + "; allowed " + KEYS);
+        KingdomIdentity identity = new KingdomIdentity();
+        identity.name = text(object.get("name"), "identity.name", MAX_NAME);
+        if (!object.has("colors") || !object.get("colors").isJsonObject())
+            throw new IllegalArgumentException("identity.colors must be {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"}");
+        JsonObject colors = object.getAsJsonObject("colors");
+        for (String key : colors.keySet())
+            if (!COLOR_KEYS.contains(key)) throw new IllegalArgumentException("identity.colors has unknown key " + key);
+        identity.primary = color(colors.get("primary"), "identity.colors.primary");
+        identity.secondary = color(colors.get("secondary"), "identity.colors.secondary");
+        if (object.has("emblem")) identity.emblem = text(object.get("emblem"), "identity.emblem", MAX_EMBLEM);
+        if (object.has("citizenNaming")) identity.citizenNaming = text(object.get("citizenNaming"), "identity.citizenNaming", MAX_CITIZEN_NAMING);
+        if (object.has("settlementNames")) {
+            if (!object.get("settlementNames").isJsonObject())
+                throw new IllegalArgumentException("identity.settlementNames must be an object of place id to name");
+            var settlements = object.getAsJsonObject("settlementNames");
+            if (settlements.size() > MAX_SETTLEMENTS)
+                throw new IllegalArgumentException("identity.settlementNames allows at most " + MAX_SETTLEMENTS + " entries");
+            for (var entry : settlements.entrySet()) {
+                if (!PLACE.matcher(entry.getKey()).matches())
+                    throw new IllegalArgumentException("identity.settlementNames key " + entry.getKey() + " must match " + PLACE);
+                identity.settlementNames.put(entry.getKey(),
+                    text(entry.getValue(), "identity.settlementNames." + entry.getKey(), MAX_SETTLEMENT_NAME));
+            }
+        }
+        return identity;
+    }
+
+    /** Compact one-line summary for the King's own observation. */
+    public String summary() {
+        StringBuilder text = new StringBuilder(name).append(" colors ").append(primary).append('/').append(secondary);
+        if (emblem != null) text.append(" emblem ").append(emblem);
+        if (citizenNaming != null) text.append(" citizen naming: ").append(citizenNaming);
+        if (settlementNames != null && !settlementNames.isEmpty()) text.append(" settlements ").append(settlementNames);
+        return text.toString();
+    }
+
+    private static String color(JsonElement element, String field) {
+        String value = text(element, field, 7);
+        if (!COLOR.matcher(value).matches()) throw new IllegalArgumentException(field + " must be #RRGGBB, got " + value);
+        return value.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Printable text only: control characters and the legacy formatting sign would corrupt name tags. */
+    private static String text(JsonElement element, String field, int maxLength) {
+        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+            throw new IllegalArgumentException(field + " must be a string");
+        String value = element.getAsString().strip();
+        if (value.isEmpty() || value.length() > maxLength) throw new IllegalArgumentException(field + " must be 1-" + maxLength + " characters");
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if (Character.isISOControl(character) || character == '§' || Character.getType(character) == Character.FORMAT)
+                throw new IllegalArgumentException(field + " may not contain control or formatting characters");
+        }
+        return value;
+    }
+}

@@ -130,6 +130,8 @@ public final class SovereigntyGame {
     private record ScheduledWorker(ModConfiguration.King settings, KingdomState state, CitizenState worker) {}
     private final PerformanceMonitor performance;
     private final Housing housing;
+    private final com.swishhyy.artificialsovereignty.world.identity.AppearanceSync appearance =
+        new com.swishhyy.artificialsovereignty.world.identity.AppearanceSync(() -> kingdoms, this::villagerEntity);
     /** Last dimension each managed entity was found in; only a search hint, never evidence of death. */
     private final Map<UUID, ResourceKey<Level>> entityLevels = new HashMap<>();
     private final AsyncStateWriter stateWriter = new AsyncStateWriter(
@@ -149,6 +151,9 @@ public final class SovereigntyGame {
         var game = new SovereigntyGame(directory, config, PerformanceSettings.load(directory));
         active = game;
         PayloadTypeRegistry.clientboundPlay().register(AdminSnapshot.TYPE, AdminSnapshot.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.AppearancePayload.TYPE,
+            com.swishhyy.artificialsovereignty.network.AppearancePayload.CODEC);
+        net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(game.appearance::startTracking);
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             if (generated && game.config.world().automaticSpawn() && game.generatedSites.size() < 64) {
                 var center = chunk.getPos().getWorldPosition().offset(8, 0, 8);
@@ -164,6 +169,7 @@ public final class SovereigntyGame {
             game.entityLevels.clear();
             game.performance.reset();
             game.generatedSites.clear();
+            game.appearance.clear();
             game.stateFile = null;
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
@@ -378,7 +384,7 @@ public final class SovereigntyGame {
         if (!(spawned instanceof Villager villager)) return false;
         villager.addTag("artificial_sovereignty_king");
         villager.addTag("as_" + settings.id());
-        villager.setCustomName(Component.literal("AS King " + settings.id()));
+        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
         villager.setCustomNameVisible(true);
         villager.setPersistenceRequired();
         PhysicalInventory.put(villager.getInventory(), Items.BREAD,
@@ -449,6 +455,7 @@ public final class SovereigntyGame {
             tickKingdoms(server);
         }
         int updates = tickWorkers(server);
+        appearance.tick(server);
         performance.recordModTick(System.nanoTime() - started, updates);
     }
 
@@ -468,7 +475,7 @@ public final class SovereigntyGame {
                 continue;
             }
             if (king.getCustomName() == null || !king.getCustomName().getString().startsWith("AS King "))
-                king.setCustomName(Component.literal("AS King " + settings.id() + " #" + state.generation));
+                king.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
             if (!state.claimEstablished) {
                 state.centerX = king.blockPosition().getX();
                 state.centerZ = king.blockPosition().getZ();
@@ -532,7 +539,7 @@ public final class SovereigntyGame {
         reconcileUpkeep(server, settings, scheduled.state(), worker, villager, kingEntity(server, scheduled.state()));
         if (!villager.isAlive()) return SimulationTier.UNLOADED;
         if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
-            villager.setCustomName(Component.literal("AS " + worker.title + " [" + settings.id() + "] " + worker.uuid.substring(0, 8)));
+            villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid)));
         villager.setCustomNameVisible(true);
         tickCitizen(server, settings, scheduled.state(), worker, villager);
         return SimulationTier.classify(true, nearestPlayerDistanceSq(villager), performance.settings().nearDistance());
@@ -697,6 +704,26 @@ public final class SovereigntyGame {
                 appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + " chosen by "
                     + mode.id() + (choice.fallback() ? " (the preferred successor stayed unloaded)" : "") + "; devise your own ideals.");
                 save();
+        for (CitizenState citizen : List.copyOf(state.workers)) {
+            Villager successor = villagerEntity(server, citizen.uuid);
+            if (successor == null || !successor.isAlive()) continue;
+            state.workers.remove(citizen);
+            successor.removeTag("artificial_sovereignty_worker");
+            successor.addTag("artificial_sovereignty_king");
+            state.generation++;
+            successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+            successor.setCustomNameVisible(true);
+            state.kingUuid = citizen.uuid;
+            state.kingBehavior = citizen;
+            state.kingBehavior.bedDimension = dimension((ServerLevel) successor.level());
+            citizen.assign(null);
+            state.objective = "";
+            state.memory = "";
+            state.knowledgeNotes = "";
+            if (!config.world().inheritHistory()) {
+                state.history = "";
+                state.chronicle = new Chronicle();
+                state.reports.clear();
             }
         }
     }
@@ -868,7 +895,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(Component.literal("AS Citizen " + kingId + " " + worker.getUUID().toString().substring(0, 8)));
+        worker.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString())));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();

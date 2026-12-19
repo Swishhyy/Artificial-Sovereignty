@@ -106,4 +106,6 @@ public final class KingdomState {
         if (eventMemory == null) eventMemory = new com.swishhyy.artificialsovereignty.memory.KingdomMemory();
         return eventMemory;
     }
+    /** Name and colors the King chose; null until it chooses (and in older saves), which keeps vanilla-style defaults. */
+    public com.swishhyy.artificialsovereignty.identity.KingdomIdentity identity;
 }

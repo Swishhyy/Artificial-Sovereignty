@@ -39,6 +39,7 @@ public final class ObservationSections {
         register("citizen condition", 900, context -> context.kingdom().housing().conditions);
         register("recalled events", com.swishhyy.artificialsovereignty.memory.KingdomMemory.MAX_RECALL_NOTE,
             context -> context.kingdom().eventMemory().recallNote());
+        register("your identity", 1200, context -> context.kingdom().identity == null ? null : context.kingdom().identity.summary());
     }
 
     private ObservationSections() {}

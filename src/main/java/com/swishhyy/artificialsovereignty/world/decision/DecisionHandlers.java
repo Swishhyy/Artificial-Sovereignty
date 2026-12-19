@@ -25,6 +25,7 @@ public final class DecisionHandlers {
         register("projects", new com.swishhyy.artificialsovereignty.world.construction.ProjectsHandler());
         register("storage", new com.swishhyy.artificialsovereignty.world.logistics.StorageHandler());
         register(com.swishhyy.artificialsovereignty.memory.RecallField.NAME, new com.swishhyy.artificialsovereignty.world.memory.RecallHandler());
+        register(com.swishhyy.artificialsovereignty.identity.IdentityField.NAME, new com.swishhyy.artificialsovereignty.world.identity.IdentityHandler());
     }
 
     private DecisionHandlers() {}
