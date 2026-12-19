@@ -43,8 +43,8 @@ public final class DeliverToKingAction implements WorldAction {
             return refuse(context, "Deal " + reference + " is " + deal.status + " with " + deal.deliveries + "/" + deal.times
                 + " delivered; no delivery is due now.");
         if (context.kingdom().government.hostileTo("king:" + otherId) || other.government.hostileTo("king:" + self)
-            || TradeLog.embargoed(context.kingdom(), self, other, otherId))
-            return refuse(context, "Deal " + reference + ": hostility or an embargo stands between " + self + " and " + otherId + ".");
+            || TradeLog.sanctioned(context.kingdom(), self, other, otherId))
+            return refuse(context, "Deal " + reference + ": hostility or a sanction stands between " + self + " and " + otherId + ".");
         Villager recipient = SovereigntyGame.loadedKing(context.server(), otherId);
         Villager carrier = context.actor();
         if (recipient == null || recipient.level() != carrier.level() || carrier.distanceTo(recipient) > APPROACH_DISTANCE)

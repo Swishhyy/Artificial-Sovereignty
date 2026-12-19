@@ -59,6 +59,7 @@ public final class DiplomacyWatch {
         long day = host.day(server);
         KingdomState victimState = host.standing(victim), attackerState = host.standing(attacker);
         if (victimState == null || attackerState == null) return;
+        recordIncident(server, victim, victimState, attacker, attackerState, where, day);
         for (Treaty treaty : victimState.civic().treaties.active()) {
             if (!treaty.other(victim).equals(attacker)) continue;
             KingdomState proposer = host.kingdoms().get(treaty.proposer);
@@ -69,6 +70,18 @@ public final class DiplomacyWatch {
             if (finding != null) apply(server, finding, day);
         }
         alertAllies(server, victim, victimState, attacker, where, day);
+    }
+
+    /** Both Kings keep a dated record of the first attack between their people each day; nothing is inferred from it. */
+    private void recordIncident(MinecraftServer server, String victim, KingdomState victimState, String attacker, KingdomState attackerState,
+                                BlockPos where, long day) {
+        if (!today.add(attacker + "|" + victim + "|incident")) return;
+        String place = " near " + where.getX() + "," + where.getZ();
+        victimState.relations().foreign().incident(day, "citizens of " + attacker + " attacked ours" + place);
+        attackerState.relations().foreign().incident(day, "our citizens attacked citizens of " + victim + place);
+        victimState.relations().foreign().contact(attacker, day);
+        host.event(server, victim, "foreign_attack", "Citizens of " + attacker + " attacked our people" + place);
+        host.nudge(server, victimState);
     }
 
     /** Defence, alliance and vassalage partners hear of an attack if word can reach them. */

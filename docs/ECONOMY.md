@@ -96,8 +96,7 @@ A route is 2–16 of the King's named places (see `places`), at most 8 routes. `
 ```json
 {"economy":{"currency":{"name":"crown","item":"minecraft:gold_nugget"},
   "wages":{"builders":{"item":"currency","count":2}},
-  "budgets":{"builders":{"minecraft:oak_planks":64}},
-  "embargo":["king:other","player:Name"]}}
+  "budgets":{"builders":{"minecraft:oak_planks":64}}}}
 ```
 
 Each key is optional and replaces only what it names.
@@ -106,7 +105,7 @@ Each key is optional and replaces only what it names.
 - **Reserves**: storage registered with category `treasury`. The `economy` section shows what treasury storage held at its last counts.
 - **Wages**: daily pay per existing department (`""` ends it). Pay is owed from the day the wage was set; changing the amount keeps that date. A member running `collect_wages` (optionally `storage=<treasury>`, else the counted treasury in its dimension holding the most) walks there and takes whole days owed, at most `wageBackpayDays`. A short treasury pays the days it can; the shortfall is reported and journaled once per department per day. Wages are only paid when a citizen collects them in person; nothing is paid by a background task.
 - **Department budgets**: until any budget exists, treasury storage is open to every citizen. Once one exists, only budgeted departments may take budgeted items from treasury storage, up to the daily amount; the King himself and wage collection are exempt. The `economy` section shows what is left today. Budgets reset each game day and do not limit non-treasury storage.
-- **Embargo** (sanctions): the list replaces the previous one. Embargoed Kings cannot take this King's offers (and this King's citizens cannot take theirs), deals with them cannot be proposed, accepted or delivered, and embargoed players are refused with a message. No hostility is declared.
+- **Embargo**: there is no separate economy embargo any more. Refusing trade without hostility is a diplomatic sanction (`"foreign":{"sanction":[...],"lift":[...]}`, see [DIPLOMACY.md](DIPLOMACY.md#sanctions)); `economy.embargo` is rejected with a message pointing there. An `embargo` list in a save made by an earlier wave-3 build is moved into the kingdom's sanctions when the world loads.
 
 ## Deals between Kings
 
@@ -119,7 +118,7 @@ Each key is optional and replaces only what it names.
 - Proposals live with the proposer (at most 12 open); the other King is journaled and reviews soon. It accepts or rejects by `proposer:id`. Negotiation is reject plus a new proposal. Unanswered proposals expire after `dealProposalDays`.
 - `deliver_to_king deal=<proposer:id>`: a carrier (caravan) from either side walks to the other King, which must be loaded within 48 blocks (use `travel` or `follow_route` first), and makes one all-or-nothing exchange between its own inventory and that King's. Both trade books and journals record it.
 - Missed scheduled deliveries are shown as `MISSED` in the `deals` section and journaled once each to both Kings as a `breach`. A late delivery clears the count. Cancelling an accepted deal breaks it, and the deal records who broke it. Consequences are up to the Kings.
-- Deals are refused under hostility or embargo, and when `allowDeals` is off.
+- Deals are refused under hostility or a sanction (either side's), and when `allowDeals` is off.
 
 ## Trade records
 

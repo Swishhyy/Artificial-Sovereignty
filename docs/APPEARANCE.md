@@ -10,30 +10,34 @@ A King may give its kingdom a name and colors. They are cosmetic and for record-
 ```
 
 - Each decision replaces the whole identity. `name` (1-48 characters) and both `colors` (`#RRGGBB`) are required.
-- `emblem` (up to 32 characters), `citizenNaming` (up to 120), `settlementNames` (up to 16 entries, keys `[a-z0-9_-]{1,32}`, names up to 48), `banner` and `districts` are optional. All are shown back to the King in the `your identity` section of its observation (up to 1200 characters). `emblem` and `citizenNaming` are notes to itself.
+- `emblem` (up to 32 characters), `citizenNaming` (up to 120), `settlementNames` (up to 16 entries, keys `[a-z0-9_-]{1,32}`, names up to 48), `banner`, `districts` and `customs` are optional.
+- `customs`: up to 6 short texts (100 characters each) describing traditions or traits of the ruler and people, in the King's own words. They have no mechanics; they are shown to the King, in the admin panel's government row and on players' `/kingdom screen` (with the banner design). All are shown back to the King in the `your identity` section of its observation (up to 1200 characters). `emblem` and `citizenNaming` are notes to itself.
 - `settlementNames` keys are matched against the kingdom's named places (the `places` field). A player inside the claim within 48 blocks of a named place with a settlement name sees it (see [Territory names](#territory-names)).
 - `districts`: up to 8 entries, keys `[a-z0-9_-]{1,32}`, each `{"name":"Market Ward","x":100,"z":-50,"radius":20}` (radius 4-128, a square around x,z in the kingdom's home dimension).
 - `banner`: `{"base":"white","layers":[{"pattern":"stripe_center","color":"red"}]}`. `base` and `color` are the 16 vanilla dye names; `pattern` is a vanilla loom pattern name (`stripe_center`, `border`, `cross`, `creeper`, `flower`, `globe`, ...); at most 6 layers, as in a loom. The design is only a record: real banners are made with `loom_banner` and raised with `place_banner`.
 - Text may not contain control characters, Unicode format characters or `§`, which would add formatting to name tags. Unknown keys reject the whole decision.
 - Restating the current identity changes nothing and adds no history entry.
-- Saved as `identity` on the kingdom in `artificial-sovereignty.json`. Older saves load without it, and the kingdom keeps the previous look.
+- Saved as `identity` on the kingdom in `artificial-sovereignty.json`. Older saves load without it (or without `customs`), and the kingdom keeps the previous look.
+- Succession: the identity belongs to the kingdom, so name, colors, banner and customs stay when a sovereign dies, is succeeded or is overthrown. The new King may restate or replace them.
 
-## Citizen names (`citizenNames`)
+## Personal names (`citizenNames`)
 
 ```json
-{"citizenNames":{"<citizen UUID>":"Aldric","<other UUID>":""}}
+{"citizenNames":{"<citizen UUID>":"Aldric","king":"Edmund","<other UUID>":""}}
 ```
 
-Gives a citizen a personal name of up to 24 printable characters (`""` clears it); at most 32 per decision. Like `titles`, entries for UUIDs that are not the kingdom's citizens are skipped. Restating current names adds no history entry. Saved as `givenName` on the citizen. The King sees them in the `citizen names` observation section.
+Every King and citizen has a personal name. Until the King chooses one, it is a default derived from the villager's UUID (two or three syllables such as `Corelwyn`, about 4,600 combinations), so it is stable across saves, reloads and restarts without being stored, and readable rather than unique: two citizens can share a default name. The King names a citizen (up to 24 printable characters, at most 32 entries per decision) or itself with the key `king` (its own UUID works too); `""` returns to the default. Entries for UUIDs that are not the kingdom's citizens are skipped. Restating current names adds no history entry. Saved as `givenName` on the citizen (the King's on its behaviour record). The King sees its own and every citizen's name, marked `(default)` when not chosen, in the `citizen names` observation section.
+
+Succession: a citizen who becomes King (heir or usurper) keeps its name; a deposed King keeps its name as a citizen. A newly spawned sovereign starts with its own default name, not its predecessor's.
 
 ## Name tags
 
-Managed villagers keep the `AS ` prefix that the server and older clients recognise them by:
+Managed villagers keep the `AS ` prefix that the server and older clients recognise them by. Tags show names, not UUIDs:
 
-- King: `AS King <identity name or king id> #<generation>`
-- Citizen: `AS <title> [<identity name or king id>] <first 8 UUID characters>`, or `AS <title> <given name> [...] ...` once the King names the citizen
+- King: `AS King <personal name> [<identity name or king id>] #<generation>`
+- Citizen: `AS <title> <personal name> [<identity name or king id>]`
 
-Every 40 ticks the server corrects the name of each loaded managed villager to this form, so a new identity or title shows within about two seconds. This also replaces any name a player puts on a managed villager with a name tag. Unloaded villagers are renamed when they next load. Kingdoms without an identity are normalised too: Kings gain the `#<generation>` suffix and fresh recruits change from `AS Citizen <king id> <uuid>` to the bracketed form.
+Every 40 ticks the server corrects the name of each loaded managed villager to this form, so a new identity, title or name shows within about two seconds; tags from older versions (with a UUID fragment) are replaced the same way. This also replaces any name a player puts on a managed villager with a name tag. Unloaded villagers are renamed when they next load. The admin panel lists citizens by title and personal name and keeps the UUID as a separate field; its population row shows the King's name.
 
 ## Territory names
 

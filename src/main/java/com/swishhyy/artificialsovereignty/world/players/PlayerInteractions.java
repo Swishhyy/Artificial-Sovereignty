@@ -74,10 +74,11 @@ public final class PlayerInteractions {
             !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Villager villager
                 ? speak(speaker, villager) : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
-            if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, source.getEntity());
+            if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (host.active() && source.getEntity() instanceof ServerPlayer killer && entity.level() instanceof ServerLevel level) {
+            if (host.active() && com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source) instanceof ServerPlayer killer
+                && entity.level() instanceof ServerLevel level) {
                 reputation.playerKilled(level.getServer(), killer, entity);
                 contracts.kill(level.getServer(), killer, entity);
             }

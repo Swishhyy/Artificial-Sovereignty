@@ -9,13 +9,12 @@ import java.util.TreeMap;
 
 /**
  * A kingdom's logistics and economy policy and records: material requests, transport routes, its
- * optional currency, wages, department budgets, embargoes, trade statistics and inter-King deals.
+ * optional currency, wages, department budgets, trade statistics and inter-King deals.
  * Minecraft-free; every item moved under these rules is a real stack moved by a citizen.
  */
 public final class EconomyRecords {
     public static final int MAX_REQUESTS = 16;
     public static final int MAX_ROUTES = 8;
-    public static final int MAX_EMBARGO = 32;
     public static final int MAX_DEALS = 12;
     /** Open plus finished deals kept with the proposer; the oldest finished ones are dropped beyond this. */
     public static final int MAX_STORED_DEALS = 24;
@@ -39,19 +38,14 @@ public final class EconomyRecords {
     public Map<String, Map<String, Integer>> budgets = new LinkedHashMap<>();
     public Map<String, Map<String, Integer>> budgetSpent = new HashMap<>();
     public long budgetDay = -1;
-    /** Subjects ("king:id", "player:name" or "player:uuid") this kingdom refuses to trade with. */
-    public List<String> embargo = new ArrayList<>();
+    /**
+     * Legacy embargo list from saves made before embargoes merged into diplomatic sanctions; moved into
+     * {@code ForeignAffairs.sanctions} on load and then null, so it is no longer written.
+     */
+    public List<String> embargo;
     public TradeBook trades = new TradeBook();
     /** Deals this kingdom proposed, by deal ID; deals proposed to it live with the proposer. */
     public Map<String, Deal> deals = new LinkedHashMap<>();
-
-    public boolean embargoes(String subject) {
-        return embargo.contains(subject);
-    }
-
-    public boolean embargoesPlayer(String name, String uuid) {
-        return embargoes("player:" + name) || embargoes("player:" + uuid);
-    }
 
     /**
      * How many of an item a department member may still take from treasury storage today.

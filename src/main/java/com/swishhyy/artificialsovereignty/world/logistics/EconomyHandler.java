@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** Applies "economy": currency, department wages and budgets (departments must exist), and the embargo list. */
+/** Applies "economy": currency, department wages and budgets (departments must exist). */
 public final class EconomyHandler implements DecisionHandler {
     private static final String DEPARTMENTS_FIELD = "departments";
 
@@ -54,7 +54,6 @@ public final class EconomyHandler implements DecisionHandler {
                 if (limits == null) economy.budgets.remove(department);
                 else economy.budgets.put(department, budgets.get(department));
             });
-            if (orders.embargo() != null) economy.embargo = new java.util.ArrayList<>(orders.embargo());
         };
     }
 

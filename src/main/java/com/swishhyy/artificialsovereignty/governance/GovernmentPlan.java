@@ -24,7 +24,9 @@ public final class GovernmentPlan {
         if (decision.has("laws") && decision.get("laws").isJsonObject())
             for (var law : decision.getAsJsonObject("laws").entrySet()) government.setLaw(law.getKey(), law.getValue().getAsString(), day);
         if (decision.has("relationships") && decision.get("relationships").isJsonObject())
-            for (var relation : decision.getAsJsonObject("relationships").entrySet()) government.setRelationship(relation.getKey(), relation.getValue().getAsString());
+            for (var relation : decision.getAsJsonObject("relationships").entrySet())
+                government.setRelationship(relation.getKey(), com.swishhyy.artificialsovereignty.diplomacy.StanceOrder.parse(relation.getValue(),
+                    "government.relationships." + relation.getKey()).stance());
         if (decision.has("taxBread")) government.taxBread = decision.get("taxBread").getAsInt();
         // Offices first: enforcement authority and polity powers refer to them.
         if (decision.has("offices") && decision.get("offices").isJsonObject()) {

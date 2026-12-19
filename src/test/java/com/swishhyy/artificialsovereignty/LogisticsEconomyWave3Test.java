@@ -130,13 +130,28 @@ class LogisticsEconomyWave3Test {
         assertEquals(0, economy.wageDaysOwed("c1", "builders", 40, 7), "days beyond the backpay window are forgiven");
     }
 
-    @Test void embargoMatchesKingsAndPlayersByNameOrUuid() {
-        EconomyRecords economy = new EconomyRecords();
-        economy.embargo = List.of("king:north", "player:Steve");
-        assertTrue(economy.embargoes("king:north"));
-        assertFalse(economy.embargoes("king:south"));
-        assertTrue(economy.embargoesPlayer("Steve", "uuid-1"));
-        assertFalse(economy.embargoesPlayer("Alex", "uuid-2"));
+    @Test void oldEmbargoesMoveIntoSanctionsOnLoad() {
+        var kingdom = new com.swishhyy.artificialsovereignty.world.KingdomState();
+        kingdom.economy().embargo = new java.util.ArrayList<>(List.of("king:north", "player:Steve"));
+        kingdom.relations().foreign().sanctions.add("king:north");
+        com.swishhyy.artificialsovereignty.world.diplomacy.LegacySanctions.migrate("k", kingdom);
+        var foreign = kingdom.relations().foreign();
+        assertEquals(List.of("king:north", "player:Steve"), foreign.sanctions);
+        assertTrue(foreign.sanctioned("king:north"));
+        assertFalse(foreign.sanctioned("king:south"));
+        assertTrue(foreign.sanctionsPlayer("Steve", "uuid-1"));
+        assertFalse(foreign.sanctionsPlayer("Alex", "uuid-2"));
+        assertNull(kingdom.economy().embargo, "the legacy list is cleared so it is not saved again");
+        com.swishhyy.artificialsovereignty.world.diplomacy.LegacySanctions.migrate("k", kingdom);
+        assertEquals(2, foreign.sanctions.size());
+    }
+
+    @Test void adoptingSanctionsStopsAtTheLimit() {
+        var foreign = new com.swishhyy.artificialsovereignty.diplomacy.ForeignAffairs();
+        var subjects = new java.util.ArrayList<String>();
+        for (int i = 0; i < com.swishhyy.artificialsovereignty.diplomacy.ForeignAffairs.MAX_SANCTIONS + 3; i++) subjects.add("king:k" + i);
+        assertEquals(3, foreign.adopt(subjects));
+        assertEquals(com.swishhyy.artificialsovereignty.diplomacy.ForeignAffairs.MAX_SANCTIONS, foreign.sanctions.size());
     }
 
     @Test void scheduledDealsTrackDueDeliveriesAndReportEachBreachOnce() {
@@ -205,20 +220,20 @@ class LogisticsEconomyWave3Test {
     @Test void economyFieldParsesEachKeyAndRejectsBadInput() {
         var orders = EconomyField.parse(JsonParser.parseString("""
             {"currency":{"name":"crown","item":"minecraft:gold_nugget"},"wages":{"builders":{"item":"currency","count":2},"old":""},
-             "budgets":{"builders":{"minecraft:oak_planks":64}},"embargo":["king:north","player:Steve","king:north"]}"""));
+             "budgets":{"builders":{"minecraft:oak_planks":64}}}"""));
         assertTrue(orders.currencySet());
         assertEquals("crown", orders.currency().name());
         assertEquals(2, orders.wages().get("builders").count());
         assertTrue(orders.wages().containsKey("old") && orders.wages().get("old") == null);
         assertEquals(64, orders.budgets().get("builders").get("minecraft:oak_planks"));
-        assertEquals(List.of("king:north", "player:Steve"), orders.embargo());
         var withdraw = EconomyField.parse(JsonParser.parseString("{\"currency\":\"\"}"));
         assertTrue(withdraw.currencySet());
         assertNull(withdraw.currency());
         assertNull(withdraw.wages());
         assertThrows(IllegalArgumentException.class, () -> EconomyField.parse(JsonParser.parseString("{\"currency\":{\"name\":\"c\",\"item\":\"currency\"}}")));
         assertThrows(IllegalArgumentException.class, () -> EconomyField.parse(JsonParser.parseString("{\"wages\":{\"b\":{\"item\":\"bread\",\"count\":999}}}")));
-        assertThrows(IllegalArgumentException.class, () -> EconomyField.parse(JsonParser.parseString("{\"embargo\":[\"op:all\"]}")));
+        var merged = assertThrows(IllegalArgumentException.class, () -> EconomyField.parse(JsonParser.parseString("{\"embargo\":[\"king:north\"]}")));
+        assertTrue(merged.getMessage().contains("foreign"), "the King is told embargoes are now sanctions");
         assertThrows(IllegalArgumentException.class, () -> EconomyField.parse(JsonParser.parseString("{\"tax\":1}")));
     }
 
@@ -298,5 +313,10 @@ class LogisticsEconomyWave3Test {
         var old = WorldStateStore.load(file, 3_000).kingdoms().get("old");
         assertNull(old.economy);
         assertTrue(old.economy().deals.isEmpty());
+
+        Files.writeString(file, "{\"formatVersion\":2,\"kingdoms\":{\"wave3\":{\"economy\":{\"embargo\":[\"king:north\"]}}}}");
+        var embargoing = WorldStateStore.load(file, 4_000).kingdoms().get("wave3");
+        assertTrue(embargoing.relations().foreign().sanctioned("king:north"), "a wave-3 embargo loads as a sanction");
+        assertFalse(WorldStateStore.serialize(Map.of("wave3", embargoing)).contains("embargo"));
     }
 }

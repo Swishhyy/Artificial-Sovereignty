@@ -141,7 +141,7 @@ class PlayersDiplomacyWave3Test {
 
     @Test void foreignFieldAndTypedTermsAreStrict() {
         assertNotNull(DecisionFields.get("foreign"));
-        assertTrue(PrimitiveCatalog.contains("reconnoiter") && PrimitiveCatalog.contains("pay_tribute"));
+        assertTrue(PrimitiveCatalog.contains("scout") && !PrimitiveCatalog.contains("reconnoiter") && PrimitiveCatalog.contains("pay_tribute"));
         var orders = ForeignOrders.parse(JsonParser.parseString("{\"terms\":{\"t1\":{\"type\":\"tribute\"}},\"sanction\":[\"king:b\",\"player:Steve\"],"
             + "\"ambassadors\":{\"b\":\"" + PLAYER + "\"}}"));
         assertEquals(List.of("king:b", "player:Steve"), orders.sanction());

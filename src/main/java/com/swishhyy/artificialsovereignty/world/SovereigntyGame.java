@@ -305,7 +305,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.military.FriendlyFireGuard.register();
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (entity instanceof Villager villager && villager.level() instanceof ServerLevel level && taken > 0)
-                game.onDamage(level.getServer(), villager, source.getEntity());
+                game.onDamage(level.getServer(), villager, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, block, blockEntity) -> {
             if (level instanceof ServerLevel serverLevel) game.onLocalBreak(serverLevel, player.getName().getString(), pos);
@@ -596,7 +596,10 @@ public final class SovereigntyGame {
         if (!(spawned instanceof Villager villager)) return false;
         villager.addTag("artificial_sovereignty_king");
         villager.addTag("as_" + settings.id());
-        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+        // A new sovereign starts with its own default name; a King-given name belonged to the previous one.
+        if (!villager.getUUID().toString().equals(state.kingBehavior.uuid)) state.kingBehavior.givenName = null;
+        villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
+            com.swishhyy.artificialsovereignty.identity.PersonalNames.of(villager.getUUID().toString(), state.kingBehavior.givenName))));
         villager.setCustomNameVisible(true);
         villager.setPersistenceRequired();
         PhysicalInventory.put(villager.getInventory(), Items.BREAD,
@@ -702,7 +705,8 @@ public final class SovereigntyGame {
                 continue;
             }
             if (king.getCustomName() == null || !king.getCustomName().getString().startsWith("AS King "))
-                king.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+                king.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
+                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state))));
             if (!state.claimEstablished) {
                 state.centerX = king.blockPosition().getX();
                 state.centerZ = king.blockPosition().getZ();
@@ -799,7 +803,7 @@ public final class SovereigntyGame {
         if (com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
             (category, summary) -> appendEvent(server, settings.id(), category, summary))) save();
         if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
-            villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid)));
+            villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid, worker.givenName)));
         villager.setCustomNameVisible(true);
         if (!civic.holdsCitizen(server, scheduled.state(), worker, villager))
             tickCitizen(server, settings, scheduled.state(), worker, villager);
@@ -1025,7 +1029,8 @@ public final class SovereigntyGame {
                 var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
                 successor.removeTag("artificial_sovereignty_worker");
                 successor.addTag("artificial_sovereignty_king");
-                successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation)));
+                successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
+                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state))));
                 successor.setCustomNameVisible(true);
                 state.contracts = null; // Contracts were the previous sovereign's promises.
                 king.bedDimension = dimension((ServerLevel) successor.level());
@@ -1221,7 +1226,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString())));
+        worker.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null)));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();
@@ -1266,8 +1271,8 @@ public final class SovereigntyGame {
                 if (other == null || other == state || other.collapsed
                     || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
                     || other.government.hostileTo("king:" + settings.id())
-                    || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.embargoed(state, settings.id(), other, destination)
-                    || other.relations().foreign().sanctioned("king:" + settings.id())) yield BehaviorInterpreter.Outcome.FAILURE;
+                    || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.sanctioned(state, settings.id(), other, destination))
+                    yield BehaviorInterpreter.Outcome.FAILURE;
                 Villager seller = kingEntity(server, other);
                 Barter offer = other.offers.get(args.get("offer"));
                 if (seller == null || seller.level() != villager.level() || offer == null || villager.distanceToSqr(seller) > 16

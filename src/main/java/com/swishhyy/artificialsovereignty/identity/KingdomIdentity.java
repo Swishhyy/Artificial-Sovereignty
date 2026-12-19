@@ -2,12 +2,17 @@ package com.swishhyy.artificialsovereignty.identity;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** A kingdom's self-chosen name, colors and naming notes. Persisted on the kingdom; parsed strictly from King output. */
+/**
+ * A kingdom's self-chosen name, colors, banner, naming notes and customs. Persisted on the kingdom and kept
+ * through succession; parsed strictly from King output.
+ */
 public final class KingdomIdentity {
     public static final int MAX_NAME = 48;
     public static final int MAX_EMBLEM = 32;
@@ -17,10 +22,12 @@ public final class KingdomIdentity {
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
     private static final Pattern PLACE = Pattern.compile("[a-z0-9_-]{1,32}");
     public static final int MAX_DISTRICTS = 8;
+    public static final int MAX_CUSTOMS = 6;
+    public static final int MAX_CUSTOM = 100;
     public static final int MIN_DISTRICT_RADIUS = 4;
     public static final int MAX_DISTRICT_RADIUS = 128;
     private static final int MAX_COORDINATE = 30_000_000;
-    private static final Set<String> KEYS = Set.of("name", "colors", "emblem", "settlementNames", "citizenNaming", "banner", "districts");
+    private static final Set<String> KEYS = Set.of("name", "colors", "emblem", "settlementNames", "citizenNaming", "banner", "districts", "customs");
     private static final Set<String> DISTRICT_KEYS = Set.of("name", "x", "z", "radius");
     private static final Set<String> COLOR_KEYS = Set.of("primary", "secondary");
 
@@ -34,6 +41,8 @@ public final class KingdomIdentity {
     public BannerDesign banner;
     /** Named square areas (centre x,z and radius) in the kingdom's home dimension; null in older saves. */
     public Map<String, District> districts = new LinkedHashMap<>();
+    /** Short traditions and traits of the ruler and people, in the King's words; null in older saves. */
+    public List<String> customs = new ArrayList<>();
 
     public record District(String name, int x, int z, int radius) {
         public boolean contains(int px, int pz) {
@@ -86,6 +95,12 @@ public final class KingdomIdentity {
         }
         if (object.has("banner")) identity.banner = BannerDesign.parse(object.get("banner"));
         if (object.has("districts")) parseDistricts(object.get("districts"), identity.districts);
+        if (object.has("customs")) {
+            if (!object.get("customs").isJsonArray() || object.getAsJsonArray("customs").size() > MAX_CUSTOMS)
+                throw new IllegalArgumentException("identity.customs must be a list of at most " + MAX_CUSTOMS + " short texts");
+            for (JsonElement custom : object.getAsJsonArray("customs"))
+                identity.customs.add(text(custom, "identity.customs entry", MAX_CUSTOM));
+        }
         return identity;
     }
 
@@ -128,6 +143,7 @@ public final class KingdomIdentity {
         if (citizenNaming != null) text.append(" citizen naming: ").append(citizenNaming);
         if (settlementNames != null && !settlementNames.isEmpty()) text.append(" settlements ").append(settlementNames);
         if (banner != null) text.append(" banner ").append(banner);
+        if (customs != null && !customs.isEmpty()) text.append(" customs ").append(customs);
         if (districts != null && !districts.isEmpty()) {
             text.append(" districts");
             districts.forEach((id, d) -> text.append(' ').append(id).append('=').append(d.name()).append('@').append(d.x()).append(',').append(d.z()).append('r').append(d.radius()));

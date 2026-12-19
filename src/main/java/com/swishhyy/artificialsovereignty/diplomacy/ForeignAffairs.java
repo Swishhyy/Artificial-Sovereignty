@@ -7,7 +7,8 @@ import java.util.Map;
 
 /**
  * A kingdom's foreign relations beyond the treaty book: typed treaty terms, tribute payments,
- * sanctions, accredited ambassadors, contacts, reconnaissance, meetings and violations. Bounded.
+ * sanctions, accredited ambassadors, contacts, reconnaissance, meetings, violations, attacks between
+ * kingdoms and the King's own stance changes. Bounded.
  */
 public final class ForeignAffairs {
     public static final int MAX_TERMS = 32;
@@ -34,6 +35,10 @@ public final class ForeignAffairs {
     public Map<String, ScoutReport> reconnaissance = new LinkedHashMap<>();
     public List<String> violations = new ArrayList<>();
     public List<String> meetings = new ArrayList<>();
+    /** The King's own stance changes with its stated reasons; null in older saves. */
+    public List<String> stances = new ArrayList<>();
+    /** Attacks between this kingdom's people and another kingdom's, as attributed by the server; null in older saves. */
+    public List<String> incidents = new ArrayList<>();
     /** Last game day the daily treaty checks ran for this kingdom. */
     public long checkedDay = -1;
     /** Lasting conditions already reported as violations ("treatyKey|what|party"), so they are reported once. */
@@ -66,6 +71,8 @@ public final class ForeignAffairs {
         }
         if (!violations.isEmpty()) text.append("violations: ").append(tail(violations)).append("; ");
         if (!meetings.isEmpty()) text.append("meetings: ").append(tail(meetings)).append("; ");
+        if (incidents != null && !incidents.isEmpty()) text.append("attacks between kingdoms: ").append(tail(incidents)).append("; ");
+        if (stances != null && !stances.isEmpty()) text.append("your stance changes: ").append(tail(stances)).append("; ");
         return text.toString();
     }
 
@@ -81,6 +88,17 @@ public final class ForeignAffairs {
 
     public boolean sanctioned(String subject) {
         return sanctions.contains(subject);
+    }
+
+    /** Adds subjects not yet sanctioned while room remains; returns how many did not fit. */
+    public int adopt(List<String> subjects) {
+        int dropped = 0;
+        for (String subject : subjects) {
+            if (sanctions.contains(subject)) continue;
+            if (sanctions.size() >= MAX_SANCTIONS) dropped++;
+            else sanctions.add(subject);
+        }
+        return dropped;
     }
 
     public boolean sanctionsPlayer(String name, String uuid) {
@@ -106,6 +124,16 @@ public final class ForeignAffairs {
 
     public void meeting(long day, String text) {
         log(meetings, day, text);
+    }
+
+    public void stance(long day, String text) {
+        if (stances == null) stances = new ArrayList<>();
+        log(stances, day, text);
+    }
+
+    public void incident(long day, String text) {
+        if (incidents == null) incidents = new ArrayList<>();
+        log(incidents, day, text);
     }
 
     /** True the first time this condition is noted; later calls return false until it is forgotten. */

@@ -43,7 +43,7 @@ public final class ConditionCatalog {
         add("in_territory", rule().require("which").choice("which", "own", "foreign", "none")
             .example("{\"condition\":\"in_territory\",\"which\":\"own\"}"));
         add("at_war", rule().example("{\"condition\":\"at_war\"} or {\"condition\":\"at_war\",\"king\":\"king_2\"}"));
-        add("relation", rule().require("king").require("status").choice("status", "neutral", "peaceful", "allied", "hostile")
+        add("relation", rule().require("king").require("status").choice("status", "neutral", "wary", "peaceful", "allied", "hostile")
             .example("{\"condition\":\"relation\",\"king\":\"king_2\",\"status\":\"hostile\"}"));
         add("emergency", rule().example("{\"condition\":\"emergency\"}"));
         add("has_task", rule().example("{\"condition\":\"has_task\"}"));

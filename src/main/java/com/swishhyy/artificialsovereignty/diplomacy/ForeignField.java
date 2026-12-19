@@ -24,7 +24,8 @@ public final class ForeignField implements DecisionField {
             + " {\"<party>\":" + TreatyTerms.MIN_RADIUS + "-" + TreatyTerms.MAX_RADIUS + "} claim caps; ultimatum takes deadlineDay"
             + " (before the proposal lapses) and onExpiry war|none, applied if the partner has not accepted by then (war only where the"
             + " server allows it). endsIf [\"violation\",\"tribute_missed\",\"war\"] makes the treaty end as broken by the culprit."
-            + " Sanctions refuse trade, contracts and petitions with that King or player. An ambassador standing beside the other"
+            + " Sanctions (the only embargo list) refuse offers, trade, deals and deliveries, contracts and petitions with that King"
+            + " or player without declaring hostility. An ambassador standing beside the other"
             + " King lets you correspond in messenger mode without your King travelling.";
     }
 

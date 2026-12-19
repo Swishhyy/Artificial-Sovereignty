@@ -5,13 +5,13 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import net.minecraft.server.MinecraftServer;
 
-/** Records completed exchanges in both sides' trade books and journals, and answers embargo checks. */
+/** Records completed exchanges in both sides' trade books and journals, and answers sanction checks between Kings. */
 public final class TradeLog {
     private TradeLog() {}
 
-    /** True when either King embargoes the other; trades between them are refused without hostility. */
-    public static boolean embargoed(KingdomState first, String firstId, KingdomState second, String secondId) {
-        return first.economy().embargoes("king:" + secondId) || second.economy().embargoes("king:" + firstId);
+    /** True when either King sanctions the other; offers, deals and deliveries between them are refused without hostility. */
+    public static boolean sanctioned(KingdomState first, String firstId, KingdomState second, String secondId) {
+        return first.relations().foreign().sanctioned("king:" + secondId) || second.relations().foreign().sanctioned("king:" + firstId);
     }
 
     /** The buyer King's citizen took the seller's standing offer: the seller gave goods and received payment. */

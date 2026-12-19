@@ -25,7 +25,8 @@ final class CitizenRows {
         Map<String, String> entity = world.citizenEntity(citizen.uuid);
         Management management = kingdom.management();
         var fields = new LinkedHashMap<String, String>();
-        fields.put("name", NameTags.citizen(kingId, kingdom.identity, citizen.title, citizen.uuid));
+        fields.put("name", NameTags.citizen(kingId, kingdom.identity, citizen.title, citizen.uuid, citizen.givenName));
+        fields.put("uuid", citizen.uuid);
         fields.put("appearance", AppearanceRole.of(false, citizen.title).name().toLowerCase(java.util.Locale.ROOT));
         fields.put("title", citizen.title);
         fields.put("rank", rank(management, citizen.uuid));
@@ -48,7 +49,8 @@ final class CitizenRows {
         if (citizen.lastSleptDay >= 0) fields.put("last slept", "day " + citizen.lastSleptDay);
         String failures = failures(kingdom, citizen, management);
         if (!failures.isEmpty()) fields.put("recent failures", failures);
-        return AdminSnapshotBuilder.row(citizen.uuid, citizen.title + " " + citizen.uuid, fields, Map.of());
+        return AdminSnapshotBuilder.row(citizen.uuid, citizen.title + " " + com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName),
+            fields, Map.of());
     }
 
     /** "officer of D", "member of D" or "unassigned", from the King's department records. */

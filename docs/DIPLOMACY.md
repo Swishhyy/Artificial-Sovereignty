@@ -25,15 +25,16 @@ Other kingdoms' populations, inventories, plans and strength are never shown exc
 
 ## Reconnaissance
 
-The `reconnoiter` primitive (optional `radius` 8-24, default 24) looks around the citizen running it and
-records, per foreign kingdom seen:
+The `scout` primitive (optional `radius` 8-24, default 16) looks around the citizen running it. One look
+feeds both the military intel list (see [WARFARE.md](WARFARE.md#primitives)) and, per foreign kingdom seen:
 
 - how many of its citizens are in line of sight, and how many of them hold a weapon;
 - where its King stands, if the King is in sight;
 - inside that kingdom's claim only: containers and beds within 8 blocks (4 up or down) of the scout;
 - how many players are in sight.
 
-Reports are dated and replace the previous report on that kingdom (16 kingdoms at most). The King sees
+Reports are dated and replace the previous report on that kingdom (16 kingdoms at most). A separate
+`reconnoiter` primitive existed in early wave-3 builds; it was merged into `scout`. The King sees
 them in the "reconnaissance" observation section with their age. A report is what one citizen saw from
 one spot at one moment, not a census.
 
@@ -94,19 +95,57 @@ was accepted. A period that ends unpaid is recorded as missed once. Payments and
 proposer's records and shown to both Kings. Getting the items and walking there is up to the payer's
 own behaviour templates (for example `haul`, `transfer_items`, `move_to target=king:<id>`).
 
+## Stances and the events behind them
+
+`government.relationships` takes `neutral`, `wary`, `peaceful`, `allied` or `hostile` per `king:<id>` or
+`player:<name or uuid>`. `wary` has no mechanics beyond `neutral`; it lets a King record distrust without
+hostility. Server settings still decide what a stance allows (for example `hostile` toward players needs
+`allowPlayerHostility`, and war between Kings needs `allowKingWarfare`); protected areas, claims and treaties
+are enforced as before. No stance is ever set or suggested by a score: Kings start neutral and change stance
+only by decision (or through a law response or ultimatum they chose).
+
+A stance may carry the King's reason: `"king:b":{"stance":"hostile","reason":"killed our farmer"}` (reason up
+to 160 printable characters). Every change a decision makes is journaled as `stance` (`king:b neutral ->
+hostile (killed our farmer)`) and kept in the last 12 "your stance changes" lines of the foreign-affairs
+observation.
+
+The facts a King can weigh, all recorded by the server rather than reported by a model:
+
+- **Harm to its citizens or King by players**: the player's ledger entry (`harmed_citizen`, `harmed_king`)
+  in the player-records section, plus a `damage` journal line. The responsible player is the damage source's
+  causing entity, so arrows, tridents, thrown potions and TNT count against whoever shot, threw or lit
+  them, and a tamed animal's attack counts against its owner. Harm with no attributable cause (lava, fire
+  spread, falls, a hazard someone placed earlier) is recorded as an environmental hazard. Killing a
+  citizen is attributed the same way.
+- **Attacks between kingdoms**: the first attack each day between two kingdoms' people (citizens or King,
+  including by projectile) is recorded for both, "citizens of b attacked ours near x,z" and "our citizens
+  attacked citizens of a", in the "attacks between kingdoms" lines, and journaled for the victim as
+  `foreign_attack`. Treaty partners still get their violation and defence-pact notices.
+- **Thefts and gifts**: `stole` (a non-member breaking a stocked registered container), `took_items`,
+  `donated`, `traded` and contract facts in the player ledger; plunder, razing and capture in war are recorded
+  in both kingdoms' combat records and journals.
+- **Broken promises**: `betrayed` for a player who broke an agreement, treaty violations and broken
+  treaties in the violations lines, and missed deal deliveries as `breach`.
+
 ## Sanctions
 
-`"foreign":{"sanction":["king:<id>","player:<name>"],"lift":[...]}` (at most 64 in force). A
-sanctioned King's citizens cannot use the `trade` primitive with the sanctioning kingdom's offers. A
-sanctioned player cannot `trade`, `deliver`, accept or claim contracts, or file petitions with that
+`"foreign":{"sanction":["king:<id>","player:<name>"],"lift":[...]}` (at most 64 in force). This is
+the kingdom's only embargo list: the former `economy.embargo` was merged into it, and old saves' embargo
+entries are moved here on load. A sanction works in both directions for trade between Kings: neither
+kingdom's citizens can use the `trade` primitive on the other's offers, and deals between them cannot be
+proposed, accepted or delivered while either side sanctions the other. A
+sanctioned player cannot `trade` (chat or kingdom desk), `deliver`, accept or claim contracts, or file petitions with that
 kingdom, and sees the sanction on their kingdom screen. Sanctions are not hostility: they never permit
 attacks.
 
 ## Testing status
 
 Validation, the daily checks, tribute periods and the save format have unit tests
-(`PlayersDiplomacyWave3Test`). Meetings, ambassadors, scouting, tribute hand-over, attack detection and
-the information boundary have only been compiled, not exercised in a running game yet.
+(`PlayersDiplomacyWave3Test`); reasoned stances, stance and incident histories, and the embargo migration
+have unit tests in `IdentityDiplomacyWave3bTest` and `LogisticsEconomyWave3Test`. Damage attribution
+(projectiles, pets, TNT), the incident record, meetings, ambassadors, the merged `scout`, tribute
+hand-over, attack detection and the information boundary have only been compiled, not exercised in a
+running game yet.
 
 Known limits:
 

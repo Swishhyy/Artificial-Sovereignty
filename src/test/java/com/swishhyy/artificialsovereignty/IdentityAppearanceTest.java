@@ -119,10 +119,12 @@ class IdentityAppearanceTest {
     }
 
     @Test void nameTagsUseIdentityNameAndKeepPrefixes() {
-        assertEquals("AS King king_a #2", NameTags.king("king_a", null, 2));
+        assertEquals("AS King Edmund [king_a] #2", NameTags.king("king_a", null, 2, "Edmund"));
         KingdomIdentity identity = parse(VALID);
-        assertEquals("AS King Ashen Vale #2", NameTags.king("king_a", identity, 2));
-        assertEquals("AS Smith [Ashen Vale] 01234567", NameTags.citizen("king_a", identity, "Smith", "01234567-89ab-cdef-0123-456789abcdef"));
-        assertEquals("AS Citizen [king_a] 01234567", NameTags.citizen("king_a", null, "Citizen", "01234567-89ab-cdef-0123-456789abcdef"));
+        assertEquals("AS King Edmund [Ashen Vale] #2", NameTags.king("king_a", identity, 2, "Edmund"));
+        String uuid = "01234567-89ab-cdef-0123-456789abcdef";
+        String generated = com.swishhyy.artificialsovereignty.identity.PersonalNames.generated(uuid);
+        assertEquals("AS Smith " + generated + " [Ashen Vale]", NameTags.citizen("king_a", identity, "Smith", uuid, null));
+        assertFalse(NameTags.citizen("king_a", null, "Citizen", uuid, null).contains("01234567"), "tags show names, not UUIDs");
     }
 }
