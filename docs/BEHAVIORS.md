@@ -50,6 +50,7 @@ One state invokes one allowed primitive. All arguments are strings. States must 
 | send_message | text, optional king destination |
 | wait | ticks (20–2400) |
 | build | blueprint ID and anchor x,y,z; one block at a time, actual inventory |
+| set_var | name plus value (text) or add (integer -1000..1000); the worker's own variables |
 
 A blueprint is a reusable relative block list (max 256 positions). Example:
 
@@ -58,6 +59,32 @@ A blueprint is a reusable relative block list (max 256 positions). Example:
 ```
 
 The King chooses whether to use, revise or discard any design. The runtime bounds distances, checks resource costs and returns failure instead of inventing materials.
+
+## Advanced state machine options
+
+Every field below is optional, so older templates still work. Times are game ticks. The scheduler runs every 20 ticks, or every 60 when the citizen is hungry, so timing is accurate only to that interval.
+
+| Field | Where | Meaning |
+|---|---|---|
+| timeoutTicks (20-2400), onTimeout | state | Leave the state when it has run this long. Goes to onTimeout, or to onFailure if onTimeout is not set. |
+| maxRetries (1-10) | state | Repeat a failed state at most this many times, one attempt per scheduler tick, before following onFailure. |
+| cooldownTicks (20-24000) | state | After leaving the state, wait this long before it can run again. |
+| transitions | state | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in order after a success. The first that holds wins; if none holds, onSuccess applies. |
+| interrupts, interruptEveryTicks (20-2400, default 100) | behavior | Up to 8 `{"when":{condition},"to":"state"}` entries, checked in list order at most once per interval. An interrupt that targets the current state is skipped. |
+| parameters | behavior | Up to 16 `{"name":"default"}` entries, used as `${name}` in arguments and conditions. |
+
+A condition takes the same arguments as `check_condition`. `{"condition":"var","name":"n","equals":"x"}` or `"at_least":"3"` tests the worker's own variables without a world check. `set_var` writes those variables: at most 16 per worker, 128 characters each. In `${name}`, a variable takes precedence over a parameter of the same name. A `${name}` is accepted only when it names a declared parameter or a literal `set_var` target. A reference with no value at runtime fails the state, and the King sees a notice.
+
+Each action and each world condition check costs one step of the per-tick budget (maximum eight). Transition checks cut short by the budget resume on the next tick without repeating the action. When states fail on their first attempt in a cycle, the citizen is stopped with a `behavior_stopped` event, because such a loop makes no progress. A cooldown, a wait, or any success or running action resets that detection.
+
+Decision fields:
+
+- `"assign":{"<citizen uuid>":{"template":"id","args":{"param":"value"}}}`: args must be declared parameters. The template must exist before this decision; a template created in the same decision can be assigned with `assignments` instead.
+- `"templates":{"rollback":{"id":2},"retire":["id"]}`: the last 5 versions of each template are kept. A rollback republishes the chosen version as a new revision with fresh metrics. Retiring deletes the template, its report and its history. Its workers, and the King if assigned, become idle, and a `template_retired` event lists them.
+
+A republished template that differs from the live one restarts its actors. They keep any per-assignment args that are still declared, and their variables are cleared. Work reports add `done` (successes that reach STOP or return to the initial state), `avg` (ticks per completion), `timeouts` and `waited` (ticks in cooldowns or `wait`) when these are nonzero.
+
+Limits: timeout, retry, cooldown and loop counters are not saved, so after a restart a worker resumes its saved state with fresh counters. Variables and args are saved. A template that disappears while still assigned is unassigned on its next tick, and an event is recorded.
 
 ## Harvesting and barter
 

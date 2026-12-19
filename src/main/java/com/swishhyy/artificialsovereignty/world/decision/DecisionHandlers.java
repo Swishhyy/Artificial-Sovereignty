@@ -1,6 +1,8 @@
 package com.swishhyy.artificialsovereignty.world.decision;
 
+import com.swishhyy.artificialsovereignty.llm.AssignField;
 import com.swishhyy.artificialsovereignty.llm.DecisionFields;
+import com.swishhyy.artificialsovereignty.llm.TemplatesField;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -9,6 +11,8 @@ public final class DecisionHandlers {
     private static final Map<String, DecisionHandler> HANDLERS = new HashMap<>();
 
     static {
+        register(AssignField.NAME, new AssignHandler());
+        register(TemplatesField.NAME, new TemplatesHandler());
     }
 
     private DecisionHandlers() {}

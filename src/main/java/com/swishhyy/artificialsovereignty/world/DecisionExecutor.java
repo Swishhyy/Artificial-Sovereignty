@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
-import com.swishhyy.artificialsovereignty.behavior.WorkReport;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
@@ -96,13 +95,7 @@ final class DecisionExecutor {
             if (response.has("memory") && response.get("memory").isJsonPrimitive())
                 state.memory = safe(response.get("memory").getAsString(), 2500);
             if (machine != null) {
-                BehaviorMachine previous = state.templates.put(machine.id(), machine);
-                if (previous != null && !previous.equals(machine)) {
-                    state.reports.computeIfAbsent(machine.id(), ignored -> new WorkReport()).revise();
-                    for (CitizenState worker : state.workers)
-                        if (machine.id().equals(worker.template)) worker.assign(machine.id());
-                    if (machine.id().equals(state.kingBehavior.template)) state.kingBehavior.assign(machine.id());
-                }
+                int version = TemplateLifecycle.publish(state, machine);
                 boolean assignAll = response.has("assignAll")
                     && response.get("assignAll").getAsBoolean();
                 if (assignAll) {
@@ -110,7 +103,7 @@ final class DecisionExecutor {
                         worker.assign(machine.id());
                     }
                 }
-                game.appendEvent(server, settings.id(), "template", "King created behavior " + machine.id());
+                game.appendEvent(server, settings.id(), "template", "King published behavior " + machine.id() + " v" + version);
             }
             applyAssignments(server, settings, state, response);
             state.government = government;

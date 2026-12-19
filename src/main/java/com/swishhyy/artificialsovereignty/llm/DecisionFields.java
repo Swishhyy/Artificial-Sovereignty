@@ -10,6 +10,8 @@ public final class DecisionFields {
     private static final Map<String, DecisionField> FIELDS = new LinkedHashMap<>();
 
     static {
+        register(new AssignField());
+        register(new TemplatesField());
     }
 
     private DecisionFields() {}
