@@ -47,6 +47,18 @@ public final class PrimitiveCatalog {
         add("delegate", "citizen UUID and template ID; only citizens in your own kingdom.");
         add("send_message", "text, optionally king=destination; communication can require travel.");
         add("wait", "ticks 20–2400.");
+        add("fell_tree", "explicit x,y,z log, else remembered log, else nearest log within radius 1-16 (default 8).\n"
+            + "  Fells up to 64 connected logs of a natural tree (leaves attached) from its base, one paced log per step;\n"
+            + "  real drops go to inventory, overflow falls. replant=true then plants the matching sapling from inventory.");
+        add("plant_sapling", "item (sapling ID) and remembered position or x,y,z; plants on top of soil. Needs a real sapling and valid ground.");
+        add("select_tool", "block ID, or the block at the remembered position/x,y,z. Holds the fastest suitable inventory tool,\n"
+            + "  putting the held item away. Fails if no inventory tool can harvest or speed up that block.");
+        add("harvest_plant", "remembered position or x,y,z. Picks ripe sweet berries, replants mature cocoa or nether wart from drops,\n"
+            + "  cuts sugar cane, bamboo or cactus above the base, breaks a melon or pumpkin off its stem. Real drops.");
+        add("breed", "species entity ID (e.g. cow), optional radius 1-16. Feeds two adults their real breeding food from inventory;\n"
+            + "  succeeds when two are in love. Eggs: use collect_items item=egg.");
+        add("shear", "optional radius 1-16. Shears the nearest woolly sheep with held shears (wears them); wool drops beside it.");
+        add("milk", "optional radius 1-16. Fills one empty inventory bucket from the nearest adult cow or mooshroom.");
     }
 
     private PrimitiveCatalog() {}

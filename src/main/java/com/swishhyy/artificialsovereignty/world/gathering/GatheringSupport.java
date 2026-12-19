@@ -1,0 +1,103 @@
+package com.swishhyy.artificialsovereignty.world.gathering;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import java.util.List;
+import java.util.Map;
+
+/** Argument parsing, travel and physical drop handling shared by gathering and farming primitives. */
+public final class GatheringSupport {
+    /** Blocks within this distance of the actor can be worked on without moving. */
+    public static final double REACH = 3;
+    private static final double MAX_TRAVEL = 64;
+    private static final int MAX_OFFSET = 16;
+    private static final double WALK_SPEED = 0.9;
+
+    private GatheringSupport() {}
+
+    public static Identifier id(String value) {
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
+        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+    }
+
+    public static Item item(String value) {
+        Item item = BuiltInRegistries.ITEM.getValue(id(value));
+        if (item == null || item == Items.AIR) throw new IllegalArgumentException("Unknown item " + value);
+        return item;
+    }
+
+    public static int number(Map<String, String> args, String key, int fallback, int min, int max) {
+        int result = args.containsKey(key) ? Integer.parseInt(args.get(key)) : fallback;
+        if (result < min || result > max) throw new IllegalArgumentException(key + " out of range");
+        return result;
+    }
+
+    public static boolean loaded(ServerLevel level, BlockPos pos) {
+        return level.hasChunkAt(pos) && !level.isOutsideBuildHeight(pos);
+    }
+
+    /** Explicit x,y,z or the remembered block with optional dx/dy/dz offsets, like the core primitives. */
+    public static BlockPos position(ActionContext context, Map<String, String> args) {
+        if (args.containsKey("x") && args.containsKey("y") && args.containsKey("z")) {
+            return new BlockPos(Integer.parseInt(args.get("x")), Integer.parseInt(args.get("y")), Integer.parseInt(args.get("z")));
+        }
+        if (context.citizen().targetBlock == null) throw new IllegalArgumentException("No remembered target");
+        return BlockPos.of(context.citizen().targetBlock).offset(number(args, "dx", 0, -MAX_OFFSET, MAX_OFFSET),
+            number(args, "dy", 0, -MAX_OFFSET, MAX_OFFSET), number(args, "dz", 0, -MAX_OFFSET, MAX_OFFSET));
+    }
+
+    public static boolean near(ActionContext context, BlockPos pos, double distance) {
+        return context.actor().distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= distance * distance;
+    }
+
+    /** SUCCESS when within range, RUNNING while walking, FAILURE if unreachable or too far. */
+    public static Outcome approach(ActionContext context, BlockPos pos, double range) {
+        if (!loaded(context.level(), pos) || !near(context, pos, MAX_TRAVEL)) return Outcome.FAILURE;
+        if (near(context, pos, range)) return Outcome.SUCCESS;
+        return context.actor().getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, WALK_SPEED)
+            ? Outcome.RUNNING : Outcome.FAILURE;
+    }
+
+    /** Puts real drops into the actor's inventory; anything that does not fit falls at the actor. */
+    public static void giveOrDrop(ActionContext context, List<ItemStack> drops) {
+        for (ItemStack stack : drops) {
+            if (stack.isEmpty()) continue;
+            ItemStack remainder = context.actor().getInventory().addItem(stack);
+            if (!remainder.isEmpty()) Block.popResource(context.level(), context.actor().blockPosition(), remainder);
+        }
+    }
+
+    /** Attempts the held tool needs for this block under the survival breaking formula. */
+    public static int breakAttempts(ActionContext context, BlockState state, BlockPos pos) {
+        ItemStack tool = context.actor().getMainHandItem();
+        boolean harvestable = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        return BreakTiming.attempts(state.getDestroySpeed(context.level(), pos), tool.getDestroySpeed(state), harvestable);
+    }
+
+    /**
+     * Removes one block without its own drops, gives the actor the block's real loot for the held
+     * tool and wears the tool as survival mining does. Block entities are never broken here.
+     */
+    public static boolean breakAndCollect(ActionContext context, BlockPos pos) {
+        ServerLevel level = context.level();
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || level.getBlockEntity(pos) != null) return false;
+        ItemStack tool = context.actor().getMainHandItem();
+        float hardness = state.getDestroySpeed(level, pos);
+        List<ItemStack> drops = Block.getDrops(state, level, pos, null, context.actor(), tool);
+        if (!level.destroyBlock(pos, false, context.actor())) return false;
+        giveOrDrop(context, drops);
+        if (hardness > 0) tool.hurtAndBreak(1, context.actor(), EquipmentSlot.MAINHAND);
+        return true;
+    }
+}

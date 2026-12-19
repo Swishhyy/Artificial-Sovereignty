@@ -22,6 +22,7 @@ public final class CitizenState {
     public transient String currentAction;
     public transient long lastObservation;
     public transient long lastOutcomeTick = -10000;
+    public transient com.swishhyy.artificialsovereignty.world.gathering.FellingPlan felling;
 
     public void assign(String template) {
         this.template = template;
@@ -32,5 +33,6 @@ public final class CitizenState {
         targetBlock = null;
         blueprintIndex = 0;
         savedState = null;
+        felling = null;
     }
 }

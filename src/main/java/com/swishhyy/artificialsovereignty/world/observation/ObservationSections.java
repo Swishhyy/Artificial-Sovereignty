@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.world.observation;
 
+import com.swishhyy.artificialsovereignty.world.farming.FoodSection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -14,6 +15,7 @@ public final class ObservationSections {
     private static final List<Section> SECTIONS = new ArrayList<>();
 
     static {
+        register("food", 600, FoodSection::render);
     }
 
     private ObservationSections() {}
