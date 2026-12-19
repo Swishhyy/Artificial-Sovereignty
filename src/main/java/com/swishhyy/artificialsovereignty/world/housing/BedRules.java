@@ -11,12 +11,13 @@ import java.util.Set;
  * and reachability need the kingdom and pathfinding, so callers check those separately.
  */
 public final class BedRules {
-    static final int HAZARD_RADIUS = 2;
     /** Beds are searched in this box around the King (recruitment) or a homeless citizen (rehousing). */
     public static final int SEARCH_RADIUS = 12;
     public static final int SEARCH_HEIGHT = 5;
     /** Interior air is counted only this far from the bed, which bounds the flood fill. */
     static final int INTERIOR_RADIUS = 8;
+    /** Cells an entrance search may visit, which bounds it well below the full interior box. */
+    static final int MAX_ENTRANCE_CELLS = 2048;
     private static final List<Cell> NEIGHBOURS = List.of(new Cell(1, 0, 0), new Cell(-1, 0, 0),
         new Cell(0, 1, 0), new Cell(0, -1, 0), new Cell(0, 0, 1), new Cell(0, 0, -1));
 
@@ -41,7 +42,7 @@ public final class BedRules {
         if (view.blockLight(foot) < requirements.minimumLight()) return BedProblem.TOO_DARK;
         List<Cell> halves = List.of(foot, head);
         if (requirements.safety()) {
-            BedProblem unsafe = safety(view, halves, checkOccupancy && (footBed.occupied() || headBed.occupied()));
+            BedProblem unsafe = safety(view, halves, checkOccupancy && (footBed.occupied() || headBed.occupied()), requirements.hazardRadius());
             if (unsafe != null) return unsafe;
         }
         if (requirements.roofHeight() > 0)
@@ -50,10 +51,11 @@ public final class BedRules {
             for (Cell half : halves) if (view.skyVisible(half.offset(0, 1, 0))) return BedProblem.EXPOSED;
         if (requirements.minInteriorAir() > 0 && interiorAir(view, halves, requirements.minInteriorAir()) < requirements.minInteriorAir())
             return BedProblem.CRAMPED;
+        if (requirements.entrance() && !reachesOutside(view, halves)) return BedProblem.NO_ENTRANCE;
         return null;
     }
 
-    private static BedProblem safety(BlockView view, List<Cell> halves, boolean occupied) {
+    private static BedProblem safety(BlockView view, List<Cell> halves, boolean occupied, int hazardRadius) {
         for (Cell half : halves) {
             Cell below = half.offset(0, -1, 0);
             Cell above = half.offset(0, 1, 0);
@@ -63,9 +65,9 @@ public final class BedRules {
         }
         if (occupied) return BedProblem.OCCUPIED;
         for (Cell half : halves)
-            for (int dx = -HAZARD_RADIUS; dx <= HAZARD_RADIUS; dx++)
-                for (int dy = -HAZARD_RADIUS; dy <= HAZARD_RADIUS; dy++)
-                    for (int dz = -HAZARD_RADIUS; dz <= HAZARD_RADIUS; dz++) {
+            for (int dx = -hazardRadius; dx <= hazardRadius; dx++)
+                for (int dy = -hazardRadius; dy <= hazardRadius; dy++)
+                    for (int dz = -hazardRadius; dz <= hazardRadius; dz++) {
                         Cell probe = half.offset(dx, dy, dz);
                         if (!view.loaded(probe)) return BedProblem.UNLOADED;
                         if (view.hazard(probe)) return BedProblem.HAZARD;
@@ -77,6 +79,32 @@ public final class BedRules {
         for (int dy = 1; dy <= height; dy++) {
             Cell probe = half.offset(0, dy, 0);
             if (view.loaded(probe) && view.solid(probe)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether walkable space (air, doors, fence gates) above the bed connects to a cell that sees the sky
+     * or to the edge of the searched box. Unloaded cells count as closed, so an unloaded exit is not assumed.
+     */
+    static boolean reachesOutside(BlockView view, List<Cell> halves) {
+        Set<Cell> seen = new HashSet<>();
+        ArrayDeque<Cell> open = new ArrayDeque<>();
+        for (Cell half : halves) {
+            Cell start = half.offset(0, 1, 0);
+            if (view.loaded(start) && view.passable(start) && seen.add(start)) open.add(start);
+        }
+        Cell origin = halves.getFirst();
+        while (!open.isEmpty() && seen.size() < MAX_ENTRANCE_CELLS) {
+            Cell cell = open.removeFirst();
+            if (view.skyVisible(cell) || Math.abs(cell.x() - origin.x()) == INTERIOR_RADIUS
+                || Math.abs(cell.z() - origin.z()) == INTERIOR_RADIUS) return true;
+            for (Cell step : NEIGHBOURS) {
+                Cell next = cell.offset(step.x(), step.y(), step.z());
+                if (Math.abs(next.y() - origin.y()) > INTERIOR_RADIUS || seen.contains(next) || !view.loaded(next) || !view.passable(next)) continue;
+                seen.add(next);
+                open.add(next);
+            }
         }
         return false;
     }

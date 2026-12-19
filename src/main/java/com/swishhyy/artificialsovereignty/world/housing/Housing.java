@@ -9,6 +9,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.pathfinder.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 
 /**
@@ -92,6 +94,7 @@ public final class Housing {
             String lost = shortId(worker) + " lost the bed at " + describe(worker) + ": " + problem.reason();
             reservations.release(worker);
             record.problem(day, lost);
+            if (worker.loyalty != null) CitizenTraits.remember(worker, day, "lost the bed: " + problem.reason());
             access.event("housing_lost", worker.uuid + " is homeless; " + lost);
         }
         int attempts = 0;
@@ -105,17 +108,48 @@ public final class Housing {
             if (bed == null) continue;
             reservations.assign(worker, dimension(level), bed.asLong());
             access.event("housing_assigned", worker.uuid + " moved into the bed at " + bed.toShortString());
+            if (worker.loyalty != null) CitizenTraits.remember(worker, day, "moved into the bed at " + bed.toShortString());
         }
         if (king != null) census(record, day, (ServerLevel) king.level(), king.blockPosition(), requirements, reservations,
             pos -> access.mayHouse((ServerLevel) king.level(), pos));
+        int shortage = record.shortage(state.workers);
+        if (shortage > 0 && record.housingRequestDay < day) {
+            record.housingRequestDay = day;
+            access.event("housing_request", shortage + " homeless citizens have no free valid bed near your King or themselves");
+        }
+        traits(state, record, day, access);
         record.conditions = conditions(state, day);
+    }
+
+    /** Daily loyalty and history, and death from old age of loaded citizens, when housing.json enables them. */
+    private void traits(KingdomState state, HousingRecord record, long day, KingdomAccess access) {
+        if (!settings.personalTraits() && settings.lifespanDays() == 0) return;
+        boolean newDay = record.traitsDay >= 0 && record.traitsDay < day;
+        record.traitsDay = day;
+        List<Villager> aged = new ArrayList<>();
+        for (CitizenState worker : state.workers) {
+            CitizenTraits.initialise(worker, day, settings.personalTraits());
+            if (newDay && settings.personalTraits()) {
+                worker.loyalty = CitizenTraits.dailyLoyalty(worker.loyalty, worker.hungerDays > 0, worker.bed == null);
+                if (worker.hungerDays > 0) CitizenTraits.remember(worker, day, "went hungry");
+            }
+            if (!CitizenTraits.oldAgeReached(worker, day, settings.lifespanDays())) continue;
+            Villager villager = access.loaded(worker.uuid);
+            if (villager != null && villager.isAlive()) aged.add(villager);
+        }
+        // Killing removes the citizen from the kingdom (death event), so it happens after the iteration.
+        for (Villager villager : aged) {
+            access.event("natural_death", villager.getStringUUID() + " died of old age");
+            villager.kill((ServerLevel) villager.level());
+        }
     }
 
     /** Behavior steps for one citizen tick; the King and citizens without these features keep the base budget. */
     public int steps(MinecraftServer server, KingdomState state, CitizenState citizen, int baseSteps, int maxSteps) {
-        if (citizen == state.kingBehavior || (settings.fatigueDays() == 0 && !settings.characteristics())) return baseSteps;
-        return WorkRate.steps(settings, baseSteps, maxSteps, daysAwake(citizen, day(server)), experience(citizen),
+        if (citizen == state.kingBehavior || (settings.fatigueDays() == 0 && !settings.characteristics() && !settings.personalTraits())) return baseSteps;
+        int steps = WorkRate.steps(settings, baseSteps, maxSteps, daysAwake(citizen, day(server)), experience(citizen),
             citizen.hungerDays, citizen.bed == null);
+        return settings.personalTraits() && CitizenTraits.disloyal(citizen) ? Math.max(1, steps / 2) : steps;
     }
 
     /** Counts one successful action toward the citizen's current template, when characteristics are on. */
@@ -169,7 +203,7 @@ public final class Housing {
     }
 
     private String conditions(KingdomState state, long day) {
-        if (settings.fatigueDays() == 0 && !settings.characteristics()) return "";
+        if (settings.fatigueDays() == 0 && !settings.characteristics() && !settings.personalTraits()) return "";
         StringBuilder text = new StringBuilder();
         int listed = 0;
         for (CitizenState worker : state.workers) {
@@ -186,6 +220,7 @@ public final class Housing {
                 text.append(" morale ").append(WorkRate.morale(settings, worker.hungerDays, worker.bed == null))
                     .append(" proficiency ").append(WorkRate.proficiencyPercent(settings, experience(worker))).append('%')
                     .append(worker.template == null ? "" : " at " + worker.template);
+            if (settings.personalTraits()) text.append(CitizenTraits.describe(worker, day));
             text.append("; ");
         }
         if (settings.fatigueDays() > 0) text.append("completing the sleep primitive resets days awake");

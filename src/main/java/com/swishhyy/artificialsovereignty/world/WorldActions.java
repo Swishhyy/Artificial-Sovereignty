@@ -79,7 +79,6 @@ final class WorldActions {
                 case "equip" -> equip(args);
                 case "unequip" -> unequip();
                 case "build" -> build(args);
-                case "eat" -> eat();
                 case "sleep" -> sleep();
                 case "interact" -> interact(args);
                 case "check_condition" -> check(args);
@@ -145,7 +144,7 @@ final class WorldActions {
         double best = Double.MAX_VALUE;
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -4, -radius), center.offset(radius, 4, radius))) {
             if (!loaded(probe) || !level.getBlockState(probe).is(target)) continue;
-            if ("true".equals(args.get("mature")) && target instanceof CropBlock crop && !crop.isMaxAge(level.getBlockState(probe))) continue;
+            if ("true".equals(args.get("mature")) && !com.swishhyy.artificialsovereignty.world.farming.Ripeness.mature(level, probe)) continue;
             double distance = actor.distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
             if (distance < best) {
                 best = distance;
@@ -472,13 +471,6 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
-    private Outcome eat() {
-        if (!PhysicalInventory.take(actor.getInventory(), Items.BREAD, 1)) return Outcome.FAILURE;
-        citizen.hungerDays = 0;
-        actor.heal(2);
-        return Outcome.SUCCESS;
-    }
-
     private Outcome sleep() {
         if (citizen.bed == null || (citizen.bedDimension != null
             && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
@@ -511,6 +503,10 @@ final class WorldActions {
         }
         if ("open".equals(operation) || "close".equals(operation)) {
             var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
+                level.setBlock(pos, state.setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, "open".equals(operation)), 10);
+                return Outcome.SUCCESS;
+            }
             if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand()) return Outcome.FAILURE;
             BlockPos other = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
             if (!loaded(other) || !mayEdit.test(other) || !level.getBlockState(other).is(door)) return Outcome.FAILURE;

@@ -30,7 +30,7 @@ import java.util.Comparator;
  * Equipment-aware combat shared by the military primitives. Targets are only ever chosen from loaded,
  * visible entities near the citizen, and every blow or shot re-checks the kingdom's attack permission.
  */
-final class Engagement {
+public final class Engagement {
     /** How far a citizen can legitimately see a target; nothing beyond it is ever chosen or chased. */
     static final double SIGHT_RANGE = 24;
     private static final double MELEE_REACH_SQR = 6.25;
@@ -67,7 +67,7 @@ final class Engagement {
     }
 
     /** One melee blow with the held item's real attack damage, after its attack-speed cooldown. */
-    static Outcome strike(ActionContext context, LivingEntity target) {
+    public static Outcome strike(ActionContext context, LivingEntity target) {
         Villager actor = context.actor();
         ServerLevel level = context.level();
         if (actor.distanceToSqr(target) > MELEE_REACH_SQR)

@@ -46,7 +46,8 @@ public final class FoodSection {
         return PhysicalInventory.count(inventory, Items.BREAD);
     }
 
-    private static Villager loadedVillager(MinecraftServer server, String rawUuid) {
+    /** The loaded villager with this UUID in any dimension, or null (never evidence of death). */
+    public static Villager loadedVillager(MinecraftServer server, String rawUuid) {
         if (rawUuid == null) return null;
         UUID uuid;
         try {

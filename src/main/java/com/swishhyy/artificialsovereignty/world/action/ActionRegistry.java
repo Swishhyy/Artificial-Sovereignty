@@ -55,6 +55,17 @@ public final class ActionRegistry {
         register("inventory_storage", new com.swishhyy.artificialsovereignty.world.logistics.InventoryStorageAction());
         register("light_portal", new com.swishhyy.artificialsovereignty.world.dimensions.LightPortalAction());
         register("use_portal", new com.swishhyy.artificialsovereignty.world.dimensions.UsePortalAction());
+        register("eat", new com.swishhyy.artificialsovereignty.world.farming.EatAction());
+        register("use_bucket", new com.swishhyy.artificialsovereignty.world.farming.UseBucketAction());
+        register("fish", new com.swishhyy.artificialsovereignty.world.farming.FishAction());
+        register("field_cell", new com.swishhyy.artificialsovereignty.world.farming.FieldCellAction());
+        register("find_entity", new com.swishhyy.artificialsovereignty.world.livestock.FindEntityAction());
+        register("lure", new com.swishhyy.artificialsovereignty.world.livestock.LureAction());
+        register("leash", new com.swishhyy.artificialsovereignty.world.livestock.LeashAction());
+        register("feed_animal", new com.swishhyy.artificialsovereignty.world.livestock.FeedAnimalAction());
+        register("hunt", new com.swishhyy.artificialsovereignty.world.livestock.HuntAction());
+        register("treat", new com.swishhyy.artificialsovereignty.world.housing.TreatAction());
+        register("alarm", new com.swishhyy.artificialsovereignty.world.housing.AlarmAction());
     }
 
     private ActionRegistry() {}

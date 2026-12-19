@@ -57,6 +57,12 @@ final class LevelBlockView implements BlockView {
         return level.getBrightness(LightLayer.BLOCK, pos(cell));
     }
 
+    @Override public boolean passable(Cell cell) {
+        var state = level.getBlockState(pos(cell));
+        return state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
+            || state.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock;
+    }
+
     @Override public boolean skyVisible(Cell cell) {
         return level.canSeeSky(pos(cell));
     }

@@ -43,6 +43,13 @@ public final class ObservationSections {
         register("your open contracts", 1200, context -> context.kingdom().contracts == null ? null
             : context.kingdom().contracts.summary(context.day()));
         register("portals", 800, context -> context.kingdom().portals().render(context.day()));
+        register("farm production", com.swishhyy.artificialsovereignty.world.farming.FarmProductionSection.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.farming.FarmProductionSection::render);
+        register("fields", 1200, context -> context.kingdom().farming == null ? null : context.kingdom().farming().renderFields(context.day()));
+        register("livestock", 600, context -> context.kingdom().farming == null ? null : context.kingdom().farming().renderHerds());
+        register("injured", com.swishhyy.artificialsovereignty.world.housing.InjurySection.MAX_CHARACTERS,
+            com.swishhyy.artificialsovereignty.world.housing.InjurySection::render);
+        register("alarm", 200, context -> context.kingdom().housing().renderAlarm(context.server().overworld().getGameTime()));
     }
 
     private ObservationSections() {}
