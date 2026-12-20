@@ -227,6 +227,19 @@ public final class KingDecision {
             decision.add("knowledge", kept);
             notes.add("knowledge (kept the first " + MAX_KNOWLEDGE_QUERIES + " queries; ask the rest next review)");
         }
+        if (decision.get("government") instanceof JsonObject gov && gov.get("laws") instanceof JsonObject laws) {
+            JsonObject renamed = new JsonObject();
+            boolean changed = false;
+            for (var entry : laws.entrySet()) {
+                String id = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
+                changed |= !id.equals(entry.getKey());
+                renamed.add(id, entry.getValue());
+            }
+            if (changed) {
+                gov.add("laws", renamed);
+                notes.add("government.laws (names lower-cased to ids)");
+            }
+        }
         // Place and field names are lower-case ids; "Hearthmere Wheat" means hearthmere_wheat.
         for (String field : List.of("fields", "places")) {
             JsonElement named = decision.get(field);

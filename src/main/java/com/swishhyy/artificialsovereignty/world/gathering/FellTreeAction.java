@@ -164,9 +164,18 @@ public final class FellTreeAction implements WorldAction {
         String sapling = SaplingNames.forLog(logId.getPath());
         Item item = sapling == null ? Items.AIR
             : BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(logId.getNamespace(), sapling));
+        // The logs are already collected; a tree with no sapling to replant is still felled.
         if (item == Items.AIR) {
-            context.report().accept("Felled the tree; no sapling is known for " + logId + ".");
-            return Outcome.FAILURE;
+            context.report().accept("Felled the tree; no sapling is known for " + logId + ", so nothing was replanted.");
+            return Outcome.SUCCESS;
+        }
+        if (com.swishhyy.artificialsovereignty.economy.PhysicalInventory.count(context.actor().getInventory(), item) < 1) {
+            context.report().accept("Felled the tree; no " + BuiltInRegistries.ITEM.getKey(item) + " carried, so nothing was replanted.");
+            return Outcome.SUCCESS;
+        }
+        if (!context.mayEdit().test(plan.base)) {
+            context.report().accept("Felled the tree; its spot is outside the land you may plant, so nothing was replanted.");
+            return Outcome.SUCCESS;
         }
         return PlantSaplingAction.plant(context, plan.base, item);
     }
@@ -190,7 +199,8 @@ public final class FellTreeAction implements WorldAction {
         List<BlockPos> logs = new ArrayList<>();
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -SEARCH_HEIGHT, -radius),
                 center.offset(radius, SEARCH_HEIGHT, radius)))
-            if (GatheringSupport.loaded(level, probe) && level.getBlockState(probe).is(BlockTags.LOGS)) logs.add(probe.immutable());
+            if (GatheringSupport.loaded(level, probe) && level.getBlockState(probe).is(BlockTags.LOGS) && context.mayEdit().test(probe))
+                logs.add(probe.immutable());
         logs.sort(java.util.Comparator.comparingDouble(pos -> context.actor().distanceToSqr(pos.getX(), pos.getY(), pos.getZ())));
         return logs.size() > MAX_CANDIDATES ? logs.subList(0, MAX_CANDIDATES) : logs;
     }

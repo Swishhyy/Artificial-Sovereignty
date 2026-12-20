@@ -59,4 +59,11 @@ class DecisionShapeTest {
         assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
             {"government":{"radius":"32 blocks"}}"""));
     }
+
+    @Test
+    void lawNamesWithSpacesBecomeIds() {
+        var decision = KingDecision.parse("""
+            {"government":{"laws":{"Shared Stores":"Take only what you need."}}}""");
+        assertTrue(decision.getAsJsonObject("government").getAsJsonObject("laws").has("shared_stores"));
+    }
 }

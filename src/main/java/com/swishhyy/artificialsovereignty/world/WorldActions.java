@@ -483,11 +483,21 @@ final class WorldActions {
     }
 
     private Outcome sleep() {
-        if (citizen.bed == null || (citizen.bedDimension != null
-            && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
+        if (citizen.bed == null) {
+            report.accept("sleep: no bed is assigned to this citizen.");
+            return Outcome.FAILURE;
+        }
+        if (citizen.bedDimension != null && !level.dimension().identifier().toString().equals(citizen.bedDimension)) {
+            report.accept("sleep: the bed is in another dimension.");
+            return Outcome.FAILURE;
+        }
         BlockPos pos = BlockPos.of(Long.parseLong(citizen.bed));
-        if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
+        if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) {
+            report.accept("sleep: the bed at " + pos.toShortString() + (loaded(pos) ? " is gone." : " is in an unloaded area."));
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 2);
+        if (approach == Outcome.FAILURE) report.accept("sleep: could not find a path to the bed at " + pos.toShortString() + ".");
         if (approach != Outcome.SUCCESS) return approach;
         var state = level.getBlockState(pos);
         BlockPos head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(state.getValue(BedBlock.FACING));
@@ -497,7 +507,9 @@ final class WorldActions {
             citizen.lastSleptDay = level.getServer().overworld().getGameTime() / 24000L;
             return Outcome.SUCCESS;
         }
-        return actor.startSleeping(head) ? Outcome.RUNNING : Outcome.FAILURE;
+        if (actor.startSleeping(head)) return Outcome.RUNNING;
+        report.accept("sleep: could not lie down in the bed at " + head.toShortString() + " (occupied or blocked).");
+        return Outcome.FAILURE;
     }
 
     private Outcome interact(Map<String, String> args) {
