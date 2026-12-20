@@ -41,6 +41,11 @@ class UpdaterTest {
 
     @Test void minecraftCompatibilityCoversPatchReleasesOfTheTaggedVersionOnly() {
         assertTrue(ReleaseTag.parse("v1.0.1+mc26.4").orElseThrow().suits("26.4"));
+        // The mod's own four-part version (0.1.0.0) must be accepted and ordered.
+        var first = ReleaseTag.parse("v0.1.0.0+mc26.4").orElseThrow().modVersion();
+        var next = ReleaseTag.parse("v0.1.0.1+mc26.4").orElseThrow().modVersion();
+        assertTrue(next.compareTo(first) > 0);
+        assertTrue(ReleaseTag.parse("v0.1.0.0.0+mc26.4").isEmpty());
         assertTrue(ReleaseTag.parse("v1.0.1+mc26.4").orElseThrow().suits("26.4.1"));
         assertFalse(ReleaseTag.parse("v1.0.1+mc26.4").orElseThrow().suits("26.5"));
         assertFalse(ReleaseTag.parse("v1.0.1+mc26.4").orElseThrow().suits("26.40"));

@@ -34,7 +34,7 @@ On a client, the first time you join a world after a check finds a newer release
 
 Maintainers must follow this convention, or the updater ignores the release:
 
-- **Tag:** `v<modVersion>+mc<minecraftVersion>`, for example `v1.2.0+mc26.4` or `v1.3.0-beta.1+mc26.4`. `<modVersion>` is a semantic version and must match `version` in the jar's `fabric.mod.json`. A tag for `mc26.4` suits every 26.4.x game. A tag for `mc26.4.1` suits only 26.4.1. Releases for any other Minecraft version are skipped.
+- **Tag:** `v<modVersion>+mc<minecraftVersion>`, for example `v1.2.0+mc26.4` or `v1.3.0-beta.1+mc26.4`. `<modVersion>` is a version with three or four numbers (such as `0.1.0.0`), optionally followed by a prerelease suffix, and must match `version` in the jar's `fabric.mod.json`. A tag for `mc26.4` suits every 26.4.x game. A tag for `mc26.4.1` suits only 26.4.1. Releases for any other Minecraft version are skipped.
 - **Jar asset:** exactly one asset named `artificial-sovereignty-<modVersion>.jar`. `-sources` and `-dev` jars never match that name.
 - **Optional checksum:** `artificial-sovereignty-<modVersion>.jar.sha256`, holding the lowercase or uppercase hex SHA-256 as its first token (the output of `sha256sum`). When it is present, the download must match it.
 
