@@ -71,8 +71,7 @@ public final class PlayerInteractions {
         PayloadTypeRegistry.clientboundPlay().register(KingdomViewPayload.TYPE, KingdomViewPayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-            // One right-click sends an interact-at (with a hit) and a plain interact; answer only the plain one.
-            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && hit == null && player instanceof ServerPlayer speaker && entity instanceof Villager villager
+            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Villager villager
                 ? speak(speaker, villager) : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
