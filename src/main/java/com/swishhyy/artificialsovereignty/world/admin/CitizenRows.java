@@ -25,7 +25,7 @@ final class CitizenRows {
         Map<String, String> entity = world.citizenEntity(citizen.uuid);
         Management management = kingdom.management();
         var fields = new LinkedHashMap<String, String>();
-        fields.put("name", NameTags.citizen(kingId, kingdom.identity, citizen.title, citizen.uuid, citizen.givenName));
+        fields.put("name", NameTags.citizen(com.swishhyy.artificialsovereignty.world.identity.TagText.realm(kingId, kingdom), citizen.uuid, citizen.givenName));
         fields.put("uuid", citizen.uuid);
         fields.put("appearance", AppearanceRole.of(false, citizen.title).name().toLowerCase(java.util.Locale.ROOT));
         fields.put("title", citizen.title);

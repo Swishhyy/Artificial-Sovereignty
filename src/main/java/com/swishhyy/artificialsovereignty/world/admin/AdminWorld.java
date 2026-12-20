@@ -51,8 +51,6 @@ public interface AdminWorld {
     /** Succession settings in force for this King, with its per-King overrides applied. */
     SuccessionSettings succession(String kingId);
 
-    /** Single-value settings of each file-backed scope as its file holds them, or its load error (see {@link SettingsScopes#read}). */
-    Map<String, Map<String, String>> settingsFiles();
 
     WorldAccessSettings worldAccess();
 }

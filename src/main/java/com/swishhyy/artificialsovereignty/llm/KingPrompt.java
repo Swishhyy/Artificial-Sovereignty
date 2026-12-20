@@ -33,7 +33,10 @@ public final class KingPrompt {
             Every onSuccess/onFailure names a state defined in the same "states" object, or STOP. Fields such as settle,
             recruit and government go at the top level, never inside a job's states.
             Jobs are behavior templates you design and name yourself (any role you invent); assign citizens to them with
-            assignments/assign and change or retire them at will. Blueprints are building designs, used by build and projects.
+            assignments/assign and change or retire them at will. You are consulted rarely (about once a day), so each answer
+            should be a whole plan: every job you want running, assignments for every citizen, your own kingBehavior and any
+            buildings, all in one object. Saying what you will do does nothing; only jobs act. Anyone without a job runs the
+            default settle_in routine (cut wood, replant, sleep at night) until you assign one. Blueprints are building designs, used by build and projects.
             Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.
             Query template:ID or blueprint:ID to recall a design. Notes share a 5000 character budget.
             The lists below are an index. Query primitive:NAME, field:NAME or condition:NAME for full arguments, limits and an example;

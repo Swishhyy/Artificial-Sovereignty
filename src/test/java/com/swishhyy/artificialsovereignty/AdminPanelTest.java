@@ -64,7 +64,6 @@ class AdminPanelTest {
         @Override public boolean environmentVariableSet(String name) { return true; }
         @Override public long providerDay() { return 0; }
         @Override public SuccessionSettings succession(String kingId) { return SuccessionSettings.defaults(); }
-        @Override public Map<String, Map<String, String>> settingsFiles() { return Map.of("housing", Map.of("roofHeight", "4")); }
         @Override public WorldAccessSettings worldAccess() { return WorldAccessSettings.defaults(); }
     }
 
@@ -162,12 +161,12 @@ class AdminPanelTest {
         var view = build(world, "kings", "", 0, "", "");
         assertEquals("north", view.king());
         var north = view.rows().getFirst();
-        assertEquals("true", north.fields().get("enabled"));
+        assertEquals("not spawned yet", north.fields().get("status"));
         assertEquals("grow", north.fields().get("objective"));
         assertEquals("3", north.fields().get("generation"));
-        assertEquals("10,-20 minecraft:overworld", north.fields().get("location"));
-        assertEquals("4 (1 failed)", north.fields().get("requests"));
-        assertEquals("not started", view.rows().get(1).fields().get("status"));
+        assertEquals("at 10, -20 (minecraft:overworld)", north.fields().get("settlement"));
+        assertEquals("4 asked, 1 rejected", north.fields().get("decisions"));
+        assertEquals("disabled, not started yet", view.rows().get(1).fields().get("status"));
     }
 
     @Test
@@ -205,7 +204,7 @@ class AdminPanelTest {
         var overview = dashboard.rows().getFirst().fields();
         assertEquals("7", overview.get("population"));
         assertTrue(overview.get("TPS").startsWith("~20.0"));
-        assertTrue(dashboard.rows().stream().anyMatch(r -> r.title().equals("Provider north")
+        assertTrue(dashboard.rows().stream().anyMatch(r -> r.title().endsWith(": model")
             && r.fields().get("health").equals("primary ok;no fallback configured")));
         assertEquals(1 + 1 + AdminSnapshotBuilder.DASHBOARD_EVENTS_PER_KING, dashboard.rows().size());
 
@@ -215,12 +214,10 @@ class AdminPanelTest {
         assertEquals(List.of("spawn", "visitor"), journal.categories());
 
         assertEquals(2, build(world, "performance", "", 0, "", "").rows().size());
-        var settings = build(world, "settings", "", 0, "", "").settings();
-        assertEquals(Map.of(), build(world, "kings", "", 0, "", "").settings());
-        assertTrue(settings.get("limits").containsKey("maxTotalVillagers"));
-        assertFalse(settings.get("world").containsKey("protectedAreas"));
-        assertEquals("4", settings.get("housing").get("roofHeight"));
-        assertEquals("all", settings.get(AdminSnapshotBuilder.DIMENSIONS).get("allowedDimensions"));
+        assertThrows(IllegalArgumentException.class, () -> build(world, "settings", "", 0, "", ""), "settings live in Mod Menu and files");
+        var names = build(world, "kings", "", 0, "", "").kingNames();
+        assertEquals(build(world, "kings", "", 0, "", "").kingIds(), List.copyOf(names.keySet()));
+        assertFalse(names.values().stream().anyMatch(n -> n.contains("{") || n.contains("[")), names.toString());
     }
 
     @Test
@@ -243,18 +240,17 @@ class AdminPanelTest {
         assertEquals(List.of(), view.kingIds());
         assertThrows(IllegalArgumentException.class,
             () -> new Gson().fromJson("{\"page\":\"nope\"}", AdminView.class).normalized());
-        assertTrue(new HashMap<>(view.settings()).isEmpty());
+        assertTrue(new HashMap<>(view.kingNames()).isEmpty());
     }
 
     @Test
     void normalizationDropsNullElementsThatWouldCrashThePanel() {
         String json = "{\"page\":\"journal\",\"kingIds\":[\"a\",null],\"categories\":[null,\"war\"],"
-            + "\"rows\":[{\"id\":\"r\",\"fields\":{\"day\":null}}],\"settings\":{\"rules\":{\"x\":null},\"limits\":null}}";
+            + "\"rows\":[{\"id\":\"r\",\"fields\":{\"day\":null}}],\"kingNames\":{\"a\":null}}";
         var view = new Gson().fromJson(json, AdminView.class).normalized();
         assertEquals(List.of("a"), view.kingIds());
         assertEquals(List.of("war"), view.categories());
         assertEquals(Map.of("day", ""), view.rows().getFirst().fields());
-        assertEquals(Map.of("x", ""), view.settings().get("rules"));
-        assertEquals(Map.of(), view.settings().get("limits"));
+        assertEquals(Map.of("a", ""), view.kingNames());
     }
 }

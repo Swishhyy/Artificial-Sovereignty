@@ -43,10 +43,10 @@ final class CivilizationRows {
         fields.put("name", government.name.isEmpty() ? "unnamed" : government.name);
         if (kingdom.identity != null) AdminSnapshotBuilder.chunked(fields, "identity", kingdom.identity.summary(), MAX_SECTION_CHARS);
         AdminSnapshotBuilder.chunked(fields, "constitution", government.constitution, MAX_MEMORY_CHARS);
-        AdminSnapshotBuilder.chunked(fields, "laws", government.laws.toString(), MAX_SECTION_CHARS);
-        if (!government.enforcement.isEmpty()) AdminSnapshotBuilder.chunked(fields, "enforcement", government.enforcement.toString(), MAX_SECTION_CHARS);
-        if (!government.offices.isEmpty()) fields.put("offices", government.offices.toString());
-        AdminSnapshotBuilder.chunked(fields, "relationships", government.relationships.toString(), MAX_SECTION_CHARS);
+        AdminSnapshotBuilder.chunked(fields, "laws", AdminText.pairs(government.laws), MAX_SECTION_CHARS);
+        if (!government.enforcement.isEmpty()) AdminSnapshotBuilder.chunked(fields, "enforcement", AdminText.rules(government.enforcement), MAX_SECTION_CHARS);
+        if (!government.offices.isEmpty()) fields.put("offices", AdminText.pairs(government.offices));
+        AdminSnapshotBuilder.chunked(fields, "relationships", AdminText.pairs(government.relationships), MAX_SECTION_CHARS);
         fields.put("claim", kingdom.claimEstablished
             ? "radius " + government.radius + " at " + kingdom.centerX + "," + kingdom.centerZ + " " + kingdom.kingDimension : "not established");
         fields.put("daily voluntary tax", government.taxBread + " bread");

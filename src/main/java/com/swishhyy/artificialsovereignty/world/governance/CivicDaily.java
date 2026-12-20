@@ -88,10 +88,10 @@ final class CivicDaily {
         CitizenState deposed = Usurpation.crown(state, challenger);
         king.removeTag("artificial_sovereignty_king");
         king.addTag("artificial_sovereignty_worker");
-        king.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(id, state.identity, deposed.title, deposedUuid, deposed.givenName));
+        king.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(id, state, deposed.title, deposedUuid, deposed.givenName));
         usurper.removeTag("artificial_sovereignty_worker");
         usurper.addTag("artificial_sovereignty_king");
-        usurper.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(id, state.identity, state.generation,
+        usurper.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(id, state, state.generation,
             com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state)));
         state.nextReviewTick = server.getTickCount() + 20;
         world.event(server, id, "leadership_challenge", "Rebel leader " + challenger + " overthrew sovereign " + deposedUuid

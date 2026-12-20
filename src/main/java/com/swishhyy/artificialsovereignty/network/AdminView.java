@@ -17,10 +17,10 @@ import java.util.Objects;
  * @param total      size of the full list before paging
  * @param rows       the rows of this page; the next page starts at {@code offset + rows.size()}
  * @param categories journal categories known for the King (journal page only)
- * @param settings   editable global settings by scope (settings page only)
+ * @param kingNames  display name of each King ID ("King Torwen of The Open Hearth"), for the selector
  */
 public record AdminView(String page, String king, String subject, List<String> kingIds, int offset, int total, List<Row> rows,
-                        List<String> categories, Map<String, Map<String, String>> settings) {
+                        List<String> categories, Map<String, String> kingNames) {
     /** A labelled record; {@code editable} holds values an operator may change through server commands. */
     public record Row(String id, String title, Map<String, String> fields, Map<String, String> editable) {
         private Row normalized() {
@@ -37,10 +37,8 @@ public record AdminView(String page, String king, String subject, List<String> k
     public AdminView normalized() {
         AdminPage.parse(page);
         List<Row> safeRows = rows == null ? List.of() : rows.stream().filter(Objects::nonNull).map(Row::normalized).toList();
-        var safeSettings = new LinkedHashMap<String, Map<String, String>>();
-        if (settings != null) settings.forEach((scope, values) -> { if (scope != null) safeSettings.put(scope, texts(values)); });
         return new AdminView(page, text(king), text(subject), texts(kingIds), Math.max(0, offset), Math.max(0, total),
-            safeRows, texts(categories), safeSettings);
+            safeRows, texts(categories), texts(kingNames));
     }
 
     private static String text(String value) { return value == null ? "" : value; }

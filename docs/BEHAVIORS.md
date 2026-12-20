@@ -358,15 +358,21 @@ Self-protection is behavior the King writes: for example an interrupt on `hurt_r
 The mod ships ready-made jobs and buildings a King may adopt instead of writing its own:
 
 - Jobs: `farmer`, `field_maker`, `woodcutter`, `miner`, `scout`, `herder`, `hunter`, `shepherd`, `fisher`, `hauler`,
-  `guard`, `get_home`. Most end with the `store` action and sleep at night.
+  `guard`, `get_home`, `settle_in`. Most end with the `store` action and sleep at night.
 - Buildings: `small_house`, `storage_shed`, `animal_pen`, `farm_plot`, `wall_section`.
 
 `{"adopt":{"farmer":{"crop":"carrots","storage":"granary"},"small_house":{"as":"stone_house","wall":"cobblestone"}}}`
 copies entries into the kingdom with the King's values for their parameters; `as` renames the copy. Copies are
 validated like the King's own designs, storage values must name a registered storage (or one registered in the same
 decision), and hunting jobs need hunting allowed. The King sees a one-line catalog while it has few jobs of its
-own and can query `library:NAME` for the full design. Nothing is adopted or assigned automatically. Admins edit the
-library under `config/artificial-sovereignty/library/` (see [CONFIGURATION.md](CONFIGURATION.md)).
+own and can query `library:NAME` for the full design. Admins edit the library under
+`config/artificial-sovereignty/library/` (see [CONFIGURATION.md](CONFIGURATION.md)).
+
+**Default routine.** Anyone without a job, the King's own body included, runs `settle_in`: fell nearby trees with the
+best axe carried, replant, pick up the drops, travel to a remembered forest when none are near, and sleep at night.
+It keeps a new kingdom gathering wood between the King's reviews without any model calls. It stops as soon as the King
+names a job in `kingBehavior` or `assignments`, and resumes a minute after that job stops. To change what idle bodies do, edit
+`library/jobs/settle_in.json` (for example, to a single `wait` state); a deleted file is restored at startup.
 
 `store storage=<name>` (optional `item`, `keep=ID,ID`) walks to a registered storage and puts carried items in,
 keeping tools, weapons and armor. `travel nearest=forest` (or `water`, `ore:iron`, `cave`, `farmland`, `structure`,

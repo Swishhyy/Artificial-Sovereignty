@@ -60,8 +60,7 @@ public final class CitizenSpeech {
     }
 
     public static String kingdomName(String kingId, KingdomState state) {
-        if (state.identity != null && state.identity.name != null) return state.identity.name;
-        return state.government.name.isBlank() ? kingId : state.government.name;
+        return com.swishhyy.artificialsovereignty.identity.RealmNames.orUnnamed(state.identity, state.government.name);
     }
 
     private static String clip(String text) {

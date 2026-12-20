@@ -1,6 +1,6 @@
 # Configuration
 
-The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings, starting counts, economy rules, population/request limits and world policies. CLI argument vectors and item maps remain file-only; protected areas and dimension permissions can be edited from the panel's Settings page. Do not put API keys in the endpoint URL or configuration: use environment variables.
+The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; change settings in the Mod Menu configuration screen or in the files themselves (the in-game panel shows the simulation; it can still enable, disable and edit Kings). CLI argument vectors and item maps remain file-only; protected areas and dimension permissions can also be changed with `/sovereignty protect` and `/sovereignty dimension`. Do not put API keys in the endpoint URL or configuration: use environment variables.
 
 - `rules`: default 5 bread to recruit; 1 bread per day; light level 5 at the bed; dedicated and safe housing requirements; whether AI may attack players, wage war or admit players.
 - `limits`: total and per-King population, shared requests/minute, strategic review interval in game days, behavior budget. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.
@@ -141,7 +141,7 @@ Every file in `config/artificial-sovereignty/` (`config.json`, `providers.json`,
 
 ## Per-world settings
 
-While a world runs, any of these files placed in `<world>/serverconfig/artificial-sovereignty/` replaces the global file of the same name for that world. Edits from the panel or commands are written back to the file that was read (the world copy when one exists). Defaults are only generated in the global directory. If the world's files are invalid when the server starts, the global settings stay in force and the error is logged; fix the files and run `/sovereignty reload`. The panel's Settings page shows, under `files`, whether each file comes from the world or the global directory.
+While a world runs, any of these files placed in `<world>/serverconfig/artificial-sovereignty/` replaces the global file of the same name for that world. Edits from the panel or commands are written back to the file that was read (the world copy when one exists). Defaults are only generated in the global directory. If the world's files are invalid when the server starts, the global settings stay in force and the error is logged; fix the files and run `/sovereignty reload`. The Mod Menu screen's Diagnostics page shows which files loaded.
 
 ## Per-King overrides (`king-overrides.json`)
 

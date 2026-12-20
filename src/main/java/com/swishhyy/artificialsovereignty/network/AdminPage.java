@@ -13,8 +13,7 @@ public enum AdminPage {
     TEMPLATES("Jobs"),
     BLUEPRINTS("Blueprints"),
     JOURNAL("Journal"),
-    PERFORMANCE("Performance"),
-    SETTINGS("Settings");
+    PERFORMANCE("Performance");
 
     private final String label;
 

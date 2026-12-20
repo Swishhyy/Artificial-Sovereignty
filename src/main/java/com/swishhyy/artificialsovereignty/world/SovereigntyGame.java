@@ -666,7 +666,7 @@ public final class SovereigntyGame {
                 notifyTerritory(server, settings.id(), state);
                 continue;
             }
-            Component kingTag = com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+            Component kingTag = com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state, state.generation,
                     com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state));
             if (king.getCustomName() == null || !king.getCustomName().getString().equals(kingTag.getString())) king.setCustomName(kingTag);
             if (!state.claimEstablished) founding.tickUnfounded(server, settings, state, king);
@@ -760,7 +760,7 @@ public final class SovereigntyGame {
         if (!villager.isAlive()) return SimulationTier.UNLOADED;
         if (com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
             (category, summary) -> appendEvent(server, settings.id(), category, summary))) save();
-        Component citizenTag = com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid, worker.givenName);
+        Component citizenTag = com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), scheduled.state(), worker.title, worker.uuid, worker.givenName);
         if (villager.getCustomName() == null || !villager.getCustomName().getString().equals(citizenTag.getString()))
             villager.setCustomName(citizenTag);
         villager.setCustomNameVisible(true);
@@ -780,6 +780,7 @@ public final class SovereigntyGame {
                              CitizenState citizen, Citizen villager) {
         if (citizen.completed) com.swishhyy.artificialsovereignty.world.behavior.ActionStep.countIdle(state, citizen, server.getTickCount());
         if (com.swishhyy.artificialsovereignty.world.military.Captivity.held(server, citizen, villager)) return;
+        if (com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.engage(state, citizen, server.getTickCount())) dirty.mark(settings.id());
         if (citizen.template == null || citizen.completed) return;
         dirty.mark(settings.id());
         BehaviorMachine machine = state.templates.get(citizen.template);
@@ -1003,7 +1004,7 @@ public final class SovereigntyGame {
                 var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
                 successor.removeTag("artificial_sovereignty_worker");
                 successor.addTag("artificial_sovereignty_king");
-                successor.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+                successor.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state, state.generation,
                     com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state)));
                 successor.setCustomNameVisible(true);
                 state.contracts = null; // Contracts were the previous sovereign's promises.
@@ -1018,8 +1019,19 @@ public final class SovereigntyGame {
     }
 
     String laws(KingdomState state) {
-        return state.government.name + "\n" + state.government.constitution + "\nLaws: " + state.government.laws
-            + "\nEnforcement: " + state.government.enforcement + "\nClaim radius: " + state.government.radius + "; daily voluntary member tax: " + state.government.taxBread + " bread.";
+        var government = state.government;
+        StringBuilder text = new StringBuilder(com.swishhyy.artificialsovereignty.players.CitizenSpeech.kingdomName("", state));
+        if (!government.constitution.isBlank()) text.append("\n").append(government.constitution);
+        text.append("\n\nLaws:");
+        if (government.laws.isEmpty()) text.append(" none");
+        government.laws.forEach((name, law) -> text.append("\n \u2022 ").append(name).append(": ").append(law));
+        if (!government.enforcement.isEmpty()) {
+            text.append("\n\nEnforced:");
+            government.enforcement.values().forEach(rule -> text.append("\n \u2022 ").append(com.swishhyy.artificialsovereignty.world.admin.AdminText.rule(rule)));
+        }
+        text.append("\n\nClaim: ").append(government.radius).append(" blocks around the settlement");
+        if (government.taxBread > 0) text.append("\nVoluntary member tax: ").append(government.taxBread).append(" bread a day");
+        return text.toString();
     }
 
     String inspect(MinecraftServer server, String id, KingdomState state) {
@@ -1248,7 +1260,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null));
+        worker.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(kingId, state, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();
@@ -1450,7 +1462,9 @@ public final class SovereigntyGame {
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
             + "; your own body: " + (state.kingBehavior.template == null || state.kingBehavior.completed
                 ? "idle. Speech and objectives do not move you; only a job named in kingBehavior makes your body act"
-                : "running job " + state.kingBehavior.template)
+                : com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.JOB.equals(state.kingBehavior.template)
+                    ? "running the default settle_in routine (cut wood, sleep at night) until you name a job in kingBehavior"
+                    : "running job " + state.kingBehavior.template)
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
             + "; jobs (behavior templates): " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)

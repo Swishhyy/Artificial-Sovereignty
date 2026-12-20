@@ -2,18 +2,14 @@ package com.swishhyy.artificialsovereignty.client;
 
 import com.swishhyy.artificialsovereignty.client.gui.AdminPanelState;
 import com.swishhyy.artificialsovereignty.client.gui.FieldEditorScreen;
-import com.swishhyy.artificialsovereignty.client.gui.ListEditorScreen;
 import com.swishhyy.artificialsovereignty.client.gui.TemplateGraphScreen;
 import com.swishhyy.artificialsovereignty.client.gui.RowList;
 import com.swishhyy.artificialsovereignty.network.AdminPage;
 import com.swishhyy.artificialsovereignty.network.AdminView;
-import com.swishhyy.artificialsovereignty.world.admin.AdminSnapshotBuilder;
-import com.swishhyy.artificialsovereignty.world.admin.SettingsScopes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -23,9 +19,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * Paged operator panel. Every page is fetched from the server on demand; actions run the existing
- * permission-checked /sovereignty commands. Rows wrap into tab rows and a scrolling list so no
- * widgets overlap at any GUI scale.
+ * Paged operator panel. Every page is fetched from the server on demand and refreshed every few seconds; actions run
+ * the existing permission-checked /sovereignty commands. Choices with several options open as a dropdown that
+ * temporarily takes the list's place, so no widgets overlap at any GUI scale. Settings are edited in Mod Menu or the
+ * config files, not here.
  */
 final class SovereigntyScreen extends Screen {
     private static final int MARGIN = 10;
@@ -35,20 +32,26 @@ final class SovereigntyScreen extends Screen {
     private static final int BUTTON_HEIGHT = 20;
     private static final int GAP = 3;
     private static final int TOP = 20;
-    private static final int ARROW_WIDTH = 24;
     private static final int APPLY_WIDTH = 50;
-    private static final int MAX_CATEGORY_WIDTH = 110;
+    private static final int MAX_CATEGORY_WIDTH = 130;
     private static final int DONE_WIDTH = 120;
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int STATUS_COLOR = 0xFFA0A0A0;
-    private static final int SETTINGS_PER_ROW = 4;
     private static final int MAX_DAY_DIGITS = 9;
-    private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
-    private static final Pattern PROTECTED_AREA = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+ -?\\d{1,8} -?\\d{1,8} \\d{1,5}");
+    private static final String DROPDOWN_ARROW = " \u25BE";
 
     private record Action(String label, Runnable run, boolean active) {
         Action(String label, Runnable run) { this(label, run, true); }
     }
+
+    /** One option of an open dropdown. */
+    private record Choice(String label, Runnable pick) {}
+
+    /** The open dropdown's options and the top of its list, or null when none is open. */
+    private List<Choice> dropdown;
+    private int dropdownTop;
+    /** What the controls were built from; a refresh that changes only the rows keeps typed text and focus. */
+    private String controlsKey = "";
 
     private final RowList list = new RowList();
     private int left;
@@ -61,7 +64,15 @@ final class SovereigntyScreen extends Screen {
 
     /** A view arrived for some page; redraw when it is the one on screen. */
     void viewArrived(AdminView view) {
-        if (AdminPage.parse(view.page()) == AdminPanelState.tab()) rebuildWidgets();
+        if (AdminPage.parse(view.page()) != AdminPanelState.tab()) return;
+        if (controlsKey.equals(controlsKey(view)) && dropdown == null) content(AdminPanelState.tab(), view);
+        else rebuildWidgets();
+    }
+
+    private static String controlsKey(AdminView view) {
+        if (view == null) return "";
+        boolean paged = view.offset() > 0 || view.rows().size() < view.total();
+        return view.king() + "|" + view.subject() + "|" + view.kingNames() + "|" + view.categories() + "|" + paged + "|" + view.offset();
     }
 
     @Override public void added() {
@@ -74,18 +85,19 @@ final class SovereigntyScreen extends Screen {
         left = (width - contentWidth) / 2;
         AdminPage tab = AdminPanelState.tab();
         AdminView view = AdminPanelState.view(tab);
+        controlsKey = controlsKey(view);
         int y = tabs(TOP, tab);
         int offset = view == null ? 0 : view.offset();
         int shown = view == null ? 0 : view.rows().size();
-        int auto = AdminPanelState.autoRefreshSeconds();
-        row(y, new Action("Refresh", () -> AdminPanelState.request(offset)),
-            new Action(auto == 0 ? "Auto: off" : "Auto: " + auto + "s", () -> { AdminPanelState.cycleAutoRefresh(); rebuildWidgets(); }),
-            new Action("Prev", () -> page(Math.max(0, offset - Math.max(1, shown))), offset > 0),
-            new Action("Next", () -> page(offset + shown), view != null && offset + shown < view.total()));
-        y += ROW;
+        if (view != null && (offset > 0 || offset + shown < view.total())) {
+            row(y, new Action("Previous page", () -> page(Math.max(0, offset - Math.max(1, shown))), offset > 0),
+                new Action("Next page", () -> page(offset + shown), offset + shown < view.total()));
+            y += ROW;
+        }
         y = controls(y, tab, view);
         int bottom = height - ROW;
         list.layout(left, y + 2, contentWidth, bottom - RowList.LINE_HEIGHT - y - 4);
+        if (dropdown != null) openDropdown(y + 2, bottom - 2);
         content(tab, view);
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
             .bounds((width - Math.min(contentWidth, DONE_WIDTH)) / 2, bottom, Math.min(contentWidth, DONE_WIDTH), BUTTON_HEIGHT).build());
@@ -144,7 +156,6 @@ final class SovereigntyScreen extends Screen {
                 journalRange(y + ROW);
                 return y + 2 * ROW;
             }
-            case SETTINGS -> { return settingsControls(y, view == null ? Map.of() : view.settings()); }
             default -> { return y; }
         }
     }
@@ -152,18 +163,42 @@ final class SovereigntyScreen extends Screen {
     private int kingSelector(int y, AdminView view) {
         List<String> ids = view == null ? List.of() : view.kingIds();
         String king = AdminPanelState.king();
-        Button previous = Button.builder(Component.literal("<"), b -> selectKing(ids, -1)).bounds(left, y, ARROW_WIDTH, BUTTON_HEIGHT).build();
-        Button label = Button.builder(Component.literal(king.isEmpty() ? "No Kings configured" : "King " + king), b -> {})
-            .bounds(left + ARROW_WIDTH + GAP, y, contentWidth - 2 * (ARROW_WIDTH + GAP), BUTTON_HEIGHT).build();
-        Button next = Button.builder(Component.literal(">"), b -> selectKing(ids, 1))
-            .bounds(left + contentWidth - ARROW_WIDTH, y, ARROW_WIDTH, BUTTON_HEIGHT).build();
-        previous.active = next.active = ids.size() > 1;
-        label.active = false;
-        label.setTooltip(Tooltip.create(Component.literal(king)));
-        addRenderableWidget(previous);
-        addRenderableWidget(label);
-        addRenderableWidget(next);
+        List<Choice> choices = new ArrayList<>();
+        for (String id : ids) choices.add(new Choice(kingName(view, id), () -> selectKing(id)));
+        Button picker = dropdownButton(king.isEmpty() ? "No Kings configured" : kingName(view, king), choices,
+            left, y, contentWidth);
+        picker.active = ids.size() > 1;
+        picker.setTooltip(Tooltip.create(Component.literal("Config ID: " + king)));
         return y + ROW;
+    }
+
+    private static String kingName(AdminView view, String id) {
+        String name = view == null ? "" : view.kingNames().getOrDefault(id, "");
+        return name.isEmpty() ? id : name;
+    }
+
+    /** A button that opens a list of choices in place of the panel's list; choosing closes it. */
+    private Button dropdownButton(String label, List<Choice> choices, int x, int y, int buttonWidth) {
+        Button button = Button.builder(Component.literal(font.plainSubstrByWidth(label, buttonWidth - 16) + DROPDOWN_ARROW), b -> {
+            dropdown = dropdown == null ? choices : null;
+            dropdownTop = y + ROW;
+            rebuildWidgets();
+        }).bounds(x, y, buttonWidth, BUTTON_HEIGHT).build();
+        addRenderableWidget(button);
+        return button;
+    }
+
+    private void openDropdown(int top, int bottom) {
+        int y = Math.max(top, dropdownTop);
+        for (Choice choice : dropdown) {
+            if (y + BUTTON_HEIGHT > bottom) break;
+            addRenderableWidget(Button.builder(Component.literal(font.plainSubstrByWidth(choice.label(), contentWidth - 8)), b -> {
+                dropdown = null;
+                choice.pick().run();
+                rebuildWidgets();
+            }).bounds(left, y, contentWidth, BUTTON_HEIGHT).build());
+            y += BUTTON_HEIGHT + 1;
+        }
     }
 
     private void journalFilters(int y, AdminView view) {
@@ -178,15 +213,11 @@ final class SovereigntyScreen extends Screen {
         text.setHint(Component.literal("Search events"));
         text.setResponder(AdminPanelState::journalText);
         addRenderableWidget(text);
-        String category = AdminPanelState.journalCategory();
-        Button cycle = Button.builder(Component.literal(category.isEmpty() ? "All events"
-                : com.swishhyy.artificialsovereignty.world.admin.JournalText.label(category)), b -> {
-            int index = Math.max(0, categories.indexOf(AdminPanelState.journalCategory()));
-            AdminPanelState.journalCategory(categories.get((index + 1) % categories.size()));
-            page(0);
-        }).bounds(left + boxWidth + GAP, y, categoryWidth, BUTTON_HEIGHT).build();
-        cycle.setTooltip(Tooltip.create(Component.literal("Click to show one kind of event: " + (category.isEmpty() ? "all" : category))));
-        addRenderableWidget(cycle);
+        List<Choice> kinds = new ArrayList<>();
+        for (String category : categories)
+            kinds.add(new Choice(eventKind(category), () -> { AdminPanelState.journalCategory(category); page(0); }));
+        dropdownButton(eventKind(AdminPanelState.journalCategory()), kinds, left + boxWidth + GAP, y, categoryWidth)
+            .setTooltip(Tooltip.create(Component.literal("Show one kind of event")));
         Button more = Button.builder(Component.literal(AdminPanelState.journalMoreFilters() ? "Less" : "More"), b -> {
             AdminPanelState.toggleJournalMoreFilters();
             rebuildWidgets();
@@ -197,15 +228,18 @@ final class SovereigntyScreen extends Screen {
             .bounds(left + contentWidth - APPLY_WIDTH, y, APPLY_WIDTH, BUTTON_HEIGHT).build());
     }
 
+    private static String eventKind(String category) {
+        return category.isEmpty() ? "All events" : com.swishhyy.artificialsovereignty.world.admin.JournalText.label(category);
+    }
+
     /** Importance, day range and citizen filters; Apply on the row above sends them. */
     private void journalRange(int y) {
         int cell = (contentWidth - 3 * GAP) / 4;
         String importance = AdminPanelState.journalImportance();
-        addRenderableWidget(Button.builder(Component.literal(importance.isEmpty() ? "Any importance" : importance), b -> {
-            AdminPanelState.cycleJournalImportance();
-            page(0);
-            rebuildWidgets();
-        }).bounds(left, y, cell, BUTTON_HEIGHT).build());
+        List<Choice> levels = new ArrayList<>();
+        for (String level : AdminPanelState.IMPORTANCE)
+            levels.add(new Choice(level.isEmpty() ? "Any importance" : level, () -> { AdminPanelState.journalImportance(level); page(0); }));
+        dropdownButton(importance.isEmpty() ? "Any importance" : importance, levels, left, y, cell);
         EditBox from = dayBox(left + cell + GAP, y, cell, "From day", AdminPanelState.journalFromDay());
         EditBox to = dayBox(left + 2 * (cell + GAP), y, cell, "To day", AdminPanelState.journalToDay());
         from.setResponder(text -> AdminPanelState.journalDays(text, to.getValue()));
@@ -227,49 +261,11 @@ final class SovereigntyScreen extends Screen {
         return box;
     }
 
-    /** One button per settings scope (config.json sections and the other files), then the list editors. */
-    private int settingsControls(int y, Map<String, Map<String, String>> settings) {
-        List<Action> actions = new ArrayList<>();
-        actions.add(settingsAction("Rules", "rules", settings));
-        actions.add(settingsAction("Limits", "limits", settings));
-        actions.add(settingsAction("World", "world", settings));
-        for (var scope : SettingsScopes.FILES) actions.add(settingsAction(capitalized(scope.name()), scope.name(), settings));
-        Map<String, String> areas = new LinkedHashMap<>(settings.getOrDefault(AdminSnapshotBuilder.PROTECTED_AREAS, Map.of()));
-        areas.remove("more");
-        actions.add(new Action("Protected areas", () -> minecraft.setScreenAndShow(new ListEditorScreen(this, "Protected areas", areas,
-            index -> command("protect remove " + index), "minecraft:overworld <x> <z> <radius>", PROTECTED_AREA,
-            text -> command("protect add " + text), null)), settings.containsKey(AdminSnapshotBuilder.PROTECTED_AREAS)));
-        String allowed = settings.getOrDefault(AdminSnapshotBuilder.DIMENSIONS, Map.of()).getOrDefault("allowedDimensions", "all");
-        Map<String, String> dimensions = new LinkedHashMap<>();
-        if (!allowed.equals("all")) for (String dimension : allowed.split(" ")) dimensions.put(dimension, dimension);
-        actions.add(new Action("Dimensions", () -> minecraft.setScreenAndShow(new ListEditorScreen(this,
-            dimensions.isEmpty() ? "Dimensions: all allowed; adding one allows only listed ones" : "Allowed dimensions", dimensions,
-            dimension -> command("dimension deny " + dimension), "minecraft:the_nether", DIMENSION,
-            dimension -> command("dimension allow " + dimension), new ListEditorScreen.Extra("Allow all", () -> command("dimension all")))),
-            settings.containsKey(AdminSnapshotBuilder.DIMENSIONS)));
-        for (int i = 0; i < actions.size(); i += SETTINGS_PER_ROW) {
-            row(y, actions.subList(i, Math.min(actions.size(), i + SETTINGS_PER_ROW)).toArray(Action[]::new));
-            y += ROW;
-        }
-        return y;
-    }
-
-    private static String capitalized(String name) {
-        return name.isEmpty() ? name : Character.toUpperCase(name.charAt(0)) + name.substring(1);
-    }
-
     private void showTemplate(String id) {
         AdminPanelState.template(id);
         list.scrollToTop();
         rebuildWidgets();
         AdminPanelState.request(0);
-    }
-
-    private Action settingsAction(String label, String scope, Map<String, Map<String, String>> settings) {
-        Map<String, String> values = settings.get(scope);
-        return new Action(label, () -> minecraft.setScreenAndShow(new FieldEditorScreen(this, label + " settings",
-            new LinkedHashMap<>(values), (field, value) -> command("setting " + scope + " " + field + " " + value), null)),
-            values != null);
     }
 
     private Screen kingEditor(AdminView.Row king) {
@@ -296,17 +292,22 @@ final class SovereigntyScreen extends Screen {
             list.message("Loading...");
             return;
         }
-        if (tab == AdminPage.SETTINGS) {
-            rows = new ArrayList<>();
-            for (var scope : view.settings().entrySet())
-                rows.add(new AdminView.Row(scope.getKey(), scope.getKey(), scope.getValue() == null ? Map.of() : scope.getValue(), Map.of()));
-        }
-        if (rows.isEmpty()) list.message("Nothing to show.");
+        if (rows.isEmpty()) list.message(emptyText(tab));
         else if (tab == AdminPage.JOURNAL) list.showConsole(rows, font);
-        else list.show(rows);
-        if (view.total() > 0 && tab != AdminPage.SETTINGS)
+        else list.show(rows, font);
+        if (view.total() > 0)
             statusLine = "Rows " + (view.offset() + 1) + "-" + (view.offset() + view.rows().size()) + " of " + view.total()
                 + (tab == AdminPage.TEMPLATES && view.subject().isEmpty() ? ". Click a job to inspect its behavior graph." : ". Click a row for full text.");
+    }
+
+    private static String emptyText(AdminPage tab) {
+        return switch (tab) {
+            case CITIZENS -> "This kingdom has no citizens yet.";
+            case TEMPLATES -> "This King has not designed any jobs yet.";
+            case BLUEPRINTS -> "This King has not designed any buildings yet.";
+            case JOURNAL -> "No events match.";
+            default -> "Nothing to show yet.";
+        };
     }
 
     private void row(int y, Action... actions) {
@@ -321,6 +322,7 @@ final class SovereigntyScreen extends Screen {
     }
 
     private void switchTab(AdminPage page) {
+        dropdown = null;
         AdminPanelState.tab(page);
         list.scrollToTop();
         rebuildWidgets();
@@ -332,14 +334,13 @@ final class SovereigntyScreen extends Screen {
         AdminPanelState.request(offset);
     }
 
-    private void selectKing(List<String> ids, int delta) {
-        if (ids.isEmpty()) return;
-        int index = Math.max(0, ids.indexOf(AdminPanelState.king()));
-        AdminPanelState.king(ids.get(Math.floorMod(index + delta, ids.size())));
+    private void selectKing(String id) {
+        AdminPanelState.king(id);
         AdminPanelState.template("");
         list.scrollToTop();
         rebuildWidgets();
         if (AdminPanelState.tab() != AdminPage.KINGS) AdminPanelState.request(0);
+        rebuildWidgets();
     }
 
     /** Runs an existing operator command, which re-checks permission, then refreshes the open page. */
@@ -357,6 +358,11 @@ final class SovereigntyScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
+        if (dropdown != null) {
+            dropdown = null;
+            rebuildWidgets();
+            return true;
+        }
         AdminView view = AdminPanelState.view(AdminPanelState.tab());
         if (AdminPanelState.tab() == AdminPage.TEMPLATES && AdminPanelState.template().isEmpty() && view != null && view.subject().isEmpty()) {
             String id = list.idAt(event.x(), event.y());
@@ -384,7 +390,7 @@ final class SovereigntyScreen extends Screen {
         graphics.centeredText(font, title, width / 2, 6, TITLE_COLOR);
         int mouseX = (int) minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
         int mouseY = (int) minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
-        list.extract(graphics, font, mouseX, mouseY);
+        if (dropdown == null) list.extract(graphics, font, mouseX, mouseY);
         graphics.text(font, font.plainSubstrByWidth(statusLine, contentWidth), left, height - ROW - RowList.LINE_HEIGHT, STATUS_COLOR);
     }
 }

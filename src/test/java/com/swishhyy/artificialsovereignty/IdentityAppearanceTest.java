@@ -119,16 +119,19 @@ class IdentityAppearanceTest {
     }
 
     @Test void nameTagsUseIdentityNameAndReadPlainly() {
-        assertEquals("King Edmund of king_a", NameTags.king("king_a", null, 2, "Edmund"));
+        assertEquals("Fallen King Edmund", NameTags.king("king_a", null, 2, "Edmund"), "no realm: never the config id");
+        assertEquals("Iron Pact", com.swishhyy.artificialsovereignty.identity.RealmNames.of(null, "Iron Pact"), "the government's name counts as the realm's");
+        assertEquals(com.swishhyy.artificialsovereignty.identity.RealmNames.UNNAMED, com.swishhyy.artificialsovereignty.identity.RealmNames.orUnnamed(null, ""));
         KingdomIdentity identity = parse(VALID);
         assertEquals("King Edmund of Ashen Vale", NameTags.king("king_a", identity, 2, "Edmund"));
         assertEquals("King Ashen Vale", NameTags.king("king_a", identity, 1, "Ashen Vale"), "no repeated realm when it is his name");
         assertTrue(NameTags.isKing(NameTags.MARK + NameTags.king("king_a", null, 1, "Edmund")));
+        assertTrue(NameTags.isKing(NameTags.MARK + NameTags.king("king_a", identity, 1, "Edmund")));
         assertNotEquals(com.swishhyy.artificialsovereignty.identity.Palette.factionDefault("king_1", 0),
             com.swishhyy.artificialsovereignty.identity.Palette.factionDefault("king_2", 0), "default faction colours differ");
         String uuid = "01234567-89ab-cdef-0123-456789abcdef";
         String generated = com.swishhyy.artificialsovereignty.identity.PersonalNames.generated(uuid);
-        assertEquals(generated + ", Smith of Ashen Vale", NameTags.citizen("king_a", identity, "Smith", uuid, null));
+        assertEquals(generated + " of Ashen Vale", NameTags.citizen("king_a", identity, "Smith", uuid, null), "no title in the tag");
         assertEquals(generated + " of Ashen Vale", NameTags.citizen("king_a", identity, "Citizen", uuid, null));
         assertFalse(NameTags.citizen("king_a", null, "Citizen", uuid, null).contains("01234567"), "tags show names, not UUIDs");
     }

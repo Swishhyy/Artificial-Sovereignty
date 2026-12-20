@@ -11,7 +11,6 @@ import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -72,8 +71,7 @@ public final class AppearanceSync {
                 continue;
             }
             Look look = entry.getValue();
-            if (villager.getCustomName() == null || !look.name().equals(villager.getCustomName().getString()))
-                villager.setCustomName(Component.literal(look.name()));
+            // The name tag itself (coloured, with the faction flag) is owned by the kingdom tick via TagText.
             if (!look.equals(broadcast.put(entry.getKey(), look))) send(villager, look.payload(entry.getKey()), look.detail(entry.getKey()));
         }
         for (UUID gone : java.util.List.copyOf(broadcast.keySet())) {

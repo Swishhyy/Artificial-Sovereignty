@@ -119,7 +119,7 @@ final class CivicCommands {
         Payments.note(server, state, player, "appointed", office);
         world.event(server, id, "appointment", player.getName().getString() + " accepted the office " + office);
         world.save();
-        return "You now hold the office " + office + " of " + id + ". Powers: "
+        return "You now hold the office " + office + " of " + com.swishhyy.artificialsovereignty.players.CitizenSpeech.kingdomName(id, state) + ". Powers: "
             + state.government.polity().authority.getOrDefault(office, List.of());
     }
 

@@ -10,6 +10,34 @@ public final class AdminText {
 
     private AdminText() {}
 
+    /** "a: 1; b: 2", or "none": a map as people read it rather than as Java prints it. */
+    public static String pairs(java.util.Map<?, ?> values) {
+        if (values == null || values.isEmpty()) return "none";
+        return values.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining("; "));
+    }
+
+    /** "x, y", or "none". */
+    public static String list(java.util.Collection<?> values) {
+        if (values == null || values.isEmpty()) return "none";
+        return values.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(", "));
+    }
+
+    /** One enforced rule in words, e.g. "entry: warn (fine 2 bread, members exempt)". */
+    public static String rule(com.swishhyy.artificialsovereignty.governance.Government.Enforcement rule) {
+        java.util.List<String> notes = new java.util.ArrayList<>();
+        if (rule.fineBread() > 0) notes.add("fine " + rule.fineBread() + " bread");
+        if (rule.wantedDays() > 0) notes.add("wanted " + rule.wantedDays() + " days");
+        if (rule.exileDays() > 0) notes.add("exile " + rule.exileDays() + " days");
+        if (rule.detainDays() > 0) notes.add("detain " + rule.detainDays() + " days");
+        if (rule.membersExempt()) notes.add("members exempt");
+        return rule.event() + ": " + rule.response() + (notes.isEmpty() ? "" : " (" + String.join(", ", notes) + ")");
+    }
+
+    public static String rules(java.util.Map<String, com.swishhyy.artificialsovereignty.governance.Government.Enforcement> rules) {
+        if (rules == null || rules.isEmpty()) return "none";
+        return rules.values().stream().map(AdminText::rule).collect(java.util.stream.Collectors.joining("; "));
+    }
+
     /** One line of at most {@code max} characters; control characters become spaces. */
     public static String clip(String value, int max) {
         if (value == null) return "";
