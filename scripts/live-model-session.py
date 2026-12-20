@@ -77,8 +77,15 @@ try:
         command(f"forceload add {x - 32} {x - 32} {x + 32} {x + 32}")
     note(f"Started {options.kings} Kings on {options.provider}/{options.model} for {options.minutes} minutes")
     end = time.monotonic() + options.minutes * 60
+    extra_areas = 0
     while time.monotonic() < end:
-        note(command("sovereignty status"))
+        status = command("sovereignty status")
+        note(status)
+        # Like a player exploring: if a King has found no land yet (e.g. the areas are ocean), load somewhere new.
+        if "not spawned" in status and extra_areas < 12:
+            extra_areas += 1
+            x, z = 512 + extra_areas * 384, 512 - extra_areas * 384
+            command(f"forceload add {x - 32} {z - 32} {x + 32} {z + 32}")
         note(command("sovereignty perf")[:600])
         for king in kings:
             note(command(f"sovereignty inspect {king['id']}")[:3000])
