@@ -425,8 +425,8 @@ class BehaviorEngineTest {
         assign.run();
         assertNull(citizen.template);
         assertTrue(events.getLast().startsWith("assignment_skipped"), events.toString());
-        assertThrows(IllegalArgumentException.class, () -> new AssignHandler().prepare(context(state, events),
-            JsonParser.parseString("{\"stranger\":{\"template\":\"job\"}}")));
+        new AssignHandler().prepare(context(state, events), JsonParser.parseString("{\"stranger\":{\"template\":\"job\"}}")).run();
+        assertTrue(events.getLast().contains("assign skipped [stranger]"), events.toString());
     }
 
     @Test void pendingTransitionChoiceSurvivesARestartWithoutRepeatingTheAction() {

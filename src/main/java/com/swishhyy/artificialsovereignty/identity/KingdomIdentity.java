@@ -70,14 +70,17 @@ public final class KingdomIdentity {
         for (String key : object.keySet())
             if (!KEYS.contains(key)) throw new IllegalArgumentException("identity has unknown key " + key + "; allowed " + KEYS);
         KingdomIdentity identity = new KingdomIdentity();
-        identity.name = text(object.get("name"), "identity.name", MAX_NAME);
-        if (!object.has("colors") || !object.get("colors").isJsonObject())
-            throw new IllegalArgumentException("identity.colors must be {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"}");
-        JsonObject colors = object.getAsJsonObject("colors");
-        for (String key : colors.keySet())
-            if (!COLOR_KEYS.contains(key)) throw new IllegalArgumentException("identity.colors has unknown key " + key);
-        identity.primary = color(colors.get("primary"), "identity.colors.primary");
-        identity.secondary = color(colors.get("secondary"), "identity.colors.secondary");
+        // A missing name or colors keeps the kingdom's current one (see IdentityHandler); both stay null here.
+        if (object.has("name")) identity.name = text(object.get("name"), "identity.name", MAX_NAME);
+        if (object.has("colors")) {
+            if (!object.get("colors").isJsonObject())
+                throw new IllegalArgumentException("identity.colors must be {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"}");
+            JsonObject colors = object.getAsJsonObject("colors");
+            for (String key : colors.keySet())
+                if (!COLOR_KEYS.contains(key)) throw new IllegalArgumentException("identity.colors has unknown key " + key);
+            identity.primary = color(colors.get("primary"), "identity.colors.primary");
+            identity.secondary = color(colors.get("secondary"), "identity.colors.secondary");
+        }
         if (object.has("emblem")) identity.emblem = text(object.get("emblem"), "identity.emblem", MAX_EMBLEM);
         if (object.has("citizenNaming")) identity.citizenNaming = text(object.get("citizenNaming"), "identity.citizenNaming", MAX_CITIZEN_NAMING);
         if (object.has("settlementNames")) {

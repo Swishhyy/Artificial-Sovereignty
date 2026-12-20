@@ -15,14 +15,18 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Applies "storage": every new name must point at a real container in a loaded chunk of the claim. */
+/**
+ * Applies "storage": every new name must point at a real container in a loaded chunk of the claim. A new name that
+ * does not is left out with a note, so one wrong coordinate does not throw away the rest of the decision.
+ */
 public final class StorageHandler implements DecisionHandler {
     @Override
     public Runnable prepare(DecisionContext context, JsonElement value) {
         KingdomState kingdom = context.kingdom();
-        Map<String, StorageField.Site> orders = StorageField.parse(value);
+        Map<String, StorageField.Site> orders = new java.util.LinkedHashMap<>(StorageField.parse(value));
+        java.util.List<String> skipped = new java.util.ArrayList<>();
         Set<String> names = new HashSet<>(kingdom.construction == null ? Set.of() : kingdom.construction.storage().sites.keySet());
-        for (var entry : orders.entrySet()) {
+        for (var entry : java.util.List.copyOf(orders.entrySet())) {
             String name = entry.getKey();
             StorageField.Site site = entry.getValue();
             if (site == null) {
@@ -37,18 +41,21 @@ public final class StorageHandler implements DecisionHandler {
             }
             BlockPos pos = new BlockPos(site.x(), site.y(), site.z());
             ServerLevel level = Sites.level(context.server(), kingdom.kingDimension);
-            if (!Sites.inClaim(kingdom, context.config(), site.x(), site.z()))
-                throw new IllegalArgumentException("Storage " + name + " at " + pos.toShortString() + " is outside your claim");
-            if (level == null || !GatheringSupport.loaded(level, pos))
-                throw new IllegalArgumentException("Storage " + name + " at " + pos.toShortString()
-                    + " is in an unloaded area; register it while you or a citizen is nearby");
-            if (!(level.getBlockEntity(pos) instanceof Container))
-                throw new IllegalArgumentException("No container at " + pos.toShortString() + " for storage " + name);
+            String problem = !Sites.inClaim(kingdom, context.config(), site.x(), site.z()) ? "is outside your claim"
+                : level == null || !GatheringSupport.loaded(level, pos) ? "is in an unloaded area; register it while you or a citizen is nearby"
+                : !(level.getBlockEntity(pos) instanceof Container) ? "has no chest or barrel; place one there first, then register it"
+                : null;
+            if (problem != null) {
+                orders.remove(name);
+                skipped.add("Storage " + name + " was not registered: " + pos.toShortString() + " " + problem + ".");
+                continue;
+            }
             names.add(name);
         }
         if (names.size() > StorageRegistry.MAX_SITES)
             throw new IllegalArgumentException("At most " + StorageRegistry.MAX_SITES + " storages; forget some first");
         return () -> {
+            for (String note : skipped) context.events().append(context.kingId(), "decision_note", note);
             StorageRegistry registry = kingdom.construction().storage();
             orders.forEach((name, site) -> {
                 if (site == null) registry.forget(name);

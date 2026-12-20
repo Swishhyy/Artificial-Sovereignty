@@ -60,6 +60,7 @@ public final class KingDecision {
                 ignored.add(key.length() > 40 ? key.substring(0, 40) : key);
             }
         if (decision.has("identity") && decision.get("identity").isJsonObject()) tidyIdentity(decision.getAsJsonObject("identity"), ignored);
+        tidyCommonShapes(decision, ignored);
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) DecisionFields.get(entry.getKey()).validate(entry.getValue());
         // A whole job written into kingBehavior (which names a job) is published as the behavior the King then runs.
@@ -185,13 +186,13 @@ public final class KingDecision {
 
     /**
      * Drops identity details that do not parse, one at a time, so a bad emblem or custom does not sink the
-     * name, colors and the rest of the decision. A bad name or colors still rejects the decision.
+     * name, colors and the rest of the decision. A bad name or colors still rejects the decision; a missing one keeps the
+     * kingdom's current value.
      */
     private static void tidyIdentity(JsonObject identity, com.google.gson.JsonArray dropped) {
-        if (!identity.has("name") || !identity.has("colors")) return;
+        tidyColors(identity, dropped);
         JsonObject base = new JsonObject();
-        base.add("name", identity.get("name"));
-        base.add("colors", identity.get("colors"));
+        for (String key : List.of("name", "colors")) if (identity.has(key)) base.add(key, identity.get(key));
         if (!parses(base)) return; // a bad name or colors is the King's to fix
         for (String key : OPTIONAL_IDENTITY) {
             if (!identity.has(key)) continue;
@@ -203,6 +204,80 @@ public final class KingDecision {
                 identity.remove(key);
                 dropped.add("identity." + key + " (dropped: " + invalid.getMessage() + ")");
             }
+        }
+    }
+
+    /** Common, unambiguous shape slips that would otherwise throw a whole decision away; each is noted. */
+    private static void tidyCommonShapes(JsonObject decision, com.google.gson.JsonArray notes) {
+        // "adopt":["farmer","small_house"] or "adopt":"farmer" mean each with default values.
+        JsonElement adopt = decision.get("adopt");
+        if (adopt != null && (adopt.isJsonArray() || (adopt.isJsonPrimitive() && adopt.getAsJsonPrimitive().isString()))) {
+            JsonObject byName = new JsonObject();
+            for (JsonElement name : adopt.isJsonArray() ? adopt.getAsJsonArray() : List.of(adopt))
+                if (name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()) byName.add(name.getAsString(), new JsonObject());
+            if (byName.size() > 0) {
+                decision.add("adopt", byName);
+                notes.add("adopt (a list of names was read as each with its default values)");
+            }
+        }
+        JsonElement queries = decision.get("knowledge");
+        if (queries != null && queries.isJsonArray() && queries.getAsJsonArray().size() > MAX_KNOWLEDGE_QUERIES) {
+            var kept = new com.google.gson.JsonArray();
+            for (int i = 0; i < MAX_KNOWLEDGE_QUERIES; i++) kept.add(queries.getAsJsonArray().get(i));
+            decision.add("knowledge", kept);
+            notes.add("knowledge (kept the first " + MAX_KNOWLEDGE_QUERIES + " queries; ask the rest next review)");
+        }
+        // Place and field names are lower-case ids; "Hearthmere Wheat" means hearthmere_wheat.
+        for (String field : List.of("fields", "places")) {
+            JsonElement named = decision.get(field);
+            if (named == null || !named.isJsonObject()) continue;
+            JsonObject renamed = new JsonObject();
+            boolean changed = false;
+            for (var entry : named.getAsJsonObject().entrySet()) {
+                String id = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
+                changed |= !id.equals(entry.getKey());
+                renamed.add(id, entry.getValue());
+            }
+            if (changed) {
+                decision.add(field, renamed);
+                notes.add(field + " (names lower-cased to ids)");
+            }
+        }
+        // "adopt":{"small_house":true} or {"small_house":"small_house"} mean default values.
+        if (decision.get("adopt") instanceof JsonObject adopted)
+            for (var entry : List.copyOf(adopted.entrySet()))
+                if (!entry.getValue().isJsonObject()) adopted.add(entry.getKey(), new JsonObject());
+        JsonElement recruit = decision.get("recruit");
+        if (recruit != null && isWhole(recruit) && recruit.getAsInt() > 1) {
+            decision.addProperty("recruit", 1);
+            notes.add("recruit (lowered to 1: one recruit per decision)");
+        }
+    }
+
+    /** Colours given as dye names, bare hex or a two-item list become {"primary":"#RRGGBB","secondary":"#RRGGBB"}. */
+    private static void tidyColors(JsonObject identity, com.google.gson.JsonArray notes) {
+        JsonElement colors = identity.get("colors");
+        if (colors == null) return;
+        JsonObject fixed = new JsonObject();
+        if (colors.isJsonArray() && colors.getAsJsonArray().size() == 2) {
+            fixed.add("primary", colors.getAsJsonArray().get(0));
+            fixed.add("secondary", colors.getAsJsonArray().get(1));
+        } else if (colors.isJsonObject()) {
+            fixed = colors.getAsJsonObject().deepCopy();
+        } else return;
+        boolean changed = colors.isJsonArray();
+        for (String key : List.of("primary", "secondary")) {
+            JsonElement value = fixed.get(key);
+            if (value == null || !value.isJsonPrimitive()) continue;
+            String hex = com.swishhyy.artificialsovereignty.identity.KingdomBanner.hex(value.getAsString());
+            if (hex != null && !hex.equals(value.getAsString())) {
+                fixed.addProperty(key, hex);
+                changed = true;
+            }
+        }
+        if (changed) {
+            identity.add("colors", fixed);
+            notes.add("identity.colors (read as " + fixed + ")");
         }
     }
 

@@ -17,14 +17,20 @@ public final class AssignHandler implements DecisionHandler {
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
         KingdomState kingdom = context.kingdom();
         List<Assignment> assignments = new ArrayList<>();
+        List<String> unknown = new java.util.ArrayList<>();
         for (var entry : value.getAsJsonObject().entrySet()) {
             CitizenState citizen = citizen(kingdom, entry.getKey());
+            if (citizen == null) {
+                unknown.add(entry.getKey().length() > 40 ? entry.getKey().substring(0, 40) : entry.getKey());
+                continue;
+            }
             var target = entry.getValue().getAsJsonObject();
             String template = target.get("template").getAsString();
-            BehaviorMachine machine = kingdom.templates.get(template);
+            BehaviorMachine machine = com.swishhyy.artificialsovereignty.world.library.LibraryJobs.find(kingdom, template);
             if (machine == null)
-                throw new IllegalArgumentException("assign: template " + template + " does not exist yet; known: "
-                    + kingdom.templates.keySet() + ". Create it in an earlier decision, or use assignments now");
+                throw new IllegalArgumentException("assign: job " + template + " does not exist; your jobs: "
+                    + kingdom.templates.keySet() + ", library jobs: " + com.swishhyy.artificialsovereignty.library.StarterLibrary.active().jobs().keySet()
+                    + ". Define it under behavior in this decision, or name a library job");
             Map<String, String> arguments = new LinkedHashMap<>();
             if (target.has("args"))
                 for (var arg : target.getAsJsonObject("args").entrySet()) arguments.put(arg.getKey(), arg.getValue().getAsString());
@@ -32,18 +38,24 @@ public final class AssignHandler implements DecisionHandler {
             assignments.add(new Assignment(citizen, template, arguments));
         }
         return () -> {
+            if (!unknown.isEmpty()) context.events().append(context.kingId(), "decision_note", "assign skipped " + unknown
+                + ": keys must be citizen UUIDs from your observation (or your own), not job or role names");
             for (Assignment assignment : assignments) {
                 // A "templates" retire in the same decision may already have removed it.
-                if (kingdom.templates.containsKey(assignment.template())) assignment.citizen().assign(assignment.template(), assignment.arguments());
+                if (com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(kingdom, assignment.template(),
+                        (category, text) -> context.events().append(context.kingId(), category, text)))
+                    assignment.citizen().assign(assignment.template(), assignment.arguments());
                 else context.events().append(context.kingId(), "assignment_skipped",
                     assignment.citizen().uuid + " not assigned: template " + assignment.template() + " was retired");
             }
         };
     }
 
+    /** Keys a King uses for itself instead of its UUID. */
+    private static final java.util.Set<String> SELF = java.util.Set.of("king", "self", "me", "myself");
+
     private static CitizenState citizen(KingdomState kingdom, String uuid) {
-        if (uuid.equals(kingdom.kingUuid)) return kingdom.kingBehavior;
-        return kingdom.workers.stream().filter(worker -> uuid.equals(worker.uuid)).findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("assign: " + uuid + " is not a citizen of your kingdom"));
+        if (uuid.equals(kingdom.kingUuid) || SELF.contains(uuid.toLowerCase(java.util.Locale.ROOT))) return kingdom.kingBehavior;
+        return kingdom.workers.stream().filter(worker -> uuid.equals(worker.uuid)).findFirst().orElse(null);
     }
 }
