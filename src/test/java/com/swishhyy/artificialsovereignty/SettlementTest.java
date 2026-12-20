@@ -28,6 +28,8 @@ class SettlementTest {
         assertNotNull(Separation.problem("minecraft:overworld", 100, 100, others, 256));
         assertTrue(Separation.problem("minecraft:overworld", 100, 100, others, 256).contains("king_2"));
         assertNull(Separation.problem("minecraft:overworld", 256, 0, others, 256), "exactly the minimum is allowed");
+        String justShort = Separation.problem("minecraft:overworld", 45, 45, others, 64); // 63.6 blocks away
+        assertTrue(justShort.startsWith("63 blocks") && justShort.contains("move 1 more"), justShort);
         assertNull(Separation.problem("minecraft:the_nether", 10, 10, others, 256));
         assertNull(Separation.problem("minecraft:overworld", 10, 10, others, 0), "0 turns separation off");
     }

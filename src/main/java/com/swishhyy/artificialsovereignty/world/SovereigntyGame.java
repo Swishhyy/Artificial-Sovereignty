@@ -965,6 +965,13 @@ public final class SovereigntyGame {
         return level.dimension().identifier().toString();
     }
 
+    /** The action the King or citizen with this UUID is running, or null. */
+    private static String citizenWork(KingdomState state, String uuid) {
+        if (uuid.equals(state.kingUuid)) return state.kingBehavior == null ? null : state.kingBehavior.currentWork;
+        for (CitizenState worker : state.workers) if (uuid.equals(worker.uuid)) return worker.currentWork;
+        return null;
+    }
+
     private void onDamage(MinecraftServer server, Citizen entity, net.minecraft.world.damagesource.DamageSource source) {
         // Projectiles, pets and other indirect harm are blamed on whoever is responsible for them.
         Entity attacker = com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source);
@@ -982,8 +989,9 @@ public final class SovereigntyGame {
             if (server.getTickCount() - state.lastIncidentTick < 100) return;
             state.lastIncidentTick = server.getTickCount();
         }
-        appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard" : attacker.getName().getString())
-            + " hurt " + entity.getName().getString());
+        String doing = citizenWork(state, entity.getStringUUID());
+        appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard (" + source.getMsgId() + ")" : attacker.getName().getString())
+            + " hurt " + entity.getName().getString() + " at " + entity.blockPosition().toShortString() + (doing == null ? "" : " during " + doing));
         if (attacker != null && inClaim(state, (ServerLevel) entity.level(), entity.blockPosition())) {
             String alarm = com.swishhyy.artificialsovereignty.world.management.EmergencyCoordinator.citizenAttacked(state,
                 attacker.getName().getString(), server.getTickCount(), server.overworld().getGameTime() / 24000L);

@@ -19,8 +19,9 @@ public final class Separation {
             if (!other.dimension().equals(dimension)) continue;
             double distance = Math.hypot(other.x() - x, other.z() - z);
             if (distance < minimum)
-                return String.format(java.util.Locale.ROOT, "%d blocks from %s at %d,%d; the server requires at least %d",
-                    Math.round(distance), other.kingId(), other.x(), other.z(), minimum);
+                // Rounded down so a site at 63.8 blocks never reads as meeting a 64-block rule.
+                return String.format(java.util.Locale.ROOT, "%d blocks from %s at %d,%d; the server requires at least %d, so move %d more blocks away from it",
+                    (int) Math.floor(distance), other.kingId(), other.x(), other.z(), minimum, (int) Math.ceil(minimum - distance));
         }
         return null;
     }
