@@ -59,7 +59,8 @@ public final class AssignHandler implements DecisionHandler {
     /** The citizens a key names: a UUID, a personal name (any case), the King's own keys, or every citizen. */
     public static List<CitizenState> citizens(KingdomState kingdom, String key) {
         String lower = key.toLowerCase(java.util.Locale.ROOT);
-        if (key.equals(kingdom.kingUuid) || SELF.contains(lower)) return kingdom.kingBehavior == null ? List.of() : List.of(kingdom.kingBehavior);
+        boolean ownName = kingdom.kingUuid != null && com.swishhyy.artificialsovereignty.world.identity.KingNames.of(kingdom).equalsIgnoreCase(key);
+        if (key.equals(kingdom.kingUuid) || SELF.contains(lower) || ownName) return kingdom.kingBehavior == null ? List.of() : List.of(kingdom.kingBehavior);
         if (EVERYONE.contains(lower)) return List.copyOf(kingdom.workers);
         return kingdom.workers.stream().filter(worker -> key.equals(worker.uuid)
             || com.swishhyy.artificialsovereignty.identity.PersonalNames.of(worker.uuid, worker.givenName).equalsIgnoreCase(key)).toList();

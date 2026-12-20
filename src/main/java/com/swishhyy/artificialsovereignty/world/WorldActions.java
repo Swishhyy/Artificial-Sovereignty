@@ -656,8 +656,10 @@ final class WorldActions {
         if (approach != Outcome.SUCCESS) return approach;
         String operation = args.get("operation");
         if ("till".equals(operation)) {
-            // Pointing at the grass or flower on top of the soil means the soil under it, as for a player.
-            if (level.getBlockState(pos).canBeReplaced() && !level.getBlockState(pos).isAir() && mayEdit.test(pos.below())) pos = pos.below();
+            // Pointing at the air, grass or flower on top of the soil means the soil under it, as for a player.
+            if (level.getBlockState(pos).canBeReplaced() && mayEdit.test(pos.below())
+                && (level.getBlockState(pos.below()).is(Blocks.DIRT) || level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK)
+                    || level.getBlockState(pos.below()).is(Blocks.DIRT_PATH))) pos = pos.below();
             var ground = level.getBlockState(pos);
             if (!(ground.is(Blocks.DIRT) || ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT_PATH))) {
                 report.accept("till: " + BuiltInRegistries.BLOCK.getKey(ground.getBlock()) + " at " + pos.toShortString()

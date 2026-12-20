@@ -18,10 +18,16 @@ public final class Separation {
         for (Site other : others) {
             if (!other.dimension().equals(dimension)) continue;
             double distance = Math.hypot(other.x() - x, other.z() - z);
-            if (distance < minimum)
+            if (distance < minimum) {
+                // The nearest spot straight away from that kingdom that keeps the distance, as a worked example.
+                double away = minimum + 4, dx = x - other.x(), dz = z - other.z();
+                if (distance < 1) { dx = 1; dz = 0; distance = 0; }
+                double length = Math.max(1, Math.hypot(dx, dz));
+                int sx = (int) Math.round(other.x() + dx / length * away), sz = (int) Math.round(other.z() + dz / length * away);
                 // Rounded down so a site at 63.8 blocks never reads as meeting a 64-block rule.
-                return String.format(java.util.Locale.ROOT, "%d blocks from %s at %d,%d; the server requires at least %d, so move %d more blocks away from it",
-                    (int) Math.floor(distance), other.kingId(), other.x(), other.z(), minimum, (int) Math.ceil(minimum - distance));
+                return String.format(java.util.Locale.ROOT, "%d blocks from %s at %d,%d; the server requires at least %d, so move %d more blocks away from it (for example %d,%d, if no other kingdom is near there)",
+                    (int) Math.floor(distance), other.kingId(), other.x(), other.z(), minimum, (int) Math.ceil(minimum - distance), sx, sz);
+            }
         }
         return null;
     }

@@ -30,6 +30,10 @@ class SettlementTest {
         assertNull(Separation.problem("minecraft:overworld", 256, 0, others, 256), "exactly the minimum is allowed");
         String justShort = Separation.problem("minecraft:overworld", 45, 45, others, 64); // 63.6 blocks away
         assertTrue(justShort.startsWith("63 blocks") && justShort.contains("move 1 more"), justShort);
+        var example = java.util.regex.Pattern.compile("for example (-?\\d+),(-?\\d+)").matcher(justShort);
+        assertTrue(example.find(), justShort);
+        int ex = Integer.parseInt(example.group(1)), ez = Integer.parseInt(example.group(2));
+        assertNull(Separation.problem("minecraft:overworld", ex, ez, others, 64), "the suggested site itself keeps the distance");
         assertNull(Separation.problem("minecraft:the_nether", 10, 10, others, 256));
         assertNull(Separation.problem("minecraft:overworld", 10, 10, others, 0), "0 turns separation off");
     }
