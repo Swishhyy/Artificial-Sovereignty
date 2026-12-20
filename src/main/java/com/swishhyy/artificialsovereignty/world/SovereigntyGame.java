@@ -1323,8 +1323,13 @@ public final class SovereigntyGame {
     private BlockPos availableBed(Citizen king, KingdomState state) {
         // The King only recruits around its actual location and may not fabricate housing.
         ServerLevel level = (ServerLevel) king.level();
-        return housing.findBed(level, king.blockPosition(), config.rules(), Housing.reservations(config.rules(), kingdoms.values()),
-            pos -> mayEdit(state, level, pos));
+        var reservations = Housing.reservations(config.rules(), kingdoms.values());
+        BlockPos near = housing.findBed(level, king.blockPosition(), config.rules(), reservations, pos -> mayEdit(state, level, pos));
+        if (near != null || state.startingRecruitRemaining <= 0 || !state.claimEstablished) return near;
+        // Starting citizens move into the starter beds by the claim centre, wherever the King's work has taken it.
+        BlockPos center = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            new BlockPos(state.centerX, 0, state.centerZ));
+        return level.hasChunkAt(center) ? housing.findBed(level, center, config.rules(), reservations, pos -> mayEdit(state, level, pos)) : null;
     }
 
     private void checkHousing(MinecraftServer server, String id, KingdomState state, Citizen king) {
