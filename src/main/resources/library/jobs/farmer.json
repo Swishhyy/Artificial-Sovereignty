@@ -61,7 +61,7 @@
   },
   "parameters": {
     "crop": "wheat",
-    "storage": "granary",
+    "storage": "stores",
     "keep": "wheat_seeds,bread"
   },
   "interrupts": [

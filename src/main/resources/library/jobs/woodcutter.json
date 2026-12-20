@@ -1,16 +1,8 @@
 {
   "summary": "Fells natural trees with the best axe carried, replants saplings, stores logs.",
   "id": "woodcutter",
-  "initialState": "tool",
+  "initialState": "fell",
   "states": {
-    "tool": {
-      "action": "select_tool",
-      "arguments": {
-        "block": "oak_log"
-      },
-      "onSuccess": "fell",
-      "onFailure": "fell"
-    },
     "fell": {
       "action": "fell_tree",
       "arguments": {
@@ -41,8 +33,8 @@
       "arguments": {
         "ticks": "1200"
       },
-      "onSuccess": "tool",
-      "onFailure": "tool"
+      "onSuccess": "fell",
+      "onFailure": "fell"
     },
     "night": {
       "action": "sleep",
@@ -62,7 +54,7 @@
     }
   },
   "parameters": {
-    "storage": "lumber",
+    "storage": "stores",
     "keep": "oak_sapling,spruce_sapling,birch_sapling,bread"
   },
   "interrupts": [

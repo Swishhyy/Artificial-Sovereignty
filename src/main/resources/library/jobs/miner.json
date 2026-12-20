@@ -1,16 +1,8 @@
 {
   "summary": "Branch-mines in one direction with a carried pickaxe, stores what it digs.",
   "id": "miner",
-  "initialState": "tool",
+  "initialState": "dig",
   "states": {
-    "tool": {
-      "action": "select_tool",
-      "arguments": {
-        "block": "stone"
-      },
-      "onSuccess": "dig",
-      "onFailure": "store"
-    },
     "dig": {
       "action": "branch_mine",
       "arguments": {
@@ -34,12 +26,12 @@
       "arguments": {
         "ticks": "600"
       },
-      "onSuccess": "tool",
-      "onFailure": "tool"
+      "onSuccess": "dig",
+      "onFailure": "dig"
     }
   },
   "parameters": {
-    "storage": "mine_chest",
+    "storage": "stores",
     "direction": "north",
     "keep": "torch,bread"
   }

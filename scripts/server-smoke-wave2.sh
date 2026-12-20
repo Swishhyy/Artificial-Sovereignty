@@ -332,7 +332,7 @@ try:
           and military.get("squads", {}).get("north", {}).get("members") == [worker]
           and mid["government"]["relationships"].get("king:rival") == "hostile", military)
     sites = ((mid.get("construction") or {}).get("storage") or {}).get("sites", {})
-    check("logistics: saved storage counts match the real chests", set(sites) == {"src", "dst"}
+    check("logistics: saved storage counts match the real chests", set(sites) - {"stores"} == {"src", "dst"}
           and 16 in sites["src"].get("counts", {}).values() and 4 in sites["dst"].get("counts", {}).values(), sites)
     board = ((mid.get("contracts") or {}).get("contracts") or {})
     check("players: saved contract", "smoke_c" in board and "bad_c" not in board and board["smoke_c"].get("completions") == 0, board)
