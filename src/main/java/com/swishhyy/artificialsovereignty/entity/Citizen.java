@@ -41,6 +41,10 @@ public class Citizen extends PathfinderMob implements InventoryCarrier {
         getNavigation().setCanOpenDoors(true);
         getNavigation().setCanFloat(true);
         getNavigation().setRequiredPathLength(REQUIRED_PATH_LENGTH);
+        // Walk to a log or ore itself: by default Minecraft moves a solid target up to the first air above it,
+        // which for a tree trunk is the top of the tree, and sends the body climbing onto the canopy.
+        if (getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)
+            ground.setCanPathToTargetsBelowSurface(true);
         // As vanilla villagers: keep away from fire and never path through it.
         setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16);
         setPathfindingMalus(PathType.FIRE, -1);

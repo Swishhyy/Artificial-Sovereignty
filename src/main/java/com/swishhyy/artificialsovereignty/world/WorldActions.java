@@ -178,6 +178,8 @@ final class WorldActions {
         if (actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)) return Outcome.RUNNING;
         // Path searches reach about 48 blocks; a farther or winding target is approached in shorter stretches.
         if (!near(pos, SHORT_HOP) && (stretchToward(pos, HOP) || stretchToward(pos, SHORT_HOP))) return Outcome.RUNNING;
+        if (com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.airborne(actor)
+                || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, mayEdit)) return Outcome.RUNNING;
         report.accept("No walkable path to " + pos.toShortString() + " from " + actor.blockPosition().toShortString() + ".");
         return Outcome.FAILURE;
     }
@@ -367,11 +369,26 @@ final class WorldActions {
 
     private Outcome place(Map<String, String> args) {
         Item item = item(args.get("item"));
-        if (!(item instanceof BlockItem blockItem) || PhysicalInventory.count(actor.getInventory(), item) < 1) return Outcome.FAILURE;
+        if (!(item instanceof BlockItem blockItem)) {
+            report.accept("place: " + args.get("item") + " is not a placeable block.");
+            return Outcome.FAILURE;
+        }
+        if (PhysicalInventory.count(actor.getInventory(), item) < 1) {
+            report.accept("place: carries no " + BuiltInRegistries.ITEM.getKey(item) + "; craft it or take it from storage first.");
+            return Outcome.FAILURE;
+        }
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).isAir()) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos) || !level.getBlockState(pos).isAir()) {
+            report.accept("place: cannot place at " + pos.toShortString() + ": " + (!loaded(pos) ? "that area is not loaded."
+                : !mayEdit.test(pos) ? "the kingdom may not edit there (outside its founded claim, or protected)."
+                : "it is already " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()) + "."));
+            return Outcome.FAILURE;
+        }
         if (actor.blockPosition().equals(pos) || actor.blockPosition().above().equals(pos)
-            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) return Outcome.FAILURE;
+            || !level.getEntitiesOfClass(LivingEntity.class, new AABB(pos), LivingEntity::isAlive).isEmpty()) {
+            report.accept("place: someone is standing at " + pos.toShortString() + ".");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         Block block = blockItem.getBlock();
@@ -584,7 +601,10 @@ final class WorldActions {
 
     private Outcome build(Map<String, String> args) {
         Blueprint blueprint = blueprints.get(args.get("blueprint"));
-        if (blueprint == null) return Outcome.FAILURE;
+        if (blueprint == null) {
+            report.accept("build: the kingdom has no blueprint named " + args.get("blueprint") + "; its blueprints: " + new java.util.TreeSet<>(blueprints.keySet()) + ".");
+            return Outcome.FAILURE;
+        }
         blueprint = com.swishhyy.artificialsovereignty.world.construction.Sites.buildDesign(blueprints, args, report);
         if (blueprint == null) return Outcome.FAILURE;
         BlockPos anchor = position(args);
@@ -595,9 +615,16 @@ final class WorldActions {
         Orientation orientation = Orientation.parse(args.get("rotation"), args.get("mirror"));
         int[] offset = orientation.offset(placement.x(), placement.z());
         BlockPos pos = anchor.offset(offset[0], placement.y(), offset[1]);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("build: cannot place at " + pos.toShortString() + ": " + (loaded(pos)
+                ? "the kingdom may not edit there (outside its founded claim, or protected)." : "that area is not loaded."));
+            return Outcome.FAILURE;
+        }
         Item requested = item(placement.item());
-        if (!(requested instanceof BlockItem blockItem)) return Outcome.FAILURE;
+        if (!(requested instanceof BlockItem blockItem)) {
+            report.accept("build: " + placement.item() + " in the blueprint is not a placeable block.");
+            return Outcome.FAILURE;
+        }
         if (level.getBlockState(pos).is(blockItem.getBlock())) {
             citizen.blueprintIndex++;
             return Outcome.RUNNING;

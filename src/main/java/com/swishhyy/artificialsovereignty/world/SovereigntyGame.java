@@ -726,6 +726,12 @@ public final class SovereigntyGame {
             if (state.kingBehavior.hungerDays == 0 || server.getTickCount() % (20 * PerformanceMonitor.HUNGRY_SLOWDOWN) == 0)
                 tickCitizen(server, settings, state, state.kingBehavior, king);
             notifyTerritory(server, settings.id(), state);
+            KingdomState.HeldSpeech held = state.heldSpeech().peekFirst();
+            if (held != null && !state.requestPending) {
+                ServerPlayer speaker = server.getPlayerList().getPlayer(held.player());
+                // shortcut: words from a player who has left are dropped (they stay in the conversation history).
+                if (speaker == null || request(server, settings.id(), held.reason(), speaker, true)) state.heldSpeech().pollFirst();
+            }
             if (server.getTickCount() >= state.nextReviewTick && !state.requestPending) {
                 request(server, settings.id(), state.inbox.isEmpty() ? "Scheduled strategic review." : "New diplomatic correspondence.", null);
             }
@@ -1563,32 +1569,32 @@ public final class SovereigntyGame {
     }
 
     void request(MinecraftServer server, String id, String reason, ServerPlayer replyTo) {
-        if (stateFile == null) return;
+        request(server, id, reason, replyTo, false);
+    }
+
+    /** Asks the King's model now; true when the request went out. A player's words that meet a busy King wait in its queue. */
+    private boolean request(MinecraftServer server, String id, String reason, ServerPlayer replyTo, boolean retry) {
+        if (stateFile == null) return false;
         ModConfiguration.King settings = config.kings().stream()
             .filter(k -> k.enabled() && k.id().equals(id)).findFirst().orElse(null);
         KingdomState state = kingdoms.get(id);
-        if (settings == null || state == null || state.collapsed || state.requestPending) {
-            if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King unavailable or currently considering a decision."));
-            return;
+        if (settings == null || state == null || state.collapsed) {
+            if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King " + id + " is unavailable."));
+            return false;
         }
         Citizen king = kingEntity(server, state);
-        if (king == null) return;
-        if (server.getTickCount() - state.lastRequestTick < Math.max(20, 1200 / config.limits().maxRequestsPerMinute())) {
-            if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King is on a configured strategic cooldown."));
-            return;
-        }
+        // Someone speaking to the King skips the spacing between automatic reviews; the per-minute limit still applies.
+        boolean spacing = replyTo == null && server.getTickCount() - state.lastRequestTick < Math.max(20, 1200 / config.limits().maxRequestsPerMinute());
+        if (king == null || state.requestPending || spacing) return hold(state, id, reason, replyTo, retry);
         if (!dailyBudgetAllows(id, state)) {
             if (providerUsage(state).claimExhaustionNotice(today()))
                 appendEvent(server, id, "provider_budget_exhausted",
                     "Daily provider budget used up; strategic reviews pause until the next UTC day while citizens continue.");
             state.nextReviewTick = server.getTickCount() + BUDGET_RECHECK_TICKS;
             if (replyTo != null) replyTo.sendSystemMessage(Component.literal("King " + id + " has used today's provider budget."));
-            return;
+            return false;
         }
-        if (!acquireRequestSlot(settings)) {
-            if (replyTo != null) replyTo.sendSystemMessage(Component.literal("Strategic request budget busy; try again shortly."));
-            return;
-        }
+        if (!acquireRequestSlot(settings)) return hold(state, id, reason, replyTo, retry);
         state.lastRequestTick = server.getTickCount();
         String prompt = KingPrompt.system(config);
         List<String> sentInbox = Correspondence.batch(state.inbox);
@@ -1620,6 +1626,15 @@ public final class SovereigntyGame {
                 providers.settings().maxObservationSectionCharacters())
             + "; trigger: " + safe(reason, 500);
         send(server, settings, state, prompt, observation, replyTo, sentInbox, false);
+        return true;
+    }
+
+    /** Queues a player's words for when the King is free. */
+    private static boolean hold(KingdomState state, String id, String reason, ServerPlayer replyTo, boolean retry) {
+        if (replyTo == null || retry) return false; // a retry stays at the front of the queue
+        state.holdSpeech(replyTo.getUUID(), reason);
+        replyTo.sendSystemMessage(Component.literal("King " + id + " is busy; it will answer you as soon as it can."));
+        return false;
     }
 
     private long today() { return ProviderUsage.utcDay(System.currentTimeMillis()); }

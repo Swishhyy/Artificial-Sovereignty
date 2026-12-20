@@ -47,6 +47,24 @@ public final class KingdomState {
     public CitizenState kingBehavior = new CitizenState();
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
+    /** Players' words that met a busy King, sent in order as soon as it can think. Not saved. */
+    public record HeldSpeech(java.util.UUID player, String reason) {}
+    private transient java.util.ArrayDeque<HeldSpeech> heldSpeech;
+
+    public static final int MAX_HELD_SPEECH = 8;
+
+    public java.util.ArrayDeque<HeldSpeech> heldSpeech() {
+        if (heldSpeech == null) heldSpeech = new java.util.ArrayDeque<>();
+        return heldSpeech;
+    }
+
+    /** Queues a player's words: their newer message replaces an older waiting one, and the oldest goes when full. */
+    public void holdSpeech(java.util.UUID player, String reason) {
+        var held = heldSpeech();
+        held.removeIf(waiting -> waiting.player().equals(player));
+        if (held.size() >= MAX_HELD_SPEECH) held.pollFirst();
+        held.addLast(new HeldSpeech(player, reason));
+    }
     public transient long lastRequestTick = -10000;
     /** Population and belongings at the last strategic review, to notice reviews that changed nothing. */
     public transient String lastProgressSignature;
