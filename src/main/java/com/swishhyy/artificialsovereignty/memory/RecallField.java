@@ -15,7 +15,7 @@ public final class RecallField implements DecisionField {
         return "{\"query\":\"words\",\"category\":\"citizen_death\",\"fromDay\":3,\"toDay\":9,\"limit\":" + RecallQuery.DEFAULT_LIMIT + "}"
             + " searches your kingdom's past events (every word must appear; \"\" matches all; category and days optional;"
             + " limit 1-" + RecallQuery.MAX_LIMIT + "). Matches, newest last, arrive as \"recalled events\" in your next review."
-            + " Only the recent part of the journal is searched beyond long-term memory.";
+            + " Your whole history is searched: recent days in detail, older days as daily summaries.";
     }
 
     @Override public void validate(JsonElement value) {

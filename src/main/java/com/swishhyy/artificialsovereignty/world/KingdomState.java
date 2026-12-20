@@ -137,6 +137,13 @@ public final class KingdomState {
 
     /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
+    /** The King's own permanent record of friends, enemies and debts; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.memory.Standings standings;
+
+    public com.swishhyy.artificialsovereignty.memory.Standings standings() {
+        if (standings == null) standings = new com.swishhyy.artificialsovereignty.memory.Standings();
+        return standings;
+    }
 
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals() {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();

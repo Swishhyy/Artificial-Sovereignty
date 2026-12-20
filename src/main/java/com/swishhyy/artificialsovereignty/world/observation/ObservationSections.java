@@ -19,6 +19,8 @@ public final class ObservationSections {
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
         register("jobs", JobsSection.MAX_CHARACTERS, context -> JobsSection.render(context.kingdom().templates, context.kingdom().workers));
+        register("your standings", com.swishhyy.artificialsovereignty.memory.Standings.MAX_RENDER,
+            context -> context.kingdom().standings == null ? null : context.kingdom().standings.render());
         register("reputation", 1500, context -> context.kingdom().civic().reputation.summary(6, 2));
         register("justice", 1200, context -> context.kingdom().civic().justice.summary(context.day(), 8, 2));
         register("treaties", 2000, context -> context.kingdom().civic().treaties.summary(6));

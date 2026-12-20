@@ -1,8 +1,8 @@
-# Artificial Sovereignty 1.0.0 — release notes
+# Artificial Sovereignty 0.1.0.0 — release notes
 
 Fabric mod for Minecraft 26.4 (Java 25, Fabric Loader 0.20.1+, Fabric API 0.169.4+26.4). Mod Menu 22 is optional. MIT licence.
 
-Install `artificial-sovereignty-1.0.0.jar`, not the `-sources` JAR. Setup, providers and Ollama on Windows are covered in [INSTALLATION.md](INSTALLATION.md).
+Install `artificial-sovereignty-0.1.0.0.jar`, not the `-sources` JAR. Setup, providers and Ollama on Windows are covered in [INSTALLATION.md](INSTALLATION.md).
 
 ## What it does
 
