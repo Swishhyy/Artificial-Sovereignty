@@ -4,7 +4,7 @@ set -euo pipefail
 . "$(dirname "$0")/smoke-lib.sh"
 smoke_prepare_run_dir smoke-run
 "$PYTHON" - <<'PY'
-import http.server, json, os, pathlib, queue, socket, struct, subprocess, threading, time
+import http.server, json, os, re, pathlib, queue, socket, struct, subprocess, threading, time
 import sys
 sys.path.insert(0, os.environ["SMOKE_LIB_DIR"])
 from smoke_common import forceload_smoke_area, kill, launch as smoke_launch, rcon_command, wait_ready
@@ -73,6 +73,11 @@ def saved():
     assert data["formatVersion"] >= 2
     return data["kingdoms"]
 
+def inventory(inspection):
+    # Only the King's inventory line: work reports also list consumed and produced items.
+    match = re.search(r"^King inventory: .*$", inspection, re.M)
+    return match.group(0) if match else ""
+
 def ready():
     wait_ready(q)
 
@@ -101,12 +106,16 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in inventory(buyer) and "carrot=" not in inventory(buyer) and "iron_ingot=1" in buyer and "raw_iron=" not in inventory(buyer) and "coal=" not in inventory(buyer) and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
             check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run sovereignty status")
             if "king=spawned" not in check: continue
             print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
             break
-    else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
+    else:
+        print(command("data get entity "+king+" Pos"))
+        for probe in ["~1 ~ ~-2 oak_door[open=true]", "~1 ~ ~-2 oak_door", "~-1 ~ ~-2 carrots", "~-1 ~-1 ~-2 farmland"]:
+            print(probe, command("execute at "+king+" if block "+probe+" run sovereignty status")[:20])
+        raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0
@@ -127,7 +136,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in inventory(buyer) and "carrot=" not in inventory(buyer) and "iron_ingot=1" in buyer and "raw_iron=" not in inventory(buyer) and "coal=" not in inventory(buyer) and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
             break
     else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
     command("stop")

@@ -217,7 +217,9 @@ try:
     smoke = saved()["smoke"]
     rival = saved()["rival"]
     assert smoke["objective"] == "wave1-composite"
-    assert smoke["history"].count("decision_rejected") == 1, smoke["history"]
+    journal = [json.loads(line) for line in (run / "world/data/as-events/smoke.jsonl").read_text().splitlines() if line.strip()]
+    rejections = [event for event in journal if event["category"] == "decision_rejected"]
+    assert len(rejections) == 1, rejections
     assert "gather" not in smoke["templates"] and "journey" in smoke["templates"]
     assert smoke["templates"]["chores"]["initialState"] == "claim"
     assert smoke["reports"]["journey"]["successes"] >= 2 and smoke["reports"]["journey"]["failures"] == 0, smoke["reports"]["journey"]

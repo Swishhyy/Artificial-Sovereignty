@@ -168,7 +168,7 @@ try:
           "colors": {"primary": "#aa3311", "secondary": "#ffd700"}, "emblem": "oak",
           "settlementNames": {"home": "Old Hearth"}}}, "wave2-identity")
     def renamed():
-        return ("AS King Ashen Vale #1" in command("data get entity " + KING + " CustomName")
+        return ("[Ashen Vale] #1" in command("data get entity " + KING + " CustomName")
                 and "[Ashen Vale]" in command("data get entity " + WORKER + " CustomName"))
     settle(20, renamed)
     check("identity: King and citizen name tags carry the adopted name", renamed(),
@@ -191,8 +191,7 @@ try:
     print(command(f"fill {px+1} {ky+1} {pz} {px+2} {ky+3} {pz} minecraft:air"))
     in_overworld = passed("execute in minecraft:overworld if entity @e[tag=as_smoke,tag=artificial_sovereignty_king,distance=0..]")
     check("dimensions: light_portal leaves the lighter in its own dimension (only use_portal travels)", in_overworld,
-          command("data get entity " + KING + " Pos") + " PortalCooldown " + command("data get entity " + KING + " PortalCooldown"),
-          known_bug="after light_portal the lighter keeps walking into the new portal and vanilla carries it to the nether")
+          command("data get entity " + KING + " Pos") + " PortalCooldown " + command("data get entity " + KING + " PortalCooldown"))
     if not in_overworld:
         # Bring the King home so the overworld checks below still run.
         print(command(f"execute in minecraft:overworld run tp {KING} {kx} {ky} {kz}"))
