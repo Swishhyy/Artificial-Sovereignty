@@ -17,6 +17,11 @@ For Anthropic, set provider to `anthropic`, model to an available model ID, and 
 
 CLI adapters launch the exact administrator-configured executable and argument vector, pass the prompt on standard input, and read stdout. The CLI must support noninteractive stdin/stdout operation and return the decision JSON. Never configure a shell interpreter or let the model generate the command. There is no automated account sign-in. When a CLI request times out, the process and every process it started (for example the model process behind a `claude.cmd` wrapper) are killed.
 
+Tested CLI commands (adjust the paths). Both send the King's prompt on stdin and give the model **no tools**, which matters because King prompts include player chat:
+
+- **Codex (ChatGPT plan):** `["C:\\Program Files\\nodejs\\node.exe", "<npm>\\@openai\\codex\\bin\\codex.js", "exec", "--model", "gpt-6-luna", "--config", "model_reasoning_effort=low", "--sandbox", "read-only", "--disable", "shell_tool", "--skip-git-repo-check", "--ephemeral", "--color", "never", "-"]`
+- **Claude Code (Claude plan):** `["<home>\\.local\\bin\\claude.exe", "-p", "--model", "haiku", "--effort", "low", "--tools=", "--strict-mcp-config", "--setting-sources", "project", "--no-session-persistence", "--system-prompt", "Answer the message with exactly what it asks for."]`. Keep `--tools=`: without it Claude Code can read files on the server. `--setting-sources project` and `--system-prompt` keep your personal plugins and Claude Code's own instructions out of every request (about 1,700 tokens of overhead instead of 7,500). Do not use `--bare`: it ignores a plan sign-in and needs a paid API key.
+
 Provider requests are asynchronous, limited globally by configuration and concurrency, and have response/timeout bounds. A failed response does not halt existing state machines. The admin diagnostics report request counts, failures, character counts and token totals when reported by the provider. Monetary cost is estimated only from prices the administrator enters in `providers.json` (see below); prices are never fetched.
 
 Native live services and arbitrary third-party CLI tools need real-provider testing. The dedicated-server smoke test uses a local mock Ollama-compatible HTTP service and does not spend tokens.
