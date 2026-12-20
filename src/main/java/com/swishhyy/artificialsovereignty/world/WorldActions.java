@@ -138,9 +138,21 @@ final class WorldActions {
     /** Longest single walk; farther targets are approached in hops of {@value #HOP} blocks over loaded ground. */
     private static final int MAX_WALK = 64;
     private static final int HOP = 40;
+    private static final int SHORT_HOP = 16;
+
+    /** Starts walking to the surface {@code distance} blocks toward the target; false when no path leads there. */
+    private boolean stretchToward(BlockPos pos, int distance) {
+        double dx = pos.getX() - actor.getX(), dz = pos.getZ() - actor.getZ(), length = Math.hypot(dx, dz);
+        if (length < 1) return false;
+        double step = Math.min(distance, length);
+        int x = (int) Math.floor(actor.getX() + dx / length * step), z = (int) Math.floor(actor.getZ() + dz / length * step);
+        BlockPos hop = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+        return loaded(hop) && actor.getNavigation().moveTo(hop.getX() + .5, hop.getY(), hop.getZ() + .5, 0.9);
+    }
 
     private Outcome navigate(BlockPos pos, double range) {
         double distance = Math.sqrt(actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
+        boolean sameWalk = citizen.walkTarget == pos.asLong();
         if (citizen.walkTarget != pos.asLong()) {
             citizen.walkTarget = pos.asLong();
             citizen.walkClosest = distance;
@@ -154,15 +166,16 @@ final class WorldActions {
         }
         if (!near(pos, MAX_WALK)) {
             // Like a player walking home from afar: head toward it one stretch at a time.
-            double dx = pos.getX() - actor.getX(), dz = pos.getZ() - actor.getZ(), length = Math.hypot(dx, dz);
-            int x = (int) Math.floor(actor.getX() + dx / length * HOP), z = (int) Math.floor(actor.getZ() + dz / length * HOP);
-            BlockPos hop = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (loaded(hop) && actor.getNavigation().moveTo(hop.getX() + .5, hop.getY(), hop.getZ() + .5, 0.9)) return Outcome.RUNNING;
-            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (int) length + " blocks away and no path leads that way; use travel.");
+            if (stretchToward(pos, HOP)) return Outcome.RUNNING;
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (int) distance
+                + " blocks away and no path leads that way; use travel.");
             return Outcome.FAILURE;
         }
         if (near(pos, range)) return Outcome.SUCCESS;
+        if (sameWalk && actor.getNavigation().isInProgress()) return Outcome.RUNNING; // keep walking the path (or stretch) already found
         if (actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)) return Outcome.RUNNING;
+        // Path searches reach about 48 blocks; a farther or winding target is approached in shorter stretches.
+        if (!near(pos, SHORT_HOP) && (stretchToward(pos, HOP) || stretchToward(pos, SHORT_HOP))) return Outcome.RUNNING;
         report.accept("No walkable path to " + pos.toShortString() + " from " + actor.blockPosition().toShortString() + ".");
         return Outcome.FAILURE;
     }
@@ -422,12 +435,13 @@ final class WorldActions {
         if (args.containsKey("grid")) return craftGrid(args);
         String name = id(args.get("item")).getPath();
         var recipe = SurvivalRecipes.RECIPES.get(name);
-        if (recipe == null) return Outcome.FAILURE;
+        if (recipe == null) {
+            report.accept("craft: no simple recipe for " + name + "; use grid=... with the real crafting pattern, or ask knowledge about " + name + ".");
+            return Outcome.FAILURE;
+        }
         if (recipe.table()) {
-            boolean table = false;
-            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
-                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
-            if (!table) return Outcome.FAILURE;
+            Outcome table = atCraftingTable();
+            if (table != Outcome.SUCCESS) return table;
         }
         Map<Item, Integer> inputs = new HashMap<>();
         for (var ingredient : recipe.inputs().entrySet()) inputs.merge(item(ingredient.getKey()), ingredient.getValue(), Integer::sum);
@@ -442,12 +456,24 @@ final class WorldActions {
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
         if (size == 3) {
-            boolean table = false;
-            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
-                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
-            if (!table) return Outcome.FAILURE;
+            Outcome table = atCraftingTable();
+            if (table != Outcome.SUCCESS) return table;
         }
         return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
+    }
+
+    /** Like a player, 3x3 recipes need a crafting table: stand at one, walk to one nearby, or fail saying so. */
+    private Outcome atCraftingTable() {
+        BlockPos nearest = null;
+        int reach = com.swishhyy.artificialsovereignty.world.crafting.WorkstationReach.WALK;
+        for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-reach, -4, -reach), actor.blockPosition().offset(reach, 4, reach)))
+            if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)
+                && (nearest == null || p.distSqr(actor.blockPosition()) < nearest.distSqr(actor.blockPosition()))) nearest = p.immutable();
+        if (nearest == null) {
+            report.accept("craft: this recipe needs a crafting_table within " + reach + " blocks, as for a player; craft one from 4 planks and place it with place_block.");
+            return Outcome.FAILURE;
+        }
+        return navigate(nearest, 3);
     }
 
     private Outcome furnace(Map<String, String> args) {
