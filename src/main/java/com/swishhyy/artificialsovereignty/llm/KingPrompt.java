@@ -21,8 +21,8 @@ public final class KingPrompt {
              "behavior":{"id":"unique_template","initialState":"look","states":{
                "look":{"action":"observe","arguments":{},"onSuccess":"rest","onFailure":"STOP"},
                "rest":{"action":"wait","arguments":{"ticks":"20"},"onSuccess":"STOP","onFailure":"STOP"}}},
-             "assignAll":false,"assignments":{"citizen UUID":"template ID"},
-             "titles":{"citizen UUID":"office or name"},"kingBehavior":"template ID",
+             "assignAll":false,"assignments":{"citizen UUID":"farmer","all":"woodcutter"},
+             "titles":{"citizen UUID":"office or name"},"kingBehavior":"scout",
              "recruit":0,"recruitTemplate":"template ID",
              "government":{"name":"name","constitution":"principles","radius":32,
                "laws":{"id":"text, empty removes"},"relationships":{"player:Name":"neutral",
@@ -33,10 +33,15 @@ public final class KingPrompt {
             Every onSuccess/onFailure names a state defined in the same "states" object, or STOP. Fields such as settle,
             recruit and government go at the top level, never inside a job's states.
             Jobs are behavior templates you design and name yourself (any role you invent); assign citizens to them with
-            assignments/assign and change or retire them at will. You are consulted rarely (about once a day), so each answer
-            should be a whole plan: every job you want running, assignments for every citizen, your own kingBehavior and any
-            buildings, all in one object. Saying what you will do does nothing; only jobs act. Anyone without a job runs the
-            default settle_in routine (cut wood, replant, sleep at night) until you assign one. Blueprints are building designs, used by build and projects.
+            assignments/assign and change or retire them at will.
+            HOW THINGS GET DONE (mechanics, not advice):
+            - Words and objectives move nothing; only jobs act, on bodies they are assigned to: "assignments" ("all" = every
+              citizen not named), "kingBehavior" for you. Library jobs can be named there directly; "adopt" sets their values.
+            - You are consulted every few minutes and on events, not per step: answer with a whole plan (jobs, who runs them, your own job, buildings).
+              Anyone without a job runs settle_in (cut wood, replant, explore if no trees, sleep at night).
+            - Food: farmer/field_maker grow crops; craft item=bread (3 wheat); hunt, fish. Upkeep comes from pockets or storage.
+            - Storage: "storage":{"name":{"x":X,"y":Y,"z":Z}} names a real chest in your claim; store puts goods there.
+            - Recruit: bread plus a free, lit, safe bed each (craft white_bed: 3 wool + 3 planks; shear sheep for wool). Unsure? Query knowledge, act now. Blueprints are building designs, used by build and projects.
             Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.
             Query template:ID or blueprint:ID to recall a design. Notes share a 5000 character budget.
             The lists below are an index. Query primitive:NAME, field:NAME or condition:NAME for full arguments, limits and an example;

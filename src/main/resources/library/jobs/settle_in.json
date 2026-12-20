@@ -1,5 +1,5 @@
 {
-  "summary": "Default routine for anyone without a job: fells nearby trees, replants, picks up the drops, sleeps at night. Runs until the King names a job.",
+  "summary": "Default routine for anyone without a job: fells nearby trees, replants, picks up the drops; with no trees near, heads for a remembered forest or explores outward; sleeps at night. Runs until the King names a job.",
   "id": "settle_in",
   "initialState": "tool",
   "interrupts": [
@@ -43,6 +43,16 @@
         "nearest": "forest"
       },
       "onSuccess": "fell",
+      "onFailure": "roam",
+      "cooldownTicks": 1200
+    },
+    "roam": {
+      "action": "explore",
+      "arguments": {
+        "direction": "spiral",
+        "distance": "48"
+      },
+      "onSuccess": "tool",
       "onFailure": "rest",
       "cooldownTicks": 1200
     },
@@ -51,8 +61,8 @@
       "arguments": {
         "ticks": "1200"
       },
-      "onSuccess": "tool",
-      "onFailure": "tool"
+      "onSuccess": "fell",
+      "onFailure": "fell"
     },
     "night": {
       "action": "sleep",

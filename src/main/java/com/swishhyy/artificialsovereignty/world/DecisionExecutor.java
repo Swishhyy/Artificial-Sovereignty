@@ -216,10 +216,14 @@ final class DecisionExecutor {
         }
     }
 
+    /** Key of "assignments" that applies to every citizen not named individually. */
+    static final String ALL_CITIZENS = "all";
+
     private void applyAssignments(MinecraftServer server, ModConfiguration.King settings, KingdomState state, JsonObject response) {
+        java.util.function.BiConsumer<String, String> events = (category, text) -> game.appendEvent(server, settings.id(), category, text);
         if (response.has("kingBehavior")) {
             String template = response.get("kingBehavior").getAsString();
-            if (state.templates.containsKey(template)) state.kingBehavior.assign(template);
+            if (com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(state, template, events)) state.kingBehavior.assign(template);
             else skipped(server, settings, "kingBehavior", template);
         } else if (state.workers.isEmpty() && response.has("behavior") && !response.has("assignments") && !response.has("assign")
             && (state.kingBehavior.template == null || state.kingBehavior.completed)) {
@@ -232,12 +236,14 @@ final class DecisionExecutor {
         }
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
-            for (var citizen : state.workers) if (assignments.has(citizen.uuid)) {
-                String template = assignments.get(citizen.uuid).getAsString();
+            // "all" sets the job of every citizen the decision does not name one for.
+            for (var citizen : state.workers) if (assignments.has(citizen.uuid) || assignments.has(ALL_CITIZENS)) {
+                String template = assignments.get(assignments.has(citizen.uuid) ? citizen.uuid : ALL_CITIZENS).getAsString();
                 // Restating a citizen's current template keeps its arguments, and its progress while it still runs.
                 boolean restated = template.equals(citizen.template);
                 if (restated && !citizen.completed) continue;
-                if (state.templates.containsKey(template)) citizen.assign(template, restated ? citizen.arguments : null);
+                if (com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(state, template, events))
+                    citizen.assign(template, restated ? citizen.arguments : null);
                 else skipped(server, settings, "assignments." + citizen.uuid, template);
             }
         }
