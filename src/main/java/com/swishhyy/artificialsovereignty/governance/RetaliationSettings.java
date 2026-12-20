@@ -13,7 +13,7 @@ import java.nio.file.Path;
  */
 public record RetaliationSettings(Boolean huntPlayer, Boolean seizeFromContainer, Boolean harmPet, Boolean entomb,
                                   Integer maxPerPlayerPerDay, Integer respawnGraceSeconds) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "retaliation.json";
+    public static final String FILE_NAME = "rules/retaliation.json";
     private static volatile RetaliationSettings active = defaults();
 
     public RetaliationSettings {

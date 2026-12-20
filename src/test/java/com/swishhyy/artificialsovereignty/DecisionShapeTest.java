@@ -43,6 +43,10 @@ class DecisionShapeTest {
         var create = decision.getAsJsonObject("projects").getAsJsonArray("create").get(0).getAsJsonObject();
         assertFalse(create.has("requires"));
         assertEquals("Food wheat for bread upkeep main", create.get("purpose").getAsString());
+        var single = KingDecision.parse("""
+            {"projects":{"revise":{"id":"hall","blueprint":"small_house"},"cancel":"old_hut"}}""").getAsJsonObject("projects");
+        assertEquals("hall", single.getAsJsonArray("revise").get(0).getAsJsonObject().get("id").getAsString());
+        assertEquals("old_hut", single.getAsJsonArray("cancel").get(0).getAsString());
     }
 
     @Test

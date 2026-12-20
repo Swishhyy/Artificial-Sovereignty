@@ -143,7 +143,7 @@ joining and leaving, taxes, law violations, fines, pardons, and also:
 
 `assisted` and `fought_alongside` are recorded at most once a minute per kingdom.
 
-## Server settings: `config/artificial-sovereignty/players.json`
+## Server settings: `config/artificial-sovereignty/rules/players.json`
 
 Created with defaults on first start and re-read by `/sovereignty reload`.
 
@@ -158,7 +158,7 @@ Created with defaults on first start and re-read by `/sovereignty reload`.
 - `allowDonations`: both `donate` forms.
 - `maxContracts` (0-32): the most open contracts one kingdom may have. A King may still replace a contract it already has.
 - `allowKingChat`: free `@king <words>` reaches the King's model. When off, players get the list of commands instead; nothing is sent to a provider.
-- `kingChatCooldownSeconds` (0-3600, default 60; 0 turns it off): the shortest time between one player's messages to any King's model. A players.json written before this default keeps the 0 it was created with; set it by hand.
+- `kingChatCooldownSeconds` (0-3600, default 60; 0 turns it off): the shortest time between one player's messages to any King's model. A rules/players.json written before this default keeps the 0 it was created with; set it by hand.
 - `allowCitizenDialogue`: right-clicking a citizen answers with its status. When off, the click does what vanilla does.
 - `allowPetitions`: `propose`, `apply` and `petition`.
 - `allowAgreements`: agreement petitions, the King's offers, and settling them. When off, a King decision that offers or accepts one is rejected.

@@ -39,7 +39,7 @@ Kings and citizens are told, as facts (knowledge query `survival`), how falls, l
 
 Protecting members is the King's choice, written as behavior. The condition `hurt_recently` (seconds 1-60, default 10) lets an interrupt react to any damage at once, without a strategic request per hit; `health_below`, `hostile_nearby`, `alarm`, `dark` and `night` and the primitives `retreat`, `assess_threat`, `eat`, `treat`, `travel`, `raise_shield` and `equip_armor` already existed. Retreat and defence use the same permission rules as combat, so protected areas, claims, peaceful relations and the player-hostility setting still apply. Navigation already refuses drops deeper than a safe fall on its straight-line checks (see [BEHAVIORS.md](BEHAVIORS.md)).
 
-### Survival reflexes (`survival.json`)
+### Survival reflexes (`gameplay/survival.json`)
 
 Reflexes run every half second for each loaded King and citizen:
 
@@ -48,7 +48,7 @@ Reflexes run every half second for each loaded King and citizen:
 
 ## Configuration
 
-`settlement.json`: `minKingdomSeparation` (256, 0-4096), `scoutingDays` (1, 0-7), `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true), `eatBelowHealth` (0, 0-19). Both are re-read by `/sovereignty reload` and editable in the operator panel's settings scopes. Changing `scoutingDays` affects only Kings spawned afterwards.
+`gameplay/settlement.json`: `minKingdomSeparation` (256, 0-4096), `scoutingDays` (1, 0-7), `scoutRadius` (128, 16-512). `gameplay/survival.json`: `escapeHazards` (true), `eatBelowHealth` (0, 0-19). Both are re-read by `/sovereignty reload` and editable in the operator panel's settings scopes. Changing `scoutingDays` affects only Kings spawned afterwards.
 
 ## Limits
 

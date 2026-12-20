@@ -20,7 +20,7 @@ public record PerformanceSettings(int citizenUpdatesPerTick, int nearDistance, i
                                   int elevatedSlowdown, int severeSlowdown,
                                   int pathfindsPerTick, int blockScansPerTick, int blockPlacementsPerTick,
                                   int idleIntervalTicks, UnloadedSimulationSettings unloadedSimulation) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "performance.json";
+    public static final String FILE_NAME = "server/performance.json";
     /** Behavior actions assume one step per 20 game ticks (e.g. wait counts 20 per step). */
     public static final int MINIMUM_INTERVAL_TICKS = 20;
     static final int MAXIMUM_INTERVAL_TICKS = 2400;

@@ -14,7 +14,7 @@ import java.nio.file.Path;
  */
 public record EconomySettings(Boolean allowCurrencies, Boolean allowDeals, Integer wageBackpayDays, Integer dealProposalDays)
     implements SettingsFile.Validated {
-    public static final String FILE_NAME = "economy.json";
+    public static final String FILE_NAME = "gameplay/economy.json";
     static final int MAX_DAYS = 30;
 
     // shortcut: one process-wide value set by the game on load/reload, like PlayerSettings; handlers and actions have no game access.

@@ -2,9 +2,9 @@
 
 Artificial Sovereignty can check the official GitHub repository for a newer release, download it, check it, and install it when the game stops. The updater is **off by default** and nothing contacts GitHub until an administrator turns it on.
 
-## Settings (`updates.json`)
+## Settings (`server/updates.json`)
 
-`config/artificial-sovereignty/updates.json` is created on first start:
+`config/artificial-sovereignty/server/updates.json` is created on first start:
 
 | Field | Default | Meaning |
 |---|---|---|

@@ -12,7 +12,7 @@ an environment variable (for example `OPENAI_API_KEY`) that you set on the serve
 | `multiple-providers` | Kings on Ollama, OpenAI and Anthropic; `providers.json` adds fallbacks and daily budgets. |
 | `peaceful` | Player hostility and King warfare off; forced fines off. |
 | `warfare` | Hostility and warfare on, a larger claim radius, and per-King overrides in `king-overrides.json`. |
-| `low-resource` | Small population, one request a minute, slower citizen updates in `performance.json`. |
+| `low-resource` | Small population, one request a minute, slower citizen updates in `server/performance.json`. |
 | `dedicated-server` | Kings start disabled and do not auto-spawn; budgets per King; Kingdoms limited to the Overworld and Nether. |
 | `large-population` | Four Kings, up to 512 citizens, more citizen updates per tick. |
 | `player-protected` | Protected areas around spawn, no membership, no hostility toward players, no contracts. |

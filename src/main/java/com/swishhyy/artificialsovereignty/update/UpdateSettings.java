@@ -14,7 +14,7 @@ import java.nio.file.Path;
  */
 public record UpdateSettings(Boolean enabled, Boolean checkOnStartup, Boolean autoInstall, Boolean includePrereleases)
         implements SettingsFile.Validated {
-    public static final String FILE_NAME = "updates.json";
+    public static final String FILE_NAME = "server/updates.json";
 
     public UpdateSettings {
         if (enabled == null) enabled = false;

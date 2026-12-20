@@ -14,7 +14,7 @@ import java.nio.file.Path;
  * @param eatBelowHealth opt-in: a member below this health eats one carried food (cooked food before bread); 0 (default) is off
  */
 public record SurvivalSettings(Boolean escapeHazards, Integer eatBelowHealth) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "survival.json";
+    public static final String FILE_NAME = "gameplay/survival.json";
     static final int LIMIT_HEALTH = 19;
 
     // shortcut: one process-wide value set by the game on load/reload; reflexes run from the villager tick without game access.

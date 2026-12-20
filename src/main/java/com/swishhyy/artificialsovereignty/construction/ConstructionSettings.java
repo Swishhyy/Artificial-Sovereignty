@@ -14,7 +14,7 @@ import java.nio.file.Path;
  */
 public record ConstructionSettings(Integer maxOutposts, Integer maxOutpostRadius, Integer maxOutpostDistance,
                                    Integer maxScaffoldBlocks) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "construction.json";
+    public static final String FILE_NAME = "gameplay/construction.json";
     public static final int LIMIT_OUTPOSTS = 8;
     public static final int MIN_OUTPOST_RADIUS = 4;
     public static final int LIMIT_OUTPOST_RADIUS = 64;

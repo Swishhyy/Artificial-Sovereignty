@@ -29,7 +29,7 @@ public record GovernanceSettings(boolean allowForcedFines, List<String> disabled
                                  boolean allowRebellion, boolean allowLeadershipChallenge, int rebellionLoyalty,
                                  int rebellionSharePercent, int challengeAfterDays, int fineExpiryDays)
     implements SettingsFile.Validated {
-    public static final String FILE = "governance.json";
+    public static final String FILE = "rules/governance.json";
     public static final Set<String> DETENTION_MODES = Set.of("off", "record", "effects");
 
     public GovernanceSettings {

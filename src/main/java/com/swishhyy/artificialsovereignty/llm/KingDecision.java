@@ -324,11 +324,15 @@ public final class KingDecision {
     /** A single project instead of a list, extra keys and punctuation in a purpose would each throw the whole plan away. */
     private static void tidyProjects(JsonObject decision, com.google.gson.JsonArray notes) {
         if (!(decision.get("projects") instanceof JsonObject projects)) return;
-        if (projects.get("create") instanceof JsonObject single) {
+        // Every projects order is a list; one entry on its own (an object, or a single id) means a list of one.
+        for (String key : List.of("create", "revise", "extend", "cancel", "demolish")) {
+            JsonElement single = projects.get(key);
+            if (single == null || single.isJsonArray() || single.isJsonNull()) continue;
+            if (!single.isJsonObject() && !(single.isJsonPrimitive() && single.getAsJsonPrimitive().isString())) continue;
             var list = new com.google.gson.JsonArray();
             list.add(single);
-            projects.add("create", list);
-            notes.add("projects.create (one project was read as a list of one)");
+            projects.add(key, list);
+            notes.add("projects." + key + " (one entry was read as a list of one)");
         }
         if (!(projects.get("create") instanceof com.google.gson.JsonArray creates)) return;
         for (JsonElement element : creates) {

@@ -23,7 +23,7 @@ Use a **disposable world**: the mod can break/place real blocks and citizens can
 
 See [UPDATES.md](UPDATES.md). These need a published release that follows the tag and asset convention, or a test release on a fork with the repository constant changed in a throwaway build.
 
-- With `updates.json` left at its defaults, start the game. The log shows no GitHub contact, and `/sovereignty update check` says the updater is disabled.
+- With `server/updates.json` left at its defaults, start the game. The log shows no GitHub contact, and `/sovereignty update check` says the updater is disabled.
 - Set `enabled` true. `/sovereignty update check` replies after the request finishes and the server keeps ticking. `status` shows the version and the cleaned release notes. On a dedicated server, the same lines appear in the console log.
 - `download` stages `artificial-sovereignty-updates/artificial-sovereignty-<v>.jar`. A tampered `.sha256` asset makes it fail.
 - `apply`, then stop the game. On Linux, the mods folder holds only the new jar and `backup/` holds the old one. On Windows, expect `INSTALL-INSTRUCTIONS.txt` and an unchanged mods folder.
@@ -40,6 +40,6 @@ Not yet run; see [RELIABILITY.md](RELIABILITY.md).
 - **Orphan King**: note the King UUID, stop, set `kingUuid` to null in the save (as an old backup would be), start near the King. The old King loses its King tag and name (`/data get entity <uuid> Tags`) and keeps its inventory. A new King spawns, and `orphan_king_retired` is in the journal.
 - **Rollback**: hard to trigger without a faulty applier. Use the mock provider with a decision whose field applier throws, if one can be built. Otherwise confirm that a normal decision still produces a `decision` event and no `decision_rolled_back`.
 - **Reservations across restart**: start a `haul` from a distant storage, stop the server while the hauler walks, restart. The save contains the hold under `construction.storage.reservations`. The hauler resumes, and a second hauler for the same last items is refused until the first one has taken them.
-- **Memory**: generate many events (`/sovereignty review` repeatedly). `memory/<king>/short-term/day-NNNN.md` grows without the tick stalling (`/sovereignty perf`). Lower `detailedMegabytes` in `memory.json` to see old days fold into `long-term/day-summaries.md`.
+- **Memory**: generate many events (`/sovereignty review` repeatedly). `memory/<king>/short-term/day-NNNN.md` grows without the tick stalling (`/sovereignty perf`). Lower `detailedMegabytes` in `server/memory.json` to see old days fold into `long-term/day-summaries.md`.
 - **Full inventory at stations**: fill a citizen's inventory except the inputs and run `craft`, `smith`, `stonecut`, and `furnace operation=collect`. Each fails, and the input and furnace counts are unchanged.
 - **Compact save**: the saved JSON is a single line and loads on restart.

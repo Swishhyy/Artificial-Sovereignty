@@ -117,15 +117,15 @@ The `outposts` decision field founds secondary square claims, such as mining cam
 ```
 
 - A living, loaded citizen of the kingdom (or the King) must stand inside the square when it is founded.
-- It may not overlap another kingdom's claim or outposts, or a protected area. The server caps count, radius and distance from the main claim's centre (`construction.json`, below).
+- It may not overlap another kingdom's claim or outposts, or a protected area. The server caps count, radius and distance from the main claim's centre (`gameplay/construction.json`, below).
 - Inside an outpost, citizens may edit and build as in the main claim. Other kingdoms may not edit there, and territory events and local laws apply there as in the main claim.
 - An outpost that still holds a project cannot be abandoned. Cancel or demolish the project first, or cancel it in the same decision.
 
 The `settlement plan` observation section (1200 characters) lists outposts, zones and the current server limits.
 
-### Server settings (`construction.json`)
+### Server settings (`gameplay/construction.json`)
 
-`config/artificial-sovereignty/construction.json` is optional and is re-read by `/sovereignty reload`. Missing values take their defaults. An invalid file stops loading, as the other settings files do; a failed reload keeps the previous settings.
+`config/artificial-sovereignty/gameplay/construction.json` is optional and is re-read by `/sovereignty reload`. Missing values take their defaults. An invalid file stops loading, as the other settings files do; a failed reload keeps the previous settings.
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|

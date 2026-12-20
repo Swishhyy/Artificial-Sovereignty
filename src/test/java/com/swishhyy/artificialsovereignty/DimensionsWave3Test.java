@@ -63,6 +63,7 @@ class DimensionsWave3Test {
     }
 
     @Test void dimensionSettingsLoadFromJsonKeepingDefaultsForMissingKeys(@TempDir Path directory) throws Exception {
+        Files.createDirectories(directory.resolve(DimensionSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(DimensionSettings.FILE_NAME),
             "{\"foreignEdits\":\"anywhere\",\"portalBlocks\":[\"examplemod:aether_portal\"]}");
         var loaded = DimensionSettings.load(directory);

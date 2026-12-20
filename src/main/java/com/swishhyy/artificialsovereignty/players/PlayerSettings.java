@@ -18,7 +18,7 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
                              Boolean allowKingChat, Integer kingChatCooldownSeconds, Boolean allowCitizenDialogue,
                              Boolean allowPetitions, Boolean allowAgreements)
     implements SettingsFile.Validated {
-    public static final String FILE_NAME = "players.json";
+    public static final String FILE_NAME = "rules/players.json";
     public static final int DEFAULT_MAX_CONTRACTS = 8;
     public static final int LIMIT_MAX_CONTRACTS = 32;
     public static final int MAX_CHAT_COOLDOWN_SECONDS = 3600;

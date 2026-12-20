@@ -15,7 +15,7 @@ import java.nio.file.Path;
  */
 public record NavigationSettings(Boolean allowBuilding, Integer maxBridgeLength, Integer maxScaffoldHeight, Boolean allowVehicles)
     implements SettingsFile.Validated {
-    public static final String FILE_NAME = "navigation.json";
+    public static final String FILE_NAME = "gameplay/navigation.json";
     static final int LIMIT_BRIDGE = 64;
     static final int LIMIT_SCAFFOLD = 32;
 

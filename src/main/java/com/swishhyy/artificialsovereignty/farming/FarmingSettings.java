@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * @param vanillaFoods whether the vanilla food table applies (default true; false means bread and upkeepFoods only)
  */
 public record FarmingSettings(Map<String, Integer> upkeepFoods, Boolean allowHunting, Boolean vanillaFoods) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "farming.json";
+    public static final String FILE_NAME = "gameplay/farming.json";
     static final int MAX_FOODS = 32;
     static final int MAX_VALUE = 8;
     private static final Pattern ITEM = Pattern.compile("([a-z0-9_.-]{1,32}:)?[a-z0-9_./-]{1,64}");

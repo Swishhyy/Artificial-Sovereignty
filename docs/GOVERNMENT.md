@@ -9,9 +9,9 @@ When a King dies, its kingdom's `deathPolicy` (in the King's configuration) deci
 
 Only a real death event starts this. A King or citizen that is merely unloaded is never treated as dead.
 
-### succession.json
+### rules/succession.json
 
-`config/artificial-sovereignty/succession.json` applies to every King whose `deathPolicy` is `succession`. If the file is missing, it is created with defaults. If a field is missing, it takes its default. If the file is invalid, it is never reset; the error says what to fix. `/sovereignty reload` loads it again.
+`config/artificial-sovereignty/rules/succession.json` applies to every King whose `deathPolicy` is `succession`. If the file is missing, it is created with defaults. If a field is missing, it takes its default. If the file is invalid, it is never reset; the error says what to fix. `/sovereignty reload` loads it again.
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -37,7 +37,7 @@ Modes:
 | `longest_serving` | The earliest recruit still alive. The citizen list is kept in recruitment order. | Yes. |
 | `random` | A draw seeded by the kingdom ID and the generation, so a given world always repeats it. | Yes. |
 | `election` | The citizen with most votes. Each living citizen casts one vote by a fixed rule: for the first living officer of its department, else its squad leader, else the late King's designated heir, else the longest-serving citizen. Ties go to the earlier recruit. | Yes. |
-| `contest` | The citizen with the most successful actions recorded by `housing.json` characteristics (`experience`). Ties go to the earlier recruit. | Only if someone has a record; otherwise it behaves like `first_available`. |
+| `contest` | The citizen with the most successful actions recorded by `gameplay/housing.json` characteristics (`experience`). Ties go to the earlier recruit. | Only if someone has a record; otherwise it behaves like `first_available`. |
 | `dynasty` | The King's royal family in its listed order, then the designated heir, then everyone else. | Yes. With no living family or heir it behaves like `first_available`. |
 
 Every 20 ticks during an interregnum:
@@ -121,7 +121,7 @@ With `refoundCollapsed` on, a collapsed kingdom that still has citizens starts a
 
 The King writes its government; the mod only supplies the structure and enforces it with records, messages
 and in-person item exchanges. Nothing here gives a King operator powers, commands, bans, kicks, teleports or
-access to anyone's inventory. Every disruptive mechanic is behind a `governance.json` switch (see
+access to anyone's inventory. Every disruptive mechanic is behind a `rules/governance.json` switch (see
 [CONFIGURATION.md](CONFIGURATION.md)), and players and the King can read everything below in game
 (`@king government`, `@king standing`, the King's `civic affairs` observation).
 
@@ -182,7 +182,7 @@ journaled as `items_missing` with the players who were near. Citizens' state mac
 call through the `theft` condition (`minutes`, `seen=true`).
 
 Kings may answer with ordinary justice (warnings, fines, wanted status, arrest, bounties) or with four optional
-retaliation actions, each switchable in `retaliation.json`:
+retaliation actions, each switchable in `rules/retaliation.json`:
 
 - `hunt_player player=Name`: close in on a player a citizen can see, or walk to where the kingdom's people last saw
   them in the past ten minutes (within 64 blocks). There is no tracking beyond that.

@@ -87,7 +87,7 @@ class AdminConfigWave3Test {
         write(file, newer);
         var failure = assertThrows(IllegalStateException.class,
             () -> SettingsFile.load(directory, GovernanceSettings.FILE, GovernanceSettings.class, GovernanceSettings::defaults));
-        assertTrue(failure.getMessage().contains(GovernanceSettings.FILE), "the error names the file");
+        assertTrue(failure.getMessage().contains(file.toString()), "the error names the file");
         assertTrue(SettingsFile.reason(failure).contains("newer"));
         assertEquals(newer, Files.readString(file));
     }
@@ -310,17 +310,19 @@ class AdminConfigWave3Test {
             Path copy = directory.resolve(set.getFileName().toString());
             Files.createDirectories(copy);
             List<Path> files;
-            try (Stream<Path> children = Files.list(set)) {
-                files = children.sorted().toList();
+            try (Stream<Path> children = Files.walk(set)) {
+                files = children.filter(Files::isRegularFile).sorted().toList();
             }
             assertTrue(files.stream().anyMatch(f -> f.getFileName().toString().equals(ModConfiguration.FILE_NAME)), set + " has a config.json");
             for (Path file : files) {
-                String name = file.getFileName().toString();
+                // Kept in the same folders as the live config, e.g. server/performance.json.
+                String name = set.relativize(file).toString().replace('\\', '/');
                 var type = FILE_TYPES.get(name);
                 assertTrue(type != null, "unknown example file " + file);
                 String text = Files.readString(file, StandardCharsets.UTF_8);
                 assertEquals(ConfigVersions.CURRENT, read(file).get(ConfigVersions.KEY).getAsInt(), file + " is at the current version");
                 assertFalse(text.matches("(?s).*(sk-[A-Za-z0-9]|api_key=|Bearer ).*"), file + " must not contain a credential");
+                Files.createDirectories(copy.resolve(name).getParent());
                 Files.copy(file, copy.resolve(name));
                 load(copy, name, type);
                 assertFalse(Files.exists(copy.resolve(name + ".v0.bak")), file + " triggered a migration");

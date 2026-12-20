@@ -10,7 +10,7 @@ import java.util.List;
  * fell trees on land no kingdom claims, as a player could; protected areas and other claims still forbid it.
  */
 public record WorldAccessSettings(List<String> allowedDimensions, Boolean wildernessTrees) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "world-access.json";
+    public static final String FILE_NAME = "rules/world-access.json";
     private static final int MAX_DIMENSIONS = 64;
     private static final String DIMENSION_ID = "[a-z0-9_.-]+:[a-z0-9_./-]+";
     // shortcut: process-wide like PlayerSettings.active(); world actions have no game access.
