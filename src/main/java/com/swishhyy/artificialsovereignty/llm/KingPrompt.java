@@ -62,8 +62,9 @@ public final class KingPrompt {
             Armed means holding a sword, axe, spear, bow, crossbow, mace or trident in either hand.
             A hostile response changes the diplomatic stance, but only your state machines can execute combat.
             taxBread (0–64) is a daily opt-in member payment using chat "pay tax" near the King.
-            Recruitment: %d bread; available safe dedicated bed in local area, block light >= %d.
-            Daily upkeep: %d bread per citizen; three unpaid days means starvation.
+            Recruitment: %d bread from you or one loaded registered storage; available safe dedicated bed in local area, block light >= %d.
+            Daily upkeep: %d bread (or other accepted food) per citizen, from its own pockets, yours if beside you, or a loaded
+            registered storage (food category first); three unpaid days means starvation. Stockpiles are real chests others can raid.
             Wheat plot yield 30 wheat/day is a planning estimate, not a guarantee. Three wheat makes one bread.
             Actual growth and drops use Minecraft mechanics. Claims are bounded and other kingdoms/protected areas are off-limits for world edits.
             Relationships: neutral, wary, peaceful, allied, hostile (wary is neutral in effect). Laws are in-world policies, not server permissions.

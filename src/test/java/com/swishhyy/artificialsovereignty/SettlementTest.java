@@ -118,7 +118,7 @@ class SettlementTest {
         assertTrue(all.contains("citizen cap"), all);
         assertTrue(all.contains("total villager cap"), all);
         assertTrue(all.contains("bed"), all);
-        assertTrue(all.contains("carry 1 bread"), all);
+        assertTrue(all.contains("store (in one loaded storage at most) 1 bread"), all);
         assertEquals("", RecruitmentCheck.blocker(new RecruitmentCheck.Facts(true, 3, 3, true, true, false, false)),
             "a missing bed only blocks when the server requires beds");
         String scouting = RecruitmentCheck.blocker(new RecruitmentCheck.Facts(false, 3, 3, true, true, true, false));

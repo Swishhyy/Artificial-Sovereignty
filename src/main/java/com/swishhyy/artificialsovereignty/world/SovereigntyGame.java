@@ -1201,7 +1201,9 @@ public final class SovereigntyGame {
         for (int i = 0; i < elapsed && entity.isAlive(); i++) {
             boolean paid = com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(entity.getInventory(), config.rules().dailyUpkeepBread())
                 || (king != null && entity != king && entity.level() == king.level() && entity.distanceToSqr(king) < 9
-                    && com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(king.getInventory(), config.rules().dailyUpkeepBread()));
+                    && com.swishhyy.artificialsovereignty.world.farming.FoodUpkeep.pay(king.getInventory(), config.rules().dailyUpkeepBread()))
+                || com.swishhyy.artificialsovereignty.world.logistics.Pantry.payUpkeep((ServerLevel) entity.level(), settings.id(), state,
+                    config.rules().dailyUpkeepBread(), "citizen " + citizen.uuid.substring(0, 8));
             if (paid) state.farming().ledger().consumed(day, config.rules().dailyUpkeepBread());
             citizen.hungerDays = com.swishhyy.artificialsovereignty.economy.UpkeepReckoning.hungerAfter(citizen.hungerDays, paid);
             if (paid) continue;
@@ -1231,7 +1233,9 @@ public final class SovereigntyGame {
         if (total >= config.limits().maxTotalVillagers()) return false;
         BlockPos bed = availableBed(king, state);
         if (bed == null && (config.rules().requireDedicatedBed() || config.rules().requireSafeBed())) return false;
-        if (!consumeBread(king, config.rules().recruitmentBread())) return false;
+        boolean fromKing = consumeBread(king, config.rules().recruitmentBread());
+        if (!fromKing && !com.swishhyy.artificialsovereignty.world.logistics.Pantry.takeBread((ServerLevel) king.level(), kingId, state,
+            config.rules().recruitmentBread(), "recruitment")) return false;
         Entity spawnedWorker = com.swishhyy.artificialsovereignty.entity.ModEntities.CITIZEN.spawn((ServerLevel) king.level(), bed == null ? king.blockPosition().east() : bed.above(), EntitySpawnReason.COMMAND);
         Citizen worker = spawnedWorker instanceof Citizen candidate ? candidate : null;
         if (worker == null) {
@@ -1262,7 +1266,8 @@ public final class SovereigntyGame {
         boolean bedRequired = config.rules().requireDedicatedBed() || config.rules().requireSafeBed();
         return com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck.blocker(
             new com.swishhyy.artificialsovereignty.world.settlement.RecruitmentCheck.Facts(state.claimEstablished,
-                PhysicalInventory.count(king.getInventory(), Items.BREAD), config.rules().recruitmentBread(),
+                Math.max(PhysicalInventory.count(king.getInventory(), Items.BREAD),
+                    com.swishhyy.artificialsovereignty.world.logistics.Pantry.bread((ServerLevel) king.level(), state)), config.rules().recruitmentBread(),
                 state.workers.size() < config.limits().maxVillagersPerKing() - 1, population() < config.limits().maxTotalVillagers(),
                 bedRequired, bedRequired && state.claimEstablished && availableBed(king, state) != null));
     }
