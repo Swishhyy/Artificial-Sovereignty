@@ -254,6 +254,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.activate(com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(com.swishhyy.artificialsovereignty.governance.RetaliationSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(
@@ -403,6 +404,7 @@ public final class SovereigntyGame {
         var settlementSettings = com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory);
         var goalSettings = com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory);
         var memorySettings = com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory);
+        var loadingSettings = com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.load(configDirectory);
         var retaliationSettings = com.swishhyy.artificialsovereignty.governance.RetaliationSettings.load(configDirectory);
         var survivalSettings = com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory);
         var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
@@ -422,6 +424,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(goalSettings);
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(memorySettings);
+        com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.activate(loadingSettings);
         com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(retaliationSettings);
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(survivalSettings);
@@ -638,9 +641,30 @@ public final class SovereigntyGame {
             performance.updateThrottle(server.getTickTimesNanos());
             tickKingdoms(server);
         }
+        if (server.getTickCount() % com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.REFRESH_TICKS == 0) keepKingdomsLoaded(server);
         int updates = tickWorkers(server);
         appearance.tick(server);
         performance.recordModTick(System.nanoTime() - started, updates);
+    }
+
+    /** Refreshes the chunk tickets that keep each claim and each loaded body simulated with no player nearby. */
+    private void keepKingdomsLoaded(MinecraftServer server) {
+        var loading = com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.active();
+        for (var settings : config.kings()) {
+            KingdomState state = kingdoms.get(settings.id());
+            if (!settings.enabled() || state == null || state.collapsed) continue;
+            if (state.claimEstablished)
+                com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(com.swishhyy.artificialsovereignty.world.construction.Sites.level(server, state.kingDimension),
+                    state.centerX, state.centerZ, loading.claimChunks());
+            if (loading.bodyChunks() == 0) continue;
+            keepAround(kingEntity(server, state), loading.bodyChunks());
+            for (CitizenState worker : state.workers) keepAround(villagerEntity(server, worker.uuid), loading.bodyChunks());
+        }
+    }
+
+    private static void keepAround(Citizen body, int radius) {
+        if (body != null && body.level() instanceof ServerLevel level)
+            com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(level, body.getBlockX(), body.getBlockZ(), radius);
     }
 
     private void tickKingdoms(MinecraftServer server) {
@@ -1507,7 +1531,7 @@ public final class SovereigntyGame {
                       String observation, ServerPlayer replyTo, List<String> sentInbox, boolean correction) {
         String id = settings.id();
         state.requestPending = true;
-        state.nextReviewTick = server.getTickCount() + Math.max(1200L, config.limits().reviewIntervalDays() * 24000L);
+        state.nextReviewTick = server.getTickCount() + config.limits().reviewIntervalTicks();
         state.requests++;
         providerUsage(state).recordRequest(today());
         state.promptCharacters += prompt.length() + observation.length();

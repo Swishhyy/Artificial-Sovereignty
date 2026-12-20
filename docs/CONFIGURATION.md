@@ -3,7 +3,7 @@
 The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; change settings in the Mod Menu configuration screen or in the files themselves (the in-game panel shows the simulation; it can still enable, disable and edit Kings). CLI argument vectors and item maps remain file-only; protected areas and dimension permissions can also be changed with `/sovereignty protect` and `/sovereignty dimension`. Do not put API keys in the endpoint URL or configuration: use environment variables.
 
 - `rules`: default 5 bread to recruit; 1 bread per day; light level 5 at the bed; dedicated and safe housing requirements; whether AI may attack players, wage war or admit players.
-- `limits`: total and per-King population, shared requests/minute, strategic review interval in game days, behavior budget. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.
+- `limits`: total and per-King population, shared requests/minute, behavior budget, and the strategic review interval: `reviewIntervalMinutes` (real minutes between scheduled reviews, default 5, 1–1440). Files without it keep an older `reviewIntervalDays` above 1 (one game day is 20 real minutes); otherwise they get the 5-minute default. Events (chat, diplomacy, attacks, jobs finishing or failing) still bring a review sooner. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.
 - `kings`: any number of distinct configured sovereigns up to the validated limit. Each has provider, model, endpoint, secret environment variable name, CLI preset, death policy, enabled, startingVillagers, startingBread, startingItems (item IDs to quantity), starterBeds (0–16). Every King also spawns with 16 banners in its kingdom's design for marking its land; set `"kingdom_banner": 0` (or another count) in `startingItems` to change that. Starting citizens still require bread and housing; unsuitable terrain may result in fewer initial workers. Starter beds are optional admin-granted fixtures. The secret binding must be an environment variable name (a pasted key is rejected), and a `cli` King's `cliCommand` must hold 1-32 non-empty arguments, the same checks fallbacks in `providers.json` get. A missing field is reported as an invalid configuration rather than crashing startup.
 - `world`: `allowWorldEdits`, `maxClaimRadius`, `inheritHistory`, `automaticSpawn`, `communication` (instant or messenger), `membershipMode` (allow/invitation/deny), `protectedAreas`.
 
@@ -46,6 +46,17 @@ Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the
 `vanillaFoods` (true) lets vanilla foods pay upkeep by hunger value: cooked beef, cooked porkchop and pumpkin pie are 2 bread units; other cooked meat and fish, baked potatoes, apples, carrots, golden carrots and raw beef, porkchop, mutton or rabbit are 1. Foods that can poison, that leave a bowl or bottle, or that restore 2 hunger or less are left out. Set it to `false` for the old bread-only economy. `upkeepFoods` (empty) overrides single items (1–8 units, at most 32 items), for example `{"cooked_cod":2}`. Daily upkeep takes the cheapest accepted food first. Recruitment still costs bread. `allowHunting` (false) enables the `hunt` primitive. Re-read by `/sovereignty reload`. See [FARMING.md](FARMING.md).
 
 Upkeep is paid from the citizen's own inventory, then from the King's if the citizen stands beside it, then from one loaded registered storage of the kingdom in the same dimension (storages registered with category `food` first; treasuries never pay). Recruitment's bread comes from the King or one such storage. Withdrawals are ledgered, so they are never reported as theft.
+
+## Chunk loading (`loading.json`)
+
+Minecraft only simulates chunks near a player, so without help a kingdom freezes whenever nobody is near it. The mod keeps kingdoms alive with short chunk tickets, refreshed every 5 seconds, that expire by themselves once a kingdom falls, a citizen dies or the setting is turned off. They are not saved with the world.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `claimChunks` | `2` | Chunks around each founded claim's centre kept fully simulated (2 = a 5×5-chunk area, 80 blocks across). `0` turns it off. Max 8. |
+| `bodyChunks` | `1` | Chunks around each loaded King and citizen kept simulated, like a small player view, so scouts can walk beyond the claim. `0` turns it off. Max 4. |
+
+Each simulated chunk costs server time like a chunk near a player. For many citizens on a small server, lower `bodyChunks` to `0` and rely on the claim area. A citizen that was outside every kept area when the server stopped stays frozen (alive) until a player or a ticket reaches it.
 
 ## Memory (`memory.json`)
 
