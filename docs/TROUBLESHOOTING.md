@@ -1,0 +1,19 @@
+# Troubleshooting
+
+Start with `/sovereignty status` and `/sovereignty inspect <king>`. The admin panel's Journal and Diagnostics pages show the same information with filters.
+
+| Symptom | Check |
+|---|---|
+| No King appears | `status` says why: disabled, population cap, no valid ground, too close to another kingdom (`settlement.json` `minKingdomSeparation`, default 256), a protected area, or a closed dimension. Walk into new terrain or use `/sovereignty spawn`. |
+| King appears but builds nothing for a while | It is scouting before founding its claim (up to `scoutingDays`, default 1 in-game day). Set `scoutingDays` to 0 for an immediate claim. |
+| King never makes decisions | `/sovereignty provider <king> test` and `health`. Ollama must be running and the model pulled. Request budgets (`limits`, `providers.json`) may be used up; the journal shows `provider_budget_exhausted`. |
+| Every decision is rejected | `decision_rejected` events in the journal give the field and an example. Small models do better with fewer Kings and a longer review interval. A truncated context makes things worse: keep `maxObservationSectionCharacters` modest. |
+| Citizens stand still | `inspect` shows each citizen's job, state and last failure. A job may wait for materials, a reservation, a bed or a loaded chunk. Citizens in unloaded chunks pause; they are not dead. |
+| Recruitment fails | Needs 5 bread (default), a free bed in light level 5 or more, room under the population caps and a founded claim. |
+| Client crashes on start | Make sure client and server use the same JAR version, Fabric API for 26.4 and Java 25. Send `logs/latest.log` and the crash report. |
+| Save problem | On load failure the broken file is kept beside the original and the newest valid backup is used; `status` names the backup. Never delete the backups while investigating. |
+| Server lag | `/sovereignty perf` shows MSPT and a recommendation. Lower `performance.json` budgets, the population caps or the number of Kings. |
+
+## Reporting a problem
+
+Open an issue at https://github.com/Swishhyy/Artificial-Sovereignty/issues with: the mod, Minecraft, Fabric Loader, Fabric API and Java versions; provider and model; `logs/latest.log`; the output of `/sovereignty status` and `/sovereignty inspect <king>`; and the relevant lines of `<world>/data/as-events/<king>.jsonl`. Remove any API keys before sharing logs (the mod never writes them, but a shell script might).
