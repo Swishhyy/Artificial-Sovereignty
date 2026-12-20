@@ -6,7 +6,6 @@ import com.swishhyy.artificialsovereignty.config.WorldAccessSettings;
 import com.swishhyy.artificialsovereignty.llm.ProviderSettings;
 import com.swishhyy.artificialsovereignty.llm.ProviderUsage;
 import com.swishhyy.artificialsovereignty.world.admin.AdminWorld;
-import com.swishhyy.artificialsovereignty.world.admin.SettingsScopes;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationSections;
 import com.swishhyy.artificialsovereignty.world.succession.SuccessionSettings;
@@ -44,7 +43,6 @@ final class GameAdminWorld implements AdminWorld {
     @Override public ProviderSettings providerSettings() { return game.providers().settings(); }
     @Override public long providerDay() { return ProviderUsage.utcDay(System.currentTimeMillis()); }
     @Override public WorldAccessSettings worldAccess() { return WorldAccessSettings.active(); }
-    @Override public Map<String, Map<String, String>> settingsFiles() { return SettingsScopes.read(game.configDirectory()); }
 
     @Override public boolean environmentVariableSet(String name) {
         String value = System.getenv(name);

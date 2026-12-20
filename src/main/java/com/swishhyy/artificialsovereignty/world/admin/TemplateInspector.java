@@ -52,10 +52,10 @@ public final class TemplateInspector {
         fields.put("live version", Integer.toString(kingdom.templateHistory().current(machine.id())));
         fields.put("initial state", machine.initialState());
         fields.put(STATES, Integer.toString(machine.states().size()));
-        fields.put("workers by state", active.isEmpty() ? "none assigned" : active.toString());
+        fields.put("workers by state", active.isEmpty() ? "none assigned" : AdminText.pairs(active));
         fields.put("report", report == null ? "no report yet" : report.summary());
         fields.put("validation", diagnostics(machine, order));
-        if (!machine.parametersOrEmpty().isEmpty()) fields.put("parameters", machine.parametersOrEmpty().toString());
+        if (!machine.parametersOrEmpty().isEmpty()) fields.put("parameters", AdminText.pairs(machine.parametersOrEmpty()));
         if (!machine.interruptsOrEmpty().isEmpty()) fields.put("interrupts every " + machine.interruptInterval() + "t",
             machine.interruptsOrEmpty().stream().map(i -> i.when() + " -> " + i.to()).collect(Collectors.joining("; ")));
         return AdminSnapshotBuilder.row(OVERVIEW_ID, "Template " + machine.id(), fields, Map.of());
@@ -114,7 +114,7 @@ public final class TemplateInspector {
         var fields = new LinkedHashMap<String, String>();
         fields.put("states", Integer.toString(old.states().size()));
         fields.put("initial state", old.initialState());
-        fields.put("compared with live", changed.isEmpty() ? "same states; other options differ" : changed.toString());
+        fields.put("compared with live", changed.isEmpty() ? "same states; other options differ" : AdminText.pairs(changed));
         return AdminSnapshotBuilder.row("v" + version.number(), "Previous version " + version.number(), fields, Map.of());
     }
 

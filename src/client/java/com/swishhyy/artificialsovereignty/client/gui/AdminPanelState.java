@@ -13,8 +13,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
  * paced page requests. The server re-checks permission and bounds on every request.
  */
 public final class AdminPanelState {
-    /** Auto-refresh choices in seconds; zero means off. */
-    public static final int[] AUTO_REFRESH_SECONDS = {0, 5, 15, 30};
+    /** The open page refreshes itself this often; the server's request limiter still applies. */
+    public static final int AUTO_REFRESH_SECONDS = 5;
     private static final int TICKS_PER_SECOND = 20;
     /** Margin over the server's wall-clock limit for network jitter. */
     private static final long REQUEST_SPACING_MILLIS = AdminRequestLimiter.MIN_INTERVAL_MILLIS + 100;
@@ -40,7 +40,6 @@ public final class AdminPanelState {
     private static int journalToDay = NO_DAY;
     private static String template = "";
     private static boolean journalMoreFilters;
-    private static int autoRefreshIndex;
     private static AdminRequest queued;
     /** Last request sent and not yet answered by a view of its page, or null. */
     private static AdminRequest awaiting;
@@ -90,10 +89,7 @@ public final class AdminPanelState {
     public static String journalCitizen() { return journalCitizen; }
     public static void journalCitizen(String uuid) { journalCitizen = uuid; }
     public static String journalImportance() { return journalImportance; }
-    public static void cycleJournalImportance() {
-        int index = java.util.Arrays.asList(IMPORTANCE).indexOf(journalImportance);
-        journalImportance = IMPORTANCE[(index + 1) % IMPORTANCE.length];
-    }
+    public static void journalImportance(String importance) { journalImportance = importance; }
     public static int journalFromDay() { return journalFromDay; }
     public static int journalToDay() { return journalToDay; }
     /** Sets the day range; blank or unparsable text clears that bound. */
@@ -104,8 +100,6 @@ public final class AdminPanelState {
     /** Template drawn as a graph on the Templates tab, or empty for the template list. */
     public static String template() { return template; }
     public static void template(String id) { template = id; }
-    public static int autoRefreshSeconds() { return AUTO_REFRESH_SECONDS[autoRefreshIndex]; }
-    public static void cycleAutoRefresh() { autoRefreshIndex = (autoRefreshIndex + 1) % AUTO_REFRESH_SECONDS.length; }
 
     /** Asks for the current tab from {@code offset}; sent at once or on the next allowed tick. */
     public static void request(int offset) {
@@ -128,8 +122,7 @@ public final class AdminPanelState {
             }
             awaiting = null;
         }
-        int auto = autoRefreshSeconds();
-        if (auto > 0 && queued == null && ticksSinceRefresh >= auto * TICKS_PER_SECOND) {
+        if (queued == null && ticksSinceRefresh >= AUTO_REFRESH_SECONDS * TICKS_PER_SECOND) {
             AdminView current = VIEWS.get(tab);
             request(current == null ? 0 : current.offset());
         }

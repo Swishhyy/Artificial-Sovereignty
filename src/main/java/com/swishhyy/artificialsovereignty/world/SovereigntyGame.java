@@ -1018,8 +1018,19 @@ public final class SovereigntyGame {
     }
 
     String laws(KingdomState state) {
-        return state.government.name + "\n" + state.government.constitution + "\nLaws: " + state.government.laws
-            + "\nEnforcement: " + state.government.enforcement + "\nClaim radius: " + state.government.radius + "; daily voluntary member tax: " + state.government.taxBread + " bread.";
+        var government = state.government;
+        StringBuilder text = new StringBuilder(com.swishhyy.artificialsovereignty.players.CitizenSpeech.kingdomName("", state));
+        if (!government.constitution.isBlank()) text.append("\n").append(government.constitution);
+        text.append("\n\nLaws:");
+        if (government.laws.isEmpty()) text.append(" none");
+        government.laws.forEach((name, law) -> text.append("\n \u2022 ").append(name).append(": ").append(law));
+        if (!government.enforcement.isEmpty()) {
+            text.append("\n\nEnforced:");
+            government.enforcement.values().forEach(rule -> text.append("\n \u2022 ").append(com.swishhyy.artificialsovereignty.world.admin.AdminText.rule(rule)));
+        }
+        text.append("\n\nClaim: ").append(government.radius).append(" blocks around the settlement");
+        if (government.taxBread > 0) text.append("\nVoluntary member tax: ").append(government.taxBread).append(" bread a day");
+        return text.toString();
     }
 
     String inspect(MinecraftServer server, String id, KingdomState state) {

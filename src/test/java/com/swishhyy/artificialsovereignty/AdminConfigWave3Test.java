@@ -256,7 +256,7 @@ class AdminConfigWave3Test {
         assertEquals(List.of("", "find", "harvest", "rest", "orphan"), rows.stream().map(r -> r.id()).toList());
         var overview = rows.getFirst().fields();
         assertTrue(overview.get("validation").contains("unreachable states: [orphan]"));
-        assertTrue(overview.get("workers by state").contains("harvest=2"));
+        assertTrue(overview.get("workers by state").contains("harvest: 2"));
         assertEquals("2", rows.get(2).fields().get("workers here"));
         assertEquals("success:harvest, failure:rest", rows.get(1).fields().get(TemplateInspector.EDGES));
         assertEquals("No template missing", TemplateInspector.rows(kingdom, "missing").getFirst().title());
@@ -283,7 +283,7 @@ class AdminConfigWave3Test {
         var previous = TemplateInspector.rows(kingdom, "farm").getLast();
         assertTrue(previous.title().startsWith("Previous version"));
         String diff = previous.fields().get("compared with live");
-        assertTrue(diff.contains("gone=removed since") && diff.contains("harvest=added since") && diff.contains("find=changed since"), diff);
+        assertTrue(diff.contains("gone: removed since") && diff.contains("harvest: added since") && diff.contains("find: changed since"), diff);
     }
 
     @Test void graphEdgeTextIsParsedDefensively() {

@@ -74,7 +74,7 @@ public final class SettingsScopes {
         var scopes = new LinkedHashMap<String, Map<String, String>>();
         for (Scope<?> scope : FILES) {
             try {
-                scopes.put(scope.name(), AdminSnapshotBuilder.scalars(scope.load(directory)));
+                scopes.put(scope.name(), scalars(scope.load(directory)));
             } catch (IllegalStateException invalid) {
                 scopes.put(scope.name(), Map.of(ERROR, AdminText.clip(SettingsFile.reason(invalid), AdminSnapshotBuilder.FIELD_CHARS)));
             }
@@ -122,5 +122,14 @@ public final class SettingsScopes {
             }
         }
         return new JsonPrimitive(value);
+    }
+
+    /** A settings record's single values as text, the way its file shows them. */
+    static java.util.Map<String, String> scalars(Object source) {
+        var fields = new java.util.LinkedHashMap<String, String>();
+        for (var entry : new com.google.gson.Gson().toJsonTree(source).getAsJsonObject().entrySet())
+            if (entry.getValue().isJsonPrimitive())
+                fields.put(entry.getKey(), AdminText.clip(entry.getValue().getAsString(), AdminSnapshotBuilder.FIELD_CHARS));
+        return fields;
     }
 }

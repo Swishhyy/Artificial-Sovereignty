@@ -1,8 +1,6 @@
 package com.swishhyy.artificialsovereignty.world.admin;
 
-import com.google.gson.Gson;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
-import com.swishhyy.artificialsovereignty.config.SettingsFile;
 import com.swishhyy.artificialsovereignty.memory.MemoryEvent;
 import com.swishhyy.artificialsovereignty.network.AdminPage;
 import com.swishhyy.artificialsovereignty.network.AdminView;
@@ -28,13 +26,7 @@ public final class AdminSnapshotBuilder {
     public static final int GRAPH_ROWS_PER_PAGE = 1 + com.swishhyy.artificialsovereignty.behavior.BehaviorMachine.MAX_STATES;
     public static final int FIELD_CHARS = 300;
     public static final int DASHBOARD_EVENTS_PER_KING = 2;
-    /** Settings page scopes that list the protected areas and allowed dimensions. */
-    public static final String PROTECTED_AREAS = "protectedAreas";
-    public static final String DIMENSIONS = "dimensions";
-    /** Read-only scope telling whether each file comes from the world's own settings directory. */
-    public static final String FILES = "files";
     private static final double MILLIS_PER_SECOND = 1000.0;
-    private static final Gson GSON = new Gson();
 
     private AdminSnapshotBuilder() {}
 
@@ -44,7 +36,7 @@ public final class AdminSnapshotBuilder {
         String king = kingIds.contains(query.king()) ? query.king() : kingIds.isEmpty() ? "" : kingIds.getFirst();
         KingdomState kingdom = world.kingdoms().get(king);
         List<String> categories = List.of();
-        Map<String, Map<String, String>> settings = Map.of();
+        Map<String, String> settings = kingNames(kings, world);
         List<Row> all;
         switch (query.page()) {
             case CITIZENS -> {
@@ -66,10 +58,6 @@ public final class AdminSnapshotBuilder {
                 : query.subject().isEmpty() ? templates(kingdom) : TemplateInspector.rows(kingdom, query.subject());
             case BLUEPRINTS -> all = kingdom == null ? List.of() : BlueprintRows.rows(kingdom.blueprints);
             case PERFORMANCE -> all = world.performanceReport().lines().map(line -> row("", line, Map.of(), Map.of())).toList();
-            case SETTINGS -> {
-                all = List.of();
-                settings = settings(world);
-            }
             default -> throw new IllegalStateException("Unhandled page " + query.page());
         }
         // A template graph is sent in one piece where it fits, so the client can draw it whole.
@@ -78,7 +66,7 @@ public final class AdminSnapshotBuilder {
     }
 
     private static AdminView view(AdminQuery query, String king, List<String> kingIds, int total, List<Row> rows,
-                                  List<String> categories, Map<String, Map<String, String>> settings) {
+                                  List<String> categories, Map<String, String> settings) {
         return new AdminView(query.page().wireName(), king, query.subject(), kingIds, query.offset(), total, rows, categories, settings);
     }
 
@@ -105,13 +93,14 @@ public final class AdminSnapshotBuilder {
         rows.add(row("overview", "Overview", overview, Map.of()));
         for (var king : kings) {
             if (!king.enabled()) continue;
-            rows.add(row(king.id(), "Provider " + king.id(), Map.of("health", world.providerHealth(king).replace('\n', ';')), Map.of()));
+            rows.add(row(king.id(), kingName(king.id(), kingdoms.get(king.id())) + ": model", Map.of("health", world.providerHealth(king).replace('\n', ';')), Map.of()));
         }
         for (var king : kings) {
             KingdomState state = kingdoms.get(king.id());
             if (state == null) continue;
             for (var event : JournalEntries.of(state.eventMemory().events()).stream().limit(DASHBOARD_EVENTS_PER_KING).toList())
-                rows.add(row(king.id(), king.id() + " " + event.category(), Map.of("event", event.toString()), Map.of()));
+                rows.add(row(king.id(), kingName(king.id(), state) + ": " + JournalText.label(event.category()),
+                    Map.of("day " + (event.day() == MemoryEvent.UNKNOWN_DAY ? "?" : Long.toString(event.day())), JournalText.brief(event.summary())), Map.of()));
         }
         return rows;
     }
@@ -121,15 +110,14 @@ public final class AdminSnapshotBuilder {
         for (var king : kings) {
             KingdomState state = world.kingdoms().get(king.id());
             var fields = new LinkedHashMap<String, String>();
-            fields.put("enabled", Boolean.toString(king.enabled()));
-            fields.put("status", status(state));
+            fields.put("status", (king.enabled() ? "" : "disabled, ") + status(state));
             if (state != null) {
-                fields.put("objective", state.objective);
-                fields.put("generation", Integer.toString(state.generation));
-                fields.put("location", state.claimEstablished ? state.centerX + "," + state.centerZ + " " + state.kingDimension : "no claim");
-                fields.put("requests", state.requests + " (" + state.failedRequests + " failed)" + (state.requestPending ? ", one pending" : ""));
+                fields.put("objective", state.objective == null || state.objective.isBlank() ? "none yet" : state.objective);
+                if (state.generation > 1) fields.put("generation", Integer.toString(state.generation));
+                fields.put("settlement", state.claimEstablished ? "at " + state.centerX + ", " + state.centerZ + " (" + state.kingDimension + ")" : "not founded yet");
+                fields.put("decisions", state.requests + " asked, " + state.failedRequests + " rejected" + (state.requestPending ? ", one being decided now" : ""));
                 fields.put("citizens", Integer.toString(state.workers.size()));
-                fields.put("templates", Integer.toString(state.templates.size()));
+                fields.put("jobs", Integer.toString(state.templates.size()));
                 if (state.providerUsage != null) fields.put("provider usage", state.providerUsage.describe(PANEL_USAGE_DAYS, PANEL_USAGE_REQUESTS));
                 if (state.successionPending) fields.put("interregnum", state.succession().waitedTicks + " ticks waited");
             }
@@ -142,21 +130,21 @@ public final class AdminSnapshotBuilder {
             editable.put("startingVillagers", Integer.toString(king.startingVillagers()));
             editable.put("startingBread", Integer.toString(king.startingBread()));
             editable.put("starterBeds", Integer.toString(king.starterBeds()));
-            rows.add(row(king.id(), king.id() + (king.enabled() ? " (enabled)" : " (disabled)"), fields, editable));
+            rows.add(row(king.id(), kingName(king.id(), state) + " [" + king.id() + "]", fields, editable));
         }
         return rows;
     }
 
     private static String succession(SuccessionSettings settings) {
-        return "mode " + settings.mode() + ", memory " + settings.memory() + ", inherit government " + settings.inheritGovernment()
-            + ", inherit templates " + settings.inheritTemplates() + ", max wait " + settings.maxPendingTicks() + " ticks";
+        return settings.mode().replace('_', ' ') + "; memory " + settings.memory() + "; keeps government: " + (settings.inheritGovernment() ? "yes" : "no")
+            + "; keeps jobs: " + (settings.inheritTemplates() ? "yes" : "no");
     }
 
     private static String status(KingdomState state) {
-        if (state == null) return "not started";
+        if (state == null) return "not started yet";
         if (state.collapsed) return "collapsed";
-        if (state.successionPending) return "succession pending";
-        return state.kingUuid == null ? "not spawned" : "spawned";
+        if (state.successionPending) return "waiting for a successor";
+        return state.kingUuid == null ? "not spawned yet" : "alive";
     }
 
     static List<Row> templates(KingdomState kingdom) {
@@ -167,48 +155,26 @@ public final class AdminSnapshotBuilder {
             fields.put("version", report == null ? "no report yet" : Integer.toString(report.revision()));
             fields.put("states", Integer.toString(kingdom.templates.get(id).states().size()));
             fields.put("assigned", Long.toString(kingdom.workers.stream().filter(w -> id.equals(w.template)).count()));
-            fields.put("workers by state", TemplateInspector.activeStates(kingdom.workers, id).toString());
-            fields.put("kept versions", kingdom.templateHistory().versions(id).stream().map(v -> "v" + v.number()).toList().toString());
+            fields.put("workers by state", AdminText.pairs(TemplateInspector.activeStates(kingdom.workers, id)));
+            fields.put("kept versions", AdminText.list(kingdom.templateHistory().versions(id).stream().map(v -> "v" + v.number()).toList()));
             fields.put("report", report == null ? "" : report.summary());
             rows.add(row(id, id, fields, Map.of()));
         }
         return rows;
     }
 
-    /** Editable scalar settings by scope, plus protected areas, dimension permissions and the file layer in use. */
-    static Map<String, Map<String, String>> settings(AdminWorld world) {
-        ModConfiguration configuration = world.configuration();
-        Map<String, Map<String, String>> scopes = new LinkedHashMap<>();
-        scopes.put("rules", scalars(configuration.rules()));
-        scopes.put("limits", scalars(configuration.limits()));
-        scopes.put("world", scalars(configuration.world()));
-        scopes.putAll(world.settingsFiles());
-        var areas = new LinkedHashMap<String, String>();
-        var protectedAreas = configuration.world().protectedAreas();
-        for (int i = 0; i < protectedAreas.size() && i < ROWS_PER_PAGE * 2; i++) {
-            var area = protectedAreas.get(i);
-            areas.put(Integer.toString(i), area.dimension() + " " + area.x() + "," + area.z() + " radius " + area.radius());
-        }
-        if (protectedAreas.size() > areas.size()) areas.put("more", (protectedAreas.size() - areas.size()) + " more in config.json");
-        scopes.put(PROTECTED_AREAS, areas);
-        List<String> allowed = world.worldAccess().allowedDimensions();
-        scopes.put(DIMENSIONS, Map.of("allowedDimensions", AdminText.clip(allowed.isEmpty() ? "all" : String.join(" ", allowed), FIELD_CHARS)));
-        var files = new LinkedHashMap<String, String>();
-        files.put(ModConfiguration.FILE_NAME, layer(ModConfiguration.FILE_NAME));
-        for (var scope : SettingsScopes.FILES) files.put(scope.fileName(), layer(scope.fileName()));
-        scopes.put(FILES, files);
-        return scopes;
+    /** "King Torwen of The Open Hearth", "Fallen King Torwen", or the ID with why there is no King yet. */
+    static Map<String, String> kingNames(List<ModConfiguration.King> kings, AdminWorld world) {
+        var names = new LinkedHashMap<String, String>();
+        for (var king : kings) names.put(king.id(), kingName(king.id(), world.kingdoms().get(king.id())));
+        return names;
     }
 
-    private static String layer(String fileName) {
-        return SettingsFile.worldOverrides(fileName) ? "this world's copy" : "global";
-    }
-
-    static Map<String, String> scalars(Object source) {
-        var fields = new LinkedHashMap<String, String>();
-        for (var entry : GSON.toJsonTree(source).getAsJsonObject().entrySet())
-            if (entry.getValue().isJsonPrimitive()) fields.put(entry.getKey(), AdminText.clip(entry.getValue().getAsString(), FIELD_CHARS));
-        return fields;
+    static String kingName(String id, KingdomState state) {
+        if (state == null || state.kingUuid == null) return id + " (" + status(state) + ")";
+        return com.swishhyy.artificialsovereignty.identity.NameTags.king(
+            com.swishhyy.artificialsovereignty.world.identity.TagText.realm(id, state),
+            com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state));
     }
 
     static Row row(String id, String title, Map<String, String> fields, Map<String, String> editable) {

@@ -19,8 +19,8 @@ final class BlueprintRows {
             Blueprint blueprint = blueprints.get(id);
             var fields = new LinkedHashMap<String, String>();
             fields.put("own blocks", Integer.toString(blueprint.blocksOrEmpty().size()));
-            fields.put("parts", blueprint.partsOrEmpty().stream().map(Blueprint.Part::blueprint).toList().toString());
-            if (!blueprint.paramsOrEmpty().isEmpty()) fields.put("parameters", blueprint.paramsOrEmpty().toString());
+            fields.put("parts", AdminText.list(blueprint.partsOrEmpty().stream().map(Blueprint.Part::blueprint).toList()));
+            if (!blueprint.paramsOrEmpty().isEmpty()) fields.put("parameters", AdminText.pairs(blueprint.paramsOrEmpty()));
             fields.put("materials", materials(blueprints, blueprint));
             rows.add(AdminSnapshotBuilder.row(id, id, fields, Map.of()));
         }

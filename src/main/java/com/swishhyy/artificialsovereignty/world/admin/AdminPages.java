@@ -28,14 +28,14 @@ public final class AdminPages {
         String json = GSON.toJson(view);
         while (json.length() > MAX_JSON_CHARS && !rows.isEmpty()) {
             rows = rows.subList(0, rows.size() - 1);
-            json = GSON.toJson(withRows(view, rows, view.settings()));
+            json = GSON.toJson(withRows(view, rows, view.kingNames()));
         }
-        // Settings are bounded scalars, but never let them push the payload over the codec limit.
+        // Names are bounded, but never let them push the payload over the codec limit.
         if (json.length() > MAX_JSON_CHARS) json = GSON.toJson(withRows(view, rows, Map.of()));
         return json;
     }
 
-    private static AdminView withRows(AdminView view, List<AdminView.Row> rows, Map<String, Map<String, String>> settings) {
-        return new AdminView(view.page(), view.king(), view.subject(), view.kingIds(), view.offset(), view.total(), rows, view.categories(), settings);
+    private static AdminView withRows(AdminView view, List<AdminView.Row> rows, Map<String, String> kingNames) {
+        return new AdminView(view.page(), view.king(), view.subject(), view.kingIds(), view.offset(), view.total(), rows, view.categories(), kingNames);
     }
 }

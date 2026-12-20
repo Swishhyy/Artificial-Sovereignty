@@ -41,6 +41,11 @@ public final class RowList {
     }
 
     public void show(List<AdminView.Row> rows) {
+        show(rows, null);
+    }
+
+    /** Rows as titled entries of "Label: value" lines; with a font, long values wrap instead of being cut. */
+    public void show(List<AdminView.Row> rows, Font font) {
         clearRows();
         for (AdminView.Row row : rows) {
             StringBuilder detail = new StringBuilder(row.title());
@@ -48,9 +53,18 @@ public final class RowList {
             lines.add(new Line(row.title(), index, TITLE_COLOR));
             for (Map<String, String> group : List.of(row.fields(), row.editable())) {
                 for (var field : group.entrySet()) {
-                    String text = field.getKey() + ": " + field.getValue();
-                    lines.add(new Line(INDENT + text, index, FIELD_COLOR));
+                    String text = label(field.getKey()) + ": " + field.getValue();
                     detail.append('\n').append(text);
+                    if (font == null) {
+                        lines.add(new Line(INDENT + text, index, FIELD_COLOR));
+                        continue;
+                    }
+                    int wrapWidth = Math.max(1, textWidth() - font.width(INDENT + INDENT));
+                    boolean first = true;
+                    for (FormattedText part : font.splitIgnoringLanguage(Component.literal(text), wrapWidth)) {
+                        lines.add(new Line((first ? INDENT : INDENT + INDENT) + part.getString(Integer.MAX_VALUE), index, FIELD_COLOR));
+                        first = false;
+                    }
                 }
             }
             details.add(detail.toString());
@@ -83,6 +97,19 @@ public final class RowList {
             ids.add(row.id());
         }
         scrollBy(0);
+    }
+
+    /** "deathPolicy" and "server MSPT" read as "Death policy" and "Server MSPT". */
+    static String label(String key) {
+        if (key == null || key.isEmpty()) return "";
+        String spaced = key.replaceAll("([a-z])([A-Z])", "$1 $2");
+        StringBuilder text = new StringBuilder(spaced.length());
+        for (String word : spaced.split(" ")) {
+            if (!text.isEmpty()) text.append(' ');
+            boolean acronym = word.length() > 1 && word.equals(word.toUpperCase(java.util.Locale.ROOT));
+            text.append(acronym || text.isEmpty() ? word : word.toLowerCase(java.util.Locale.ROOT));
+        }
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     public void message(String text) {
