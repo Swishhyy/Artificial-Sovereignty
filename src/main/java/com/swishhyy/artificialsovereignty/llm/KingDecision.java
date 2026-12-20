@@ -31,6 +31,9 @@ public final class KingDecision {
         "diplomacy", "{\"king_2\":\"We propose peace.\"}",
         "membership", "{\"PlayerName\":\"invited\"}");
     private static final int MAX_KNOWLEDGE_QUERIES = 8;
+    private static final int MAX_IGNORED_FIELDS = 8;
+    /** Added by parse(): the unknown top-level keys that were dropped. Not a field the King may send. */
+    public static final String IGNORED = "_ignoredFields";
     private static final String LAW_ID = "[a-zA-Z0-9_-]{1,40}";
 
     private KingDecision() {}
@@ -46,13 +49,18 @@ public final class KingDecision {
         }
         if (!tree.isJsonObject()) throw new IllegalArgumentException("The decision must be one JSON object, e.g. {\"objective\":\"gather wood\"}");
         JsonObject decision = tree.getAsJsonObject();
-        for (var entry : decision.entrySet())
-            if (!FIELDS.contains(entry.getKey())) {
-                DecisionField extension = DecisionFields.get(entry.getKey());
-                if (extension == null) throw new IllegalArgumentException("Unknown decision field: " + entry.getKey()
-                    + "; remove it or use one of " + allFields());
-                extension.validate(entry.getValue());
+        // Unknown top-level keys change nothing, so they are dropped and reported instead of costing the whole decision.
+        var ignored = new com.google.gson.JsonArray();
+        for (String key : new java.util.ArrayList<>(decision.keySet()))
+            if (!FIELDS.contains(key) && DecisionFields.get(key) == null) {
+                if (ignored.size() >= MAX_IGNORED_FIELDS) throw new IllegalArgumentException("Too many unknown decision fields ("
+                    + key + ", ...); use only " + allFields());
+                decision.remove(key);
+                ignored.add(key.length() > 40 ? key.substring(0, 40) : key);
             }
+        for (var entry : decision.entrySet())
+            if (!FIELDS.contains(entry.getKey())) DecisionFields.get(entry.getKey()).validate(entry.getValue());
+        if (!ignored.isEmpty()) decision.add(IGNORED, ignored);
         TEXT_LIMITS.forEach((field, limit) -> {
             if (decision.has(field)) requireString(decision.get(field), field, limit, "\"" + field + "\":\"text\"");
         });

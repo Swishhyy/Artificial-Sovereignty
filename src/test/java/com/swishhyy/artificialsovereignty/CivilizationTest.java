@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CivilizationTest {
     @Test void rejectsUnknownDecisionAndInvalidTypes() {
-        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"command\":\"op player\"}"));
+        assertFalse(KingDecision.parse("{\"command\":\"op player\"}").has("command"), "an unknown field never reaches execution");
         assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"assignAll\":\"true\"}"));
         assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"recruit\":999}"));
         assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"government\":{\"relationships\":{\"player:test\":\"invalid\"}}}"));
@@ -157,5 +157,15 @@ class CivilizationTest {
         assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
             {"government":{"taxBread":0.5}}
             """));
+    }
+
+    @Test
+    void unknownTopLevelFieldsAreDroppedAndReported() {
+        var decision = KingDecision.parse("{\"objective\":\"wood\",\"activity\":\"chop\",\"c\":1}");
+        org.junit.jupiter.api.Assertions.assertEquals("wood", decision.get("objective").getAsString());
+        org.junit.jupiter.api.Assertions.assertFalse(decision.has("activity"));
+        org.junit.jupiter.api.Assertions.assertEquals("[\"activity\",\"c\"]", decision.get(KingDecision.IGNORED).toString());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> KingDecision.parse("{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1,\"i\":1}"));
     }
 }

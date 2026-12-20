@@ -7,6 +7,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /** Where a King may stand when it spawns or founds a claim: loaded, solid, hazard-free open ground. */
 public final class SpawnGround {
+    /** Columns searched around the requested one; small enough that the King still settles where it chose. */
+    static final int SEARCH_RADIUS = 8;
+
     private SpawnGround() {}
 
     /**
@@ -14,7 +17,20 @@ public final class SpawnGround {
      * Dimensions with a ceiling (the Nether) offer none: their heightmap finds the bedrock roof.
      */
     public static BlockPos find(ServerLevel level, int x, int z) {
-        if (level.dimensionType().hasCeiling() || !level.hasChunkAt(new BlockPos(x, 0, z))) return null;
+        if (level.dimensionType().hasCeiling()) return null;
+        // Nearest valid column first: one column is often water, a trunk or a bush.
+        for (int ring = 0; ring <= SEARCH_RADIUS; ring++)
+            for (int dx = -ring; dx <= ring; dx++)
+                for (int dz = -ring; dz <= ring; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
+                    BlockPos feet = column(level, x + dx, z + dz);
+                    if (feet != null) return feet;
+                }
+        return null;
+    }
+
+    private static BlockPos column(ServerLevel level, int x, int z) {
+        if (!level.hasChunkAt(new BlockPos(x, 0, z))) return null;
         BlockPos feet = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
         return standing(level, feet) ? feet : null;
     }

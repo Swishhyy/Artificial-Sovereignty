@@ -23,6 +23,8 @@ parser.add_argument("--run-dir", default="live-run")
 parser.add_argument("--port", type=int, default=25585)
 parser.add_argument("--separation", type=int, default=320, help="blocks between kingdom sites")
 parser.add_argument("--snapshot-seconds", type=int, default=60)
+parser.add_argument("--kingdom-separation", type=int, default=64,
+                    help="settlement.json minKingdomSeparation; the server default (256) needs more explored land than this test generates")
 options = parser.parse_args()
 
 run = pathlib.Path(options.run_dir)
@@ -46,6 +48,8 @@ config = {"rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLig
                      "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 4},
           "kings": kings}
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config, indent=2))
+(run / "config/artificial-sovereignty/settlement.json").write_text(
+    json.dumps({"minKingdomSeparation": options.kingdom_separation}, indent=2))
 
 def command(text):
     return rcon_command(text, port=rcon_port, password=password, timeout=10)
