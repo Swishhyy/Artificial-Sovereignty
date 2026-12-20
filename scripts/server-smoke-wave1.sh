@@ -35,6 +35,9 @@ def state(action, args, nxt, retries=None):
     if retries: s["maxRetries"] = retries
     return s
 
+HOLD = {"id": "hold", "initialState": "rest", "states": {
+    "rest": {"action": "wait", "arguments": {"ticks": "2400"}, "onSuccess": "rest", "onFailure": "rest"}}}
+
 GATHER = {"id": "gather", "initialState": "breed", "states": {
     "breed": state("breed", {"species": "cow", "radius": "16"}, "axe", 5),
     "axe": state("select_tool", {"block": "oak_log"}, "fell"),
@@ -128,6 +131,10 @@ try:
     kx, ky, kz = king_pos()
     print("King at", kx, ky, kz)
 
+    # The idle citizen would run settle_in and chop the test tree too; give it a job that only waits.
+    hold_worker = re.search(r"^([0-9a-f-]{36}) ", command("sovereignty inspect smoke"), re.M).group(1)
+    serve("hold", {"objective": "wave1-hold", "behavior": HOLD, "assignments": {hold_worker: "hold"}}, "wave1-hold")
+    wait_for("citizen holding", 30, lambda: re.search(hold_worker + r" \S+ template=hold ", command("sovereignty inspect smoke")))
     # 1-3. Gathering, workstation and livestock fixtures around the King, inside its claim.
     tree = [(kx - 4, ky + dy, kz - 4) for dy in range(4)]
     for action in ["kill @e[type=minecraft:cow]", "kill @e[type=minecraft:sheep]", "kill @e[type=minecraft:item]",
