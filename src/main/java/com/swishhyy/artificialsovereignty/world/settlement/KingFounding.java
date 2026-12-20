@@ -208,7 +208,12 @@ public final class KingFounding {
         state.government.radius = Math.min(INITIAL_CLAIM_RADIUS, host.config().world().maxClaimRadius());
         if (state.settlement != null) state.settlement.settled();
         host.event(server, settings.id(), "founding", "Claim founded at " + pos.getX() + "," + pos.getZ() + " " + state.kingDimension + " (" + how + ")");
-        if (settings.starterBeds() > 0) starterBeds(level, state, pos, settings.starterBeds());
+        if (settings.starterBeds() > 0) {
+            int placed = starterBeds(level, state, pos, settings.starterBeds());
+            if (placed < settings.starterBeds())
+                host.event(server, settings.id(), "founding", "Placed " + placed + " of " + settings.starterBeds()
+                    + " starter beds: no more flat, open, claimable ground within " + STARTER_BED_SEARCH_RADIUS + " blocks");
+        }
         state.startingRecruitRemaining = settings.startingVillagers() - 1;
         state.startingRecruitAttempts = STARTING_RECRUIT_ATTEMPTS;
         state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + REVIEW_SOON_TICKS);
@@ -249,22 +254,38 @@ public final class KingFounding {
     }
 
     // Optional administrator-granted starter infrastructure, never a model-created free resource.
-    private void starterBeds(ServerLevel level, KingdomState state, BlockPos origin, int count) {
-        for (int i = 0; i < count; i++) {
-            BlockPos foot = origin.offset(3 + (i % 4) * 2, 0, 3 + (i / 4) * 3);
-            BlockPos head = foot.north();
-            BlockPos light = foot.south();
-            if (!host.mayEdit(state, level, foot) || !host.mayEdit(state, level, head) || !host.mayEdit(state, level, light)
-                || !level.hasChunkAt(foot) || !level.hasChunkAt(head) || !level.hasChunkAt(light)
-                || !SpawnGround.roomForBody(level, foot) || !SpawnGround.roomForBody(level, head)
-                || !SpawnGround.roomForBody(level, light) || !level.getBlockState(foot.below()).isSolid()
-                || !level.getBlockState(head.below()).isSolid() || !level.getBlockState(light.below()).isSolid()) continue;
-            var bed = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
-                .setValue(BedBlock.FACING, Direction.NORTH);
-            level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 2);
-            level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
-            level.setBlock(light, Blocks.TORCH.defaultBlockState(), 3);
-        }
+    /** Rings searched around the founding point for flat, open ground for each starter bed and its torch. */
+    private static final int STARTER_BED_SEARCH_RADIUS = 10;
+    private static final int STARTER_BED_SEARCH_HEIGHT = 4;
+
+    /** Places starter beds on the nearest valid ground near the founding point; returns how many it placed. */
+    private int starterBeds(ServerLevel level, KingdomState state, BlockPos origin, int count) {
+        int placed = 0;
+        for (int radius = 2; radius <= STARTER_BED_SEARCH_RADIUS && placed < count; radius++)
+            for (int dx = -radius; dx <= radius && placed < count; dx++)
+                for (int dz = -radius; dz <= radius && placed < count; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    for (int dy = -STARTER_BED_SEARCH_HEIGHT; dy <= STARTER_BED_SEARCH_HEIGHT; dy++)
+                        if (placeStarterBed(level, state, origin.offset(dx, dy, dz))) {
+                            placed++;
+                            break;
+                        }
+                }
+        return placed;
+    }
+
+    private boolean placeStarterBed(ServerLevel level, KingdomState state, BlockPos foot) {
+        BlockPos head = foot.north();
+        BlockPos light = foot.south();
+        for (BlockPos pos : List.of(foot, head, light))
+            if (!host.mayEdit(state, level, pos) || !level.hasChunkAt(pos) || !SpawnGround.roomForBody(level, pos)
+                || !level.getBlockState(pos.below()).isSolid()) return false;
+        var bed = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
+            .setValue(BedBlock.FACING, Direction.NORTH);
+        level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 2);
+        level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
+        level.setBlock(light, Blocks.TORCH.defaultBlockState(), 3);
+        return true;
     }
 
     private static String dimension(ServerLevel level) {
