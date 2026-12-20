@@ -254,7 +254,7 @@ final class DecisionExecutor {
         var titles = response.getAsJsonObject("titles");
         for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
             Citizen entity = game.villagerEntity(server, citizen.uuid);
-            if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName));
+            if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state, citizen.title, citizen.uuid, citizen.givenName));
         }
     }
 

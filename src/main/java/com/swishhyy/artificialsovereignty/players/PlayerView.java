@@ -30,8 +30,7 @@ public record PlayerView(String kingdom, String title, List<Section> sections) {
     public static PlayerView build(String id, KingdomState state, Viewer viewer) {
         PlayerRelations relations = state.relations().players();
         ForeignAffairs foreign = state.relations().foreign();
-        String name = state.identity != null && state.identity.name != null ? state.identity.name
-            : state.government.name.isBlank() ? id : state.government.name;
+        String name = com.swishhyy.artificialsovereignty.identity.RealmNames.orUnnamed(state.identity, state.government.name);
         List<Section> sections = new ArrayList<>();
         sections.add(section("Identity and ruler", List.of(
             "Kingdom " + name + " (" + id + ")" + (state.collapsed ? ", collapsed" : ""),

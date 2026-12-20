@@ -9,12 +9,17 @@ import net.minecraft.network.chat.Component;
 public final class TagText {
     private TagText() {}
 
-    public static Component king(String kingId, KingdomIdentity identity, int generation, String personalName) {
-        return of(kingId, identity, NameTags.king(kingId, identity, generation, personalName));
+    public static Component king(String kingId, com.swishhyy.artificialsovereignty.world.KingdomState state, int generation, String personalName) {
+        return of(kingId, state.identity, NameTags.king(realm(kingId, state), personalName));
     }
 
-    public static Component citizen(String kingId, KingdomIdentity identity, String title, String uuid, String givenName) {
-        return of(kingId, identity, NameTags.citizen(kingId, identity, title, uuid, givenName));
+    public static Component citizen(String kingId, com.swishhyy.artificialsovereignty.world.KingdomState state, String title, String uuid, String givenName) {
+        return of(kingId, state.identity, NameTags.citizen(realm(kingId, state), uuid, givenName));
+    }
+
+    /** The kingdom's chosen name (or its government's), or null when it has none yet. */
+    public static String realm(String kingId, com.swishhyy.artificialsovereignty.world.KingdomState state) {
+        return com.swishhyy.artificialsovereignty.identity.RealmNames.of(state.identity, state.government.name);
     }
 
     /** The kingdom's primary colour, or its default until the King chooses one. */

@@ -666,7 +666,7 @@ public final class SovereigntyGame {
                 notifyTerritory(server, settings.id(), state);
                 continue;
             }
-            Component kingTag = com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+            Component kingTag = com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state, state.generation,
                     com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state));
             if (king.getCustomName() == null || !king.getCustomName().getString().equals(kingTag.getString())) king.setCustomName(kingTag);
             if (!state.claimEstablished) founding.tickUnfounded(server, settings, state, king);
@@ -760,7 +760,7 @@ public final class SovereigntyGame {
         if (!villager.isAlive()) return SimulationTier.UNLOADED;
         if (com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
             (category, summary) -> appendEvent(server, settings.id(), category, summary))) save();
-        Component citizenTag = com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid, worker.givenName);
+        Component citizenTag = com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), scheduled.state(), worker.title, worker.uuid, worker.givenName);
         if (villager.getCustomName() == null || !villager.getCustomName().getString().equals(citizenTag.getString()))
             villager.setCustomName(citizenTag);
         villager.setCustomNameVisible(true);
@@ -1003,7 +1003,7 @@ public final class SovereigntyGame {
                 var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
                 successor.removeTag("artificial_sovereignty_worker");
                 successor.addTag("artificial_sovereignty_king");
-                successor.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+                successor.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state, state.generation,
                     com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state)));
                 successor.setCustomNameVisible(true);
                 state.contracts = null; // Contracts were the previous sovereign's promises.
@@ -1248,7 +1248,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null));
+        worker.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(kingId, state, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();
