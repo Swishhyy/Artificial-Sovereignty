@@ -25,6 +25,7 @@ public final class ConditionRegistry {
         register("night", HousingConditions::night);
         register("time_between", HousingConditions::timeBetween);
         register("alarm", HousingConditions::alarm);
+        register("theft", HousingConditions::theft);
         register("hurt_recently", com.swishhyy.artificialsovereignty.world.survival.SurvivalConditions::hurtRecently);
     }
 

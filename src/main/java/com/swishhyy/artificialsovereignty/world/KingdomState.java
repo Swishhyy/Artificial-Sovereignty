@@ -26,6 +26,9 @@ public final class KingdomState {
     public int generation = 1;
     public int centerX, centerZ;
     public boolean claimEstablished;
+    /** Game time of the last theft from the kingdom's containers (0: none) and the thief's name when a citizen saw it. */
+    public long lastTheftTick;
+    public String lastThief;
     public boolean successionPending;
     public int startingRecruitRemaining;
     public int startingRecruitAttempts;

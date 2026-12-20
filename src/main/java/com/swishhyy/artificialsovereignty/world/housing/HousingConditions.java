@@ -23,6 +23,14 @@ public final class HousingConditions {
     }
 
     /** condition=alarm: the kingdom's alarm is raised. */
+    /** A theft from the kingdom's containers within the last minutes (default 5); seen=true only if a citizen saw the thief. */
+    public static boolean theft(ActionContext context, Map<String, String> args) {
+        var kingdom = context.kingdom();
+        int minutes = args.containsKey("minutes") ? Integer.parseInt(args.get("minutes")) : 5;
+        if (kingdom.lastTheftTick == 0 || context.server().overworld().getGameTime() - kingdom.lastTheftTick > minutes * 1200L) return false;
+        return !"true".equals(args.get("seen")) || kingdom.lastThief != null;
+    }
+
     public static boolean alarm(ActionContext context, Map<String, String> args) {
         return context.kingdom().housing().alarmActive(context.server().overworld().getGameTime());
     }
