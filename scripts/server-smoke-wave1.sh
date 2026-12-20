@@ -150,7 +150,12 @@ try:
     king_nbt = command("data get entity " + KING)
     print(king_nbt)
     problems = []
-    if "minecraft:oak_log=4" not in inventory: problems.append("fell_tree did not yield 4 oak_log")
+    # The idle citizen runs the default settle_in routine and may chop a log off this tree first; count both.
+    worker_nbt = command("data get entity @e[tag=as_smoke,tag=artificial_sovereignty_worker,limit=1] Inventory")
+    worker_logs = sum(int(c.group(1)) for stack in re.findall(r'\{[^{}]*\}', worker_nbt)
+                      if '"minecraft:oak_log"' in stack and (c := re.search(r'count: (\d+)', stack)))
+    king_logs = int(m.group(1)) if (m := re.search(r"minecraft:oak_log=(\d+)", inventory)) else 0
+    if king_logs + worker_logs != 4: problems.append(f"fell_tree did not yield 4 oak_log (King {king_logs}, citizen {worker_logs})")
     for x, y, z in tree:
         if "Test passed" not in command(f"execute if block {x} {y} {z} minecraft:air"): problems.append(f"log left at {x},{y},{z}")
     stacks = re.findall(r'\{(?:[^{}]|\{[^{}]*\})*\}', king_nbt.split("Inventory:", 1)[-1])
