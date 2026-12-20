@@ -26,30 +26,48 @@ public final class SelectToolAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
         BlockState state = target(context, args);
-        ItemStack held = context.actor().getMainHandItem();
+        int bestSlot = bestSlot(context, state);
+        if (bestSlot < 0) {
+            if (score(context, context.actor().getMainHandItem(), state) > 0) return Outcome.SUCCESS;
+            context.report().accept("No suitable tool in inventory for " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + ".");
+            return Outcome.FAILURE;
+        }
+        if (equip(context, bestSlot)) return Outcome.SUCCESS;
+        context.report().accept("No inventory space to put away the held item.");
+        return Outcome.FAILURE;
+    }
+
+    /** Takes the best tool for {@code state} from the inventory into the hand, as a player would; quiet when there is none. */
+    public static void equipBest(ActionContext context, BlockState state) {
+        int slot = bestSlot(context, state);
+        if (slot >= 0) equip(context, slot);
+    }
+
+    /** The inventory slot holding a better tool for {@code state} than the hand, or -1. */
+    private static int bestSlot(ActionContext context, BlockState state) {
         SimpleContainer inventory = context.actor().getInventory();
         int bestSlot = -1;
-        double bestScore = score(context, held, state);
+        double bestScore = score(context, context.actor().getMainHandItem(), state);
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             double score = score(context, inventory.getItem(slot), state);
             if (score <= bestScore) continue;
             bestScore = score;
             bestSlot = slot;
         }
-        if (bestSlot < 0) {
-            if (bestScore > 0) return Outcome.SUCCESS;
-            context.report().accept("No suitable tool in inventory for " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + ".");
-            return Outcome.FAILURE;
-        }
-        ItemStack tool = inventory.removeItem(bestSlot, 1);
+        return bestSlot;
+    }
+
+    private static boolean equip(ActionContext context, int slot) {
+        SimpleContainer inventory = context.actor().getInventory();
+        ItemStack held = context.actor().getMainHandItem();
+        ItemStack tool = inventory.removeItem(slot, 1);
         if (!held.isEmpty() && !inventory.canAddItem(held)) {
             inventory.addItem(tool);
-            context.report().accept("No inventory space to put away the held item.");
-            return Outcome.FAILURE;
+            return false;
         }
         context.actor().setItemSlot(EquipmentSlot.MAINHAND, tool);
         if (!held.isEmpty()) inventory.addItem(held);
-        return Outcome.SUCCESS;
+        return true;
     }
 
     private static BlockState target(ActionContext context, Map<String, String> args) {

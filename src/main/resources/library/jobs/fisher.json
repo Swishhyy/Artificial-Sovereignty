@@ -81,7 +81,7 @@
     }
   },
   "parameters": {
-    "storage": "larder",
+    "storage": "stores",
     "keep": "fishing_rod,bread"
   },
   "interrupts": [

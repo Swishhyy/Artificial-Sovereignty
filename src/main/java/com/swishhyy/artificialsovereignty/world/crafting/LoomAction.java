@@ -38,7 +38,8 @@ public final class LoomAction implements WorldAction {
         var patterns = context.server().registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
         Holder<BannerPattern> pattern = patterns.get(ResourceKey.create(Registries.BANNER_PATTERN, patternId))
             .orElseThrow(() -> new IllegalArgumentException("Unknown banner pattern " + patternId));
-        if (!Workstations.nearby(context, Blocks.LOOM)) return Outcome.FAILURE;
+        Outcome station = Workstations.reach(context, Blocks.LOOM);
+        if (station != Outcome.SUCCESS) return station;
         SimpleContainer inventory = context.actor().getInventory();
         if (!pattern.is(BannerPatternTags.NO_ITEM_REQUIRED) && !carriesPatternItem(inventory, pattern)) {
             context.report().accept("loom: pattern " + patternId + " needs a carried banner pattern item that provides it.");

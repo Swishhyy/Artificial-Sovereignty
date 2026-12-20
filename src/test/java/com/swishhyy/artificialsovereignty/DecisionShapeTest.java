@@ -36,6 +36,24 @@ class DecisionShapeTest {
     }
 
     @Test
+    void projectSlipsAreTidied() {
+        var decision = KingDecision.parse("""
+            {"projects":{"create":{"id":"grain_field","blueprint":"farm_plot","x":1,"y":64,"z":2,
+             "requires":["wheat_seeds"],"purpose":"Food: wheat, for bread & upkeep (main supply)"}}}""");
+        var create = decision.getAsJsonObject("projects").getAsJsonArray("create").get(0).getAsJsonObject();
+        assertFalse(create.has("requires"));
+        assertEquals("Food wheat for bread upkeep main", create.get("purpose").getAsString());
+    }
+
+    @Test
+    void unreadableColoursAreDroppedNotTheDecision() {
+        var decision = KingDecision.parse("""
+            {"objective":"grow","identity":{"name":"Hearthmere","colors":{"primary":"#B02E26","secondary":"gold"}}}""");
+        assertEquals("Hearthmere", decision.getAsJsonObject("identity").get("name").getAsString());
+        assertFalse(decision.getAsJsonObject("identity").has("colors"));
+    }
+
+    @Test
     void longQueryListsAndCapitalNamesAreTrimmed() {
         var decision = KingDecision.parse("""
             {"knowledge":["a:1","a:2","a:3","a:4","a:5","a:6","a:7","a:8","a:9","a:10"],
@@ -58,5 +76,12 @@ class DecisionShapeTest {
             {"government":{"radius":"32"}}"""));
         assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
             {"government":{"radius":"32 blocks"}}"""));
+    }
+
+    @Test
+    void lawNamesWithSpacesBecomeIds() {
+        var decision = KingDecision.parse("""
+            {"government":{"laws":{"Shared Stores":"Take only what you need."}}}""");
+        assertTrue(decision.getAsJsonObject("government").getAsJsonObject("laws").has("shared_stores"));
     }
 }

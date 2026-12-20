@@ -6,6 +6,7 @@ To report a problem, run `/sovereignty debug` after it happens and send the file
 
 | Symptom | Check |
 |---|---|
+| A citizen stands still | The journal's **Stuck** entries show it: after 10 seconds of walking in place it steps aside, then clears leaves or plants around it, then gives up on that step so its job moves on. Operators see each step in chat. **Job stalled** means a job failed 15 steps with no real work between them (waiting or looking around does not count); the citizen runs `settle_in` until the King assigns a job again. |
 | No King appears | `status` says why: disabled, population cap, no valid ground, too close to another kingdom (`settlement.json` `minKingdomSeparation`, default 256), a protected area, or a closed dimension. Walk into new terrain or use `/sovereignty spawn`. |
 | King appears but builds nothing for a while | It is scouting before founding its claim (up to `scoutingDays`, default 1 in-game day). Set `scoutingDays` to 0 for an immediate claim. |
 | King never makes decisions | `/sovereignty provider <king> test` and `health`. Ollama must be running and the model pulled. Request budgets (`limits`, `providers.json`) may be used up; the journal shows `provider_budget_exhausted`. |
@@ -20,4 +21,4 @@ To report a problem, run `/sovereignty debug` after it happens and send the file
 
 ## Reporting a problem
 
-Open an issue at https://github.com/Swishhyy/Artificial-Sovereignty/issues with: the mod, Minecraft, Fabric Loader, Fabric API and Java versions; provider and model; `logs/latest.log`; the output of `/sovereignty status` and `/sovereignty inspect <king>`; and the relevant lines of `<world>/data/as-events/<king>.jsonl`. Remove any API keys before sharing logs (the mod never writes them, but a shell script might).
+Open an issue at https://github.com/Swishhyy/Artificial-Sovereignty/issues with: the mod, Minecraft, Fabric Loader, Fabric API and Java versions; provider and model; `logs/latest.log`; the output of `/sovereignty status` and `/sovereignty inspect <king>`; and the relevant day files from `<world>/data/artificial-sovereignty/memory/<king>/short-term/` (or a `/sovereignty debug` report). Remove any API keys before sharing logs (the mod never writes them, but a shell script might).

@@ -18,12 +18,12 @@ public final class CitizenSpeech {
     private CitizenSpeech() {}
 
     public static String citizen(String kingId, KingdomState state, CitizenState citizen, String playerName, String playerUuid) {
-        StringBuilder text = new StringBuilder(citizen.title + " of " + kingdomName(kingId, state) + ": ");
+        StringBuilder text = new StringBuilder(citizen.template == null ? "I have no job yet. "
+            : "My job: " + readable(citizen.template) + ". ");
         Management management = state.management;
         Task task = management == null ? null : management.heldBy(citizen.uuid);
-        if (task != null) text.append("I am working on task ").append(task.id).append(" (").append(task.description).append("). ");
-        else if (citizen.currentAction != null) text.append("I am busy: ").append(citizen.currentAction.replace('_', ' ')).append(". ");
-        else text.append(citizen.template == null ? "I await the King's orders. " : "I follow my duties. ");
+        if (task != null) text.append("Right now I'm on task ").append(task.id).append(": ").append(task.description).append(". ");
+        else if (citizen.currentWork != null) text.append("Right now I'm ").append(doing(citizen.currentWork)).append(". ");
         Map.Entry<String, Department> department = department(management, citizen.uuid);
         if (department != null) {
             Department unit = department.getValue();
@@ -35,21 +35,49 @@ public final class CitizenSpeech {
                     .append(", ").append(open).append(" open tasks")
                     .append(unit.lastReport == null ? "" : ", last report: " + clip(unit.lastReport));
             }
-            text.append(". ");
+            text.append(".");
         }
-        return text.append(common(kingId, state, playerName, playerUuid)).toString();
+        return text.toString().strip();
     }
 
     public static String king(String kingId, KingdomState state, String playerName, String playerUuid) {
-        return "Talk to me with \"@" + kingId + " <words>\". " + common(kingId, state, playerName, playerUuid);
-    }
-
-    private static String common(String kingId, KingdomState state, String playerName, String playerUuid) {
         String stance = state.government.playerStance(playerName, playerUuid);
         String office = state.relations().players().appointments.get(playerName);
-        return "Our laws: " + (state.government.laws.isEmpty() ? "none" : String.join(", ", state.government.laws.keySet()))
-            + ". You are " + state.members.getOrDefault(playerName, "a visitor") + (office == null ? "" : " and our " + office)
-            + "; we are " + stance + " toward you. See /kingdom screen " + kingId + ".";
+        return "Speak to me with @" + kingId + " and your message. Our laws: "
+            + (state.government.laws.isEmpty() ? "none" : state.government.laws.keySet().stream().map(CitizenSpeech::readable)
+                .collect(java.util.stream.Collectors.joining(", ")))
+            + ". You are " + state.members.getOrDefault(playerName, "a visitor") + (office == null ? "" : " and our " + readable(office))
+            + "; we are " + stance + " toward you.";
+    }
+
+    /** A job or law id as words: "shared_stores" becomes "shared stores". */
+    static String readable(String id) {
+        return id.replace('_', ' ').strip();
+    }
+
+    /** What a primitive looks like to a passer-by. */
+    static String doing(String action) {
+        return switch (action) {
+            case "fell_tree" -> "cutting down trees";
+            case "mine_block", "mine", "branch_mine", "stair_mine", "tunnel" -> "mining";
+            case "harvest" -> "harvesting crops";
+            case "plant", "till" -> "working the fields";
+            case "move_to", "travel", "follow" -> "on my way somewhere";
+            case "explore" -> "exploring";
+            case "wait" -> "resting";
+            case "sleep" -> "sleeping";
+            case "eat" -> "eating";
+            case "collect_items" -> "picking up items";
+            case "build", "place_block" -> "building";
+            case "craft", "furnace" -> "crafting";
+            case "store", "transfer_items" -> "storing goods";
+            case "fish" -> "fishing";
+            case "hunt", "attack" -> "hunting";
+            case "breed", "feed_animal" -> "tending animals";
+            case "shear" -> "shearing sheep";
+            case "observe", "find_block" -> "looking around";
+            default -> readable(action);
+        };
     }
 
     private static Map.Entry<String, Department> department(Management management, String uuid) {

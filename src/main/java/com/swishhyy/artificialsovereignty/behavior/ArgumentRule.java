@@ -77,6 +77,7 @@ public final class ArgumentRule {
         });
         ids.forEach((key, kind) -> {
             String value = args.get(key);
+            if (value != null && kind == IdKind.BLOCK && value.startsWith("#")) value = value.substring(1); // a block tag such as #logs
             if (value != null && literal(value) && !ID.matcher(value).matches())
                 fail(where, name + " '" + key + "' must be a " + kind.name().toLowerCase(java.util.Locale.ROOT)
                     + " ID like oak_log or minecraft:oak_log, got '" + value + "'");

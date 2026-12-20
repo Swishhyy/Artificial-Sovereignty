@@ -1,7 +1,5 @@
 package com.swishhyy.artificialsovereignty.memory;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonParseException;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,51 +10,58 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Permanent one-line-per-day summaries of journal events that have aged out of the detailed journal: counts per
- * category plus the notable and critical events word for word. Built from the events alone, without a model.
+ * Permanent one-line-per-day summaries of short-term days that were cleared: counts per category plus the notable
+ * and critical events word for word. Built from the events alone, without a model. Stored as
+ * {@code long-term/day-summaries.md}, one {@code - Day <n>: <text>} bullet per day.
  */
 public final class DailySummaries {
+    public static final String FILE = "day-summaries.md";
     static final int MAX_NOTABLE_PER_DAY = 8;
     static final int MAX_NOTABLE_CHARS = 160;
-    private static final Gson GSON = new Gson();
+    private static final Pattern LINE = Pattern.compile("^- Day (-?\\d+): (.*)$");
 
-    /** One day; a day split across two journal segments has two lines, which readers treat as one day. */
-    public record Day(long day, int events, Map<String, Integer> counts, List<String> notable) {
-        public String text() {
-            StringBuilder text = new StringBuilder(events + " events:");
-            counts.forEach((category, count) -> text.append(' ').append(category).append('=').append(count));
-            for (String line : notable) text.append("; ").append(line);
-            return text.toString();
-        }
-    }
+    /** One day's summary text. */
+    public record Day(long day, String text) {}
 
     private DailySummaries() {}
 
-    public static Path file(Path journal) {
-        String name = journal.getFileName().toString();
-        return journal.resolveSibling(name.substring(0, name.indexOf('.')) + ".days.jsonl");
+    public static Path file(Path longTerm) {
+        return longTerm.resolve(FILE);
     }
 
-    /** Appends the summaries of every day in {@code segment} to {@code days}. Unreadable lines are skipped. */
-    static void fold(Path segment, Path days) throws IOException {
-        Map<Long, Day> byDay = new TreeMap<>();
-        try (BufferedReader reader = Files.newBufferedReader(segment, StandardCharsets.UTF_8)) {
-            for (String line; (line = reader.readLine()) != null; ) {
-                EventJournal.Event event = parse(line);
-                if (event == null || event.day() == null) continue;
-                Day day = byDay.computeIfAbsent(event.day(), key -> new Day(key, 0, new TreeMap<>(), new ArrayList<>()));
-                day.counts().merge(event.category(), 1, Integer::sum);
-                if (EventImportance.of(event.category()) != EventImportance.ROUTINE && day.notable().size() < MAX_NOTABLE_PER_DAY)
-                    day.notable().add(KingdomMemory.truncate(event.category() + ": " + event.summary(), MAX_NOTABLE_CHARS));
-                byDay.put(event.day(), new Day(day.day(), day.events() + 1, day.counts(), day.notable()));
-            }
+    /** The summary of one day's events: counts per category, then notable events word for word. */
+    static String summarize(List<EventJournal.Event> events) {
+        Map<String, Integer> counts = new TreeMap<>();
+        List<String> notable = new ArrayList<>();
+        for (EventJournal.Event event : events) {
+            counts.merge(event.category(), 1, Integer::sum);
+            if (EventImportance.of(event.category()) != EventImportance.ROUTINE && notable.size() < MAX_NOTABLE_PER_DAY)
+                notable.add(KingdomMemory.truncate(event.category() + ": " + event.summary(), MAX_NOTABLE_CHARS));
         }
-        if (byDay.isEmpty()) return;
-        StringBuilder out = new StringBuilder();
-        for (Day day : byDay.values()) out.append(GSON.toJson(day)).append('\n');
-        Files.writeString(days, out, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        StringBuilder text = new StringBuilder(events.size() + " events:");
+        counts.forEach((category, count) -> text.append(' ').append(category).append('=').append(count));
+        for (String line : notable) text.append("; ").append(line);
+        return text.toString();
+    }
+
+    /** Appends the summary of a cleared day. A day without events adds nothing. */
+    static void fold(long day, List<EventJournal.Event> events, Path days) throws IOException {
+        if (events.isEmpty()) return;
+        Files.createDirectories(days.getParent());
+        if (!Files.exists(days)) Files.writeString(days, "# Day summaries\n\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE);
+        Files.writeString(days, "- Day " + day + ": " + EventJournal.oneLine(summarize(events)) + "\n",
+            StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+    }
+
+    /** Appends a summary line as written by an older save, used when converting it. */
+    static void appendText(long day, String text, Path days) throws IOException {
+        Files.createDirectories(days.getParent());
+        if (!Files.exists(days)) Files.writeString(days, "# Day summaries\n\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE);
+        Files.writeString(days, "- Day " + day + ": " + EventJournal.oneLine(text) + "\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
     }
 
     static List<Day> read(Path days) throws IOException {
@@ -64,24 +69,10 @@ public final class DailySummaries {
         if (!Files.exists(days)) return result;
         try (BufferedReader reader = Files.newBufferedReader(days, StandardCharsets.UTF_8)) {
             for (String line; (line = reader.readLine()) != null; ) {
-                try {
-                    Day day = GSON.fromJson(line, Day.class);
-                    if (day != null && day.counts() != null && day.notable() != null) result.add(day);
-                } catch (JsonParseException skipped) {
-                    // A torn last line after a crash; the rest of the file is still good.
-                }
+                Matcher matcher = LINE.matcher(line);
+                if (matcher.matches()) result.add(new Day(Long.parseLong(matcher.group(1)), matcher.group(2)));
             }
         }
         return result;
-    }
-
-    static EventJournal.Event parse(String line) {
-        if (line.isBlank()) return null;
-        try {
-            EventJournal.Event event = GSON.fromJson(line, EventJournal.Event.class);
-            return event == null || event.category() == null || event.summary() == null ? null : event;
-        } catch (JsonParseException malformed) {
-            return null;
-        }
     }
 }

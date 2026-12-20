@@ -31,7 +31,8 @@ public final class CartographyAction implements WorldAction {
             case "lock" -> Items.GLASS_PANE;
             default -> throw new IllegalArgumentException("operation must be clone, extend or lock");
         };
-        if (!Workstations.nearby(context, Blocks.CARTOGRAPHY_TABLE)) return Outcome.FAILURE;
+        Outcome station = Workstations.reach(context, Blocks.CARTOGRAPHY_TABLE);
+        if (station != Outcome.SUCCESS) return station;
         SimpleContainer inventory = context.actor().getInventory();
         int mapSlot = CarriedStacks.find(inventory, Items.FILLED_MAP);
         List<CarriedStacks.Take> extra = CarriedStacks.plain(inventory, addition, 1);

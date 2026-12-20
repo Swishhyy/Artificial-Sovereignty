@@ -69,7 +69,7 @@ Other rules:
 - The expanded design is copied when the project is created, so republishing the blueprint does not reshape it. `revise` swaps the design in place and keeps site, orientation, storage and standing scaffolding. Blocks already placed count again at the next survey. `extend` adds an expanded blueprint as a wing at `x,y,z` in the project's own frame (before the project's rotation). Both are checked like new projects.
 - `demolish` marks a project for demolition. Builders stop, and citizens take it down with `demolish_project`.
 - `cancel` drops the order and changes no blocks. A project with scaffold blocks still standing cannot be cancelled. Finish it with `build_project` or demolish it, because both remove the scaffolding.
-- A blueprint published in the same decision can be used from the next one. At most 16 projects and up to 8 entries per order list.
+- A project may use the blueprint published in the same decision, or a starter-library building by name (it is copied into the kingdom). At most 16 projects and up to 8 entries per order list.
 
 ### Line projects: roads, walls and bridges
 

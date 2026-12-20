@@ -14,7 +14,24 @@ public final class StarterRoutine {
     /** A job that stopped stays stopped this long (one minute) before the routine takes over, so its result can be read. */
     public static final long STOPPED_GRACE_TICKS = 1200;
 
+    /** Failed steps in a row, with no success between, after which a job counts as stalled. */
+    public static final int STALLED_FAILURES = 15;
+    /** Steps whose success does not count as progress when judging a stalled job. */
+    public static final java.util.Set<String> IDLE_ACTIONS = java.util.Set.of("wait", "observe", "check_condition", "send_message");
+
     private StarterRoutine() {}
+
+    /** Hands a citizen whose job keeps failing to the default routine; returns the stalled job's name, or null. */
+    public static String rescueStalled(KingdomState kingdom, CitizenState citizen) {
+        if (citizen.failStreak < STALLED_FAILURES || JOB.equals(citizen.template) || citizen.template == null) return null;
+        StarterLibrary.Job job = StarterLibrary.active().jobs().get(JOB);
+        if (job == null) return null;
+        String stalled = citizen.template;
+        if (!kingdom.templates.containsKey(JOB)) TemplateLifecycle.publish(kingdom, job.machine());
+        citizen.assign(JOB);
+        citizen.failStreak = 0;
+        return stalled;
+    }
 
     /** Puts an idle citizen on the default routine; true when it changed something. */
     public static boolean engage(KingdomState kingdom, CitizenState citizen, long tick) {

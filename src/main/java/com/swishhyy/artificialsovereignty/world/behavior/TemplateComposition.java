@@ -67,6 +67,7 @@ public final class TemplateComposition {
         ids.forEach((key, kind) -> {
             String value = arguments.get(key);
             if (value == null || !ArgumentRule.literal(value)) return;
+            if (kind == IdKind.BLOCK && value.startsWith("#")) return; // a block tag; an unknown tag finds nothing and says so
             var id = GatheringSupport.id(value);
             boolean known = switch (kind) {
                 case ITEM -> BuiltInRegistries.ITEM.getOptional(id).isPresent();

@@ -19,11 +19,7 @@ public final class AssignHandler implements DecisionHandler {
         List<Assignment> assignments = new ArrayList<>();
         List<String> unknown = new java.util.ArrayList<>();
         for (var entry : value.getAsJsonObject().entrySet()) {
-            CitizenState citizen = citizen(kingdom, entry.getKey());
-            if (citizen == null) {
-                unknown.add(entry.getKey().length() > 40 ? entry.getKey().substring(0, 40) : entry.getKey());
-                continue;
-            }
+          for (CitizenState citizen : citizens(kingdom, entry.getKey())) {
             var target = entry.getValue().getAsJsonObject();
             String template = target.get("template").getAsString();
             BehaviorMachine machine = com.swishhyy.artificialsovereignty.world.library.LibraryJobs.find(kingdom, template);
@@ -36,10 +32,13 @@ public final class AssignHandler implements DecisionHandler {
                 for (var arg : target.getAsJsonObject("args").entrySet()) arguments.put(arg.getKey(), arg.getValue().getAsString());
             TemplateLifecycle.validateArguments(machine, arguments);
             assignments.add(new Assignment(citizen, template, arguments));
+          }
+          if (citizens(kingdom, entry.getKey()).isEmpty())
+              unknown.add(entry.getKey().length() > 40 ? entry.getKey().substring(0, 40) : entry.getKey());
         }
         return () -> {
             if (!unknown.isEmpty()) context.events().append(context.kingId(), "decision_note", "assign skipped " + unknown
-                + ": keys must be citizen UUIDs from your observation (or your own), not job or role names");
+                + ": keys must be a citizen's UUID or name from your observation, king for yourself, or all for every citizen");
             for (Assignment assignment : assignments) {
                 // A "templates" retire in the same decision may already have removed it.
                 if (com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(kingdom, assignment.template(),
@@ -54,8 +53,16 @@ public final class AssignHandler implements DecisionHandler {
     /** Keys a King uses for itself instead of its UUID. */
     private static final java.util.Set<String> SELF = java.util.Set.of("king", "self", "me", "myself");
 
-    private static CitizenState citizen(KingdomState kingdom, String uuid) {
-        if (uuid.equals(kingdom.kingUuid) || SELF.contains(uuid.toLowerCase(java.util.Locale.ROOT))) return kingdom.kingBehavior;
-        return kingdom.workers.stream().filter(worker -> uuid.equals(worker.uuid)).findFirst().orElse(null);
+    /** Keys that mean every citizen (not the King). */
+    private static final java.util.Set<String> EVERYONE = java.util.Set.of("all", "everyone", "citizens", "workers");
+
+    /** The citizens a key names: a UUID, a personal name (any case), the King's own keys, or every citizen. */
+    public static List<CitizenState> citizens(KingdomState kingdom, String key) {
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        boolean ownName = kingdom.kingUuid != null && com.swishhyy.artificialsovereignty.world.identity.KingNames.of(kingdom).equalsIgnoreCase(key);
+        if (key.equals(kingdom.kingUuid) || SELF.contains(lower) || ownName) return kingdom.kingBehavior == null ? List.of() : List.of(kingdom.kingBehavior);
+        if (EVERYONE.contains(lower)) return List.copyOf(kingdom.workers);
+        return kingdom.workers.stream().filter(worker -> key.equals(worker.uuid)
+            || com.swishhyy.artificialsovereignty.identity.PersonalNames.of(worker.uuid, worker.givenName).equalsIgnoreCase(key)).toList();
     }
 }

@@ -25,6 +25,27 @@ public final class CitizenState {
     public String savedState;
     public transient int actionTicks;
     public transient String currentAction;
+    /** The primitive the citizen is running now, e.g. "fell_tree"; shown to players who talk to it. */
+    public transient String currentWork;
+    /** Stuck detection: where the body last moved from, since when, and how many recoveries were tried there. */
+    public transient double stuckX, stuckY, stuckZ;
+    public transient long stuckSince;
+    public transient int stuckStrikes;
+    /** The last failure written to the journal and when, so the same failure repeating every minute is written once. */
+    public transient String journaledFailure;
+    public transient long journaledFailureTick;
+    /** Set after the last recovery: the current step fails once so the job's failure path takes over. */
+    public transient boolean abandonStep;
+    /** Failed steps since the last successful one; a long streak hands the body back to the default routine. */
+    public transient int failStreak;
+    /** Trees (base positions) this citizen found no path to; skipped by fell_tree until the list is cleared. */
+    public transient java.util.Set<Long> unreachableTrees;
+    /** The walk in progress and the closest it has come (blocks), so a long walk that keeps closing in is not cut off. */
+    public transient long walkTarget;
+    public transient double walkClosest = Double.MAX_VALUE;
+    /** Value of actionTicks when the current step last made progress; the try limit counts from here. */
+    public transient int progressTick;
+    public transient String lastFailure;
     public transient long lastObservation;
     /** The last observation journaled, so an unchanged one is not written again. */
     public transient String lastObservationText;

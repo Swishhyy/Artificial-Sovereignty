@@ -15,7 +15,7 @@ public final class PrimitiveCatalog {
 
     static {
         add("observe", "scan nearby blocks and inventory, report facts.");
-        add("find_block", "block ID, radius 1–16, optional mature=true (any farmable plant ready to harvest); remembers position.");
+        add("find_block", "block ID or #tag (#logs = any log), radius 1–16, optional mature=true (any farmable plant ready to harvest); remembers position.");
         add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
             + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
         add("furnace", "remembered furnace, smoker or blast furnace (or x,y,z), item ID and operation input, fuel or collect.\n"
@@ -30,12 +30,12 @@ public final class PrimitiveCatalog {
         add("collect_items", "optional item ID, picks up nearby dropped items physically.");
         add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
             + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
-        add("craft", "item ID from the basic craft list in the prompt (primitive:craft gives their inputs); consumes physical materials, nearby crafting table for larger recipes.\n"
+        add("craft", "item ID from the basic craft list in the prompt (primitive:craft gives their inputs); consumes physical materials; 3x3 recipes (bread, beds, chests, tools) need a placed crafting_table, walked to within 16 blocks.\n"
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
-        add("stonecut", "item (input ID) and output ID at a stonecutter within 3 blocks; consumes one input per step, live stonecutting recipes.");
-        add("smith", "base, template and addition item IDs at a smithing table within 3 blocks; live smithing recipes.\n"
+        add("stonecut", "item (input ID) and output ID at a stonecutter (walked to within 16 blocks); consumes one input per step, live stonecutting recipes.");
+        add("smith", "base, template and addition item IDs at a smithing table (walked to within 16 blocks; netherite needs one); live smithing recipes.\n"
             + "  Uses real carried stacks: upgrades keep damage and enchantments; trims apply (template, armor, material).");
         add("equip_armor", "item ID; wears one carried armor piece in its empty head/chest/legs/feet slot.");
         add("unequip_armor", "optional slot=head, chest, legs or feet (default all); returns worn armor to inventory.");

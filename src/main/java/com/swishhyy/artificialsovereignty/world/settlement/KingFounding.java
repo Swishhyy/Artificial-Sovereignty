@@ -72,7 +72,8 @@ public final class KingFounding {
         for (var entry : kingdoms.entrySet()) {
             KingdomState other = entry.getValue();
             if (entry.getKey().equals(kingId) || other.collapsed) continue;
-            if (other.claimEstablished) sites.add(new Separation.Site(entry.getKey(), other.kingDimension, other.centerX, other.centerZ));
+            if (other.claimEstablished) sites.add(new Separation.Site(entry.getKey(), other.kingDimension, other.centerX, other.centerZ,
+                other.government.radius + CLAIM_MARGIN));
             else if (other.scouting()) sites.add(new Separation.Site(entry.getKey(), other.settlement.originDimension,
                 other.settlement.originX, other.settlement.originZ));
         }
@@ -213,6 +214,9 @@ public final class KingFounding {
             if (placed < settings.starterBeds())
                 host.event(server, settings.id(), "founding", "Placed " + placed + " of " + settings.starterBeds()
                     + " starter beds: no more flat, open, claimable ground within " + STARTER_BED_SEARCH_RADIUS + " blocks");
+            BlockPos chest = starterChest(level, state, pos);
+            host.event(server, settings.id(), "founding", chest == null ? "No room for a starter chest near the founding point."
+                : "Placed a starter chest at " + chest.toShortString() + ", registered as storage " + String.join(", ", STARTER_STORAGE_NAMES) + ".");
         }
         state.startingRecruitRemaining = settings.startingVillagers() - 1;
         state.startingRecruitAttempts = STARTING_RECRUIT_ATTEMPTS;
@@ -262,6 +266,27 @@ public final class KingFounding {
      * Places starter beds in a row south-east of the founding point, then on the nearest other valid ground for any
      * that did not fit; returns how many it placed.
      */
+    /** One real chest, registered as "stores", the storage the starter library's jobs use, so they work from day one. */
+    static final List<String> STARTER_STORAGE_NAMES = List.of("stores");
+
+    private BlockPos starterChest(ServerLevel level, KingdomState state, BlockPos origin) {
+        for (int radius = 2; radius <= STARTER_BED_SEARCH_RADIUS; radius++)
+            for (int dx = -radius; dx <= radius; dx++)
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                    for (int dy = -4; dy <= 4; dy++) {
+                        BlockPos pos = origin.offset(dx, dy, dz);
+                        if (!level.hasChunkAt(pos) || !host.mayEdit(state, level, pos) || !SpawnGround.roomForBody(level, pos)
+                            || !SpawnGround.roomForBody(level, pos.above()) || !level.getBlockState(pos.below()).isSolid()) continue;
+                        if (!level.setBlock(pos, Blocks.CHEST.defaultBlockState(), 3)) continue;
+                        for (String name : STARTER_STORAGE_NAMES)
+                            state.construction().storage().register(name, pos.getX(), pos.getY(), pos.getZ(), state.kingDimension, null);
+                        return pos;
+                    }
+                }
+        return null;
+    }
+
     private int starterBeds(ServerLevel level, KingdomState state, BlockPos origin, int count) {
         int placed = 0;
         for (int i = 0; i < count; i++)

@@ -24,6 +24,28 @@ final class Workstations {
         return find(context, state -> state.is(station)) != null;
     }
 
+    /** How far a citizen will walk to a station it does not stand at, like a player going to the table. */
+    public static final int WALK_REACH = WorkstationReach.WALK;
+
+    /**
+     * SUCCESS when the station is within reach, RUNNING while walking to the nearest one within {@value #WALK_REACH}
+     * blocks, FAILURE with a reason when there is none: like a player, a citizen cannot use a station that is not there.
+     */
+    static com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome reach(ActionContext context, Block station) {
+        if (nearby(context, station)) return com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome.SUCCESS;
+        BlockPos center = context.actor().blockPosition();
+        BlockPos nearest = null;
+        for (BlockPos probe : BlockPos.betweenClosed(center.offset(-WALK_REACH, -4, -WALK_REACH), center.offset(WALK_REACH, 4, WALK_REACH)))
+            if (context.level().hasChunkAt(probe) && context.level().getBlockState(probe).is(station)
+                && (nearest == null || probe.distSqr(center) < nearest.distSqr(center))) nearest = probe.immutable();
+        String name = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(station).getPath();
+        if (nearest == null) {
+            context.report().accept("This needs a " + name + " within " + WALK_REACH + " blocks, as for a player; craft one and place it with place_block, or work next to one.");
+            return com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome.FAILURE;
+        }
+        return com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.approach(context, nearest, HORIZONTAL_REACH);
+    }
+
     /** Nearest loaded block within reach whose state passes {@code station}, or null. */
     static BlockPos find(ActionContext context, Predicate<BlockState> station) {
         BlockPos center = context.actor().blockPosition();

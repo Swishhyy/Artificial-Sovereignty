@@ -46,4 +46,35 @@ class StarterRoutineTest {
         assertFalse(LibraryJobs.ensure(kingdom, "no_such_job", (category, text) -> events.add(category)));
         assertNull(LibraryJobs.find(kingdom, "no_such_job"));
     }
+
+    @Test
+    void aJobThatOnlyFailsHandsTheBodyBackToTheRoutine() {
+        StarterLibrary.install(Path.of("src/main/resources"));
+        var kingdom = new KingdomState();
+        var citizen = new CitizenState();
+        citizen.assign("farmer");
+        citizen.failStreak = StarterRoutine.STALLED_FAILURES - 1;
+        assertNull(StarterRoutine.rescueStalled(kingdom, citizen), "a short streak is left to the job");
+        citizen.failStreak++;
+        assertEquals("farmer", StarterRoutine.rescueStalled(kingdom, citizen));
+        assertEquals(StarterRoutine.JOB, citizen.template);
+        assertEquals(0, citizen.failStreak);
+        citizen.failStreak = 99;
+        assertNull(StarterRoutine.rescueStalled(kingdom, citizen), "the routine itself is never replaced");
+    }
+
+    @Test
+    void aProjectNamingALibraryBuildingBringsItInOnlyWhenNeeded() {
+        StarterLibrary.install(Path.of("src/main/resources"));
+        var kingdom = new KingdomState();
+        var adopted = new java.util.HashMap<String, com.swishhyy.artificialsovereignty.behavior.Blueprint>();
+        var blueprints = com.swishhyy.artificialsovereignty.world.construction.ProjectsHandler.withLibrary(kingdom, "small_house", adopted);
+        assertTrue(blueprints.containsKey("small_house"));
+        assertTrue(adopted.containsKey("small_house"));
+        assertTrue(kingdom.blueprints.isEmpty(), "nothing is copied in before the decision applies");
+
+        adopted.clear();
+        assertSame(kingdom.blueprints, com.swishhyy.artificialsovereignty.world.construction.ProjectsHandler.withLibrary(kingdom, "no_such_design", adopted));
+        assertTrue(adopted.isEmpty());
+    }
 }

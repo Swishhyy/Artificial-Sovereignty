@@ -77,10 +77,15 @@ public final class FellTreeAction implements WorldAction {
             seen.add(candidate);
             if (sameTree) continue;
             FellingPlan plan = planAt(context, args, candidate, site);
+            if (plan != null && unreachable(context.citizen(), plan.base)) continue;
             if (plan != null) return plan;
             if (++tried >= MAX_TREES_TRIED) break;
         }
-        context.report().accept("fell_tree found no tree it may fell within " + radius + " blocks (fallen logs and logs without natural leaves are skipped); move closer to a standing tree or raise radius up to " + MAX_SEARCH_RADIUS + ".");
+        var skipped = context.citizen().unreachableTrees;
+        context.report().accept("fell_tree found no tree it may fell within " + radius + " blocks (fallen logs and logs without natural leaves are skipped"
+            + (skipped == null || skipped.isEmpty() ? "" : ", as are " + skipped.size() + " trees it found no path to")
+            + "); move closer to a standing tree or raise radius up to " + MAX_SEARCH_RADIUS + ".");
+        if (skipped != null) skipped.clear(); // the land may have changed by the next try
         return null;
     }
 
@@ -116,6 +121,7 @@ public final class FellTreeAction implements WorldAction {
 
     private Outcome step(ActionContext context, FellingPlan plan, boolean replant) {
         Outcome approach = GatheringSupport.approach(context, plan.base, GatheringSupport.REACH);
+        if (approach == Outcome.FAILURE) rememberUnreachable(context.citizen(), plan.base);
         if (approach != Outcome.SUCCESS) return approach;
         ServerLevel level = context.level();
         while (!plan.remaining.isEmpty() && !isLog(level, plan.remaining.peek(), plan.log)) {
@@ -124,7 +130,10 @@ public final class FellTreeAction implements WorldAction {
         }
         if (plan.remaining.isEmpty()) return finishLeaves(context, plan, replant);
         BlockPos target = plan.remaining.peek();
-        if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) return Outcome.FAILURE;
+        if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) {
+            context.report().accept("The tree's log at " + target.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         BlockState state = level.getBlockState(target);
         int needed = GatheringSupport.breakAttempts(context, state, target);
         if (needed > MAX_ATTEMPTS_PER_LOG) {
@@ -132,7 +141,10 @@ public final class FellTreeAction implements WorldAction {
             return Outcome.FAILURE;
         }
         if (++plan.attemptsOnCurrent < needed) return Outcome.RUNNING;
-        if (!GatheringSupport.breakAndCollect(context, target)) return Outcome.FAILURE;
+        if (!GatheringSupport.breakAndCollect(context, target)) {
+            context.report().accept("Could not break the log at " + target.toShortString() + ".");
+            return Outcome.FAILURE;
+        }
         if (plan.site != null) SiteWork.record(context, plan.site, BuiltInRegistries.BLOCK.getKey(plan.log).toString());
         plan.remaining.poll();
         plan.attemptsOnCurrent = 0;
@@ -150,9 +162,11 @@ public final class FellTreeAction implements WorldAction {
         }
         if (plan.leaves.isEmpty()) return replant ? replant(context, plan) : Outcome.SUCCESS;
         BlockPos leaf = plan.leaves.peek();
-        if (!context.mayEdit().test(leaf)) return Outcome.FAILURE;
-        if (++plan.attemptsOnCurrent < GatheringSupport.breakAttempts(context, level.getBlockState(leaf), leaf)) return Outcome.RUNNING;
-        if (!GatheringSupport.breakAndCollect(context, leaf)) return Outcome.FAILURE;
+        // The logs are already taken: a leaf it may not or should not break (one it stands on) is left, not a failure.
+        if (context.mayEdit().test(leaf)) {
+            if (++plan.attemptsOnCurrent < GatheringSupport.breakAttempts(context, level.getBlockState(leaf), leaf)) return Outcome.RUNNING;
+            GatheringSupport.breakAndCollect(context, leaf);
+        }
         plan.leaves.poll();
         plan.attemptsOnCurrent = 0;
         context.citizen().actionTicks = 0;
@@ -164,9 +178,18 @@ public final class FellTreeAction implements WorldAction {
         String sapling = SaplingNames.forLog(logId.getPath());
         Item item = sapling == null ? Items.AIR
             : BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath(logId.getNamespace(), sapling));
+        // The logs are already collected; a tree with no sapling to replant is still felled.
         if (item == Items.AIR) {
-            context.report().accept("Felled the tree; no sapling is known for " + logId + ".");
-            return Outcome.FAILURE;
+            context.report().accept("Felled the tree; no sapling is known for " + logId + ", so nothing was replanted.");
+            return Outcome.SUCCESS;
+        }
+        if (com.swishhyy.artificialsovereignty.economy.PhysicalInventory.count(context.actor().getInventory(), item) < 1) {
+            context.report().accept("Felled the tree; no " + BuiltInRegistries.ITEM.getKey(item) + " carried, so nothing was replanted.");
+            return Outcome.SUCCESS;
+        }
+        if (!context.mayEdit().test(plan.base)) {
+            context.report().accept("Felled the tree; its spot is outside the land you may plant, so nothing was replanted.");
+            return Outcome.SUCCESS;
         }
         return PlantSaplingAction.plant(context, plan.base, item);
     }
@@ -190,9 +213,22 @@ public final class FellTreeAction implements WorldAction {
         List<BlockPos> logs = new ArrayList<>();
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -SEARCH_HEIGHT, -radius),
                 center.offset(radius, SEARCH_HEIGHT, radius)))
-            if (GatheringSupport.loaded(level, probe) && level.getBlockState(probe).is(BlockTags.LOGS)) logs.add(probe.immutable());
+            if (GatheringSupport.loaded(level, probe) && level.getBlockState(probe).is(BlockTags.LOGS) && context.mayEdit().test(probe))
+                logs.add(probe.immutable());
         logs.sort(java.util.Comparator.comparingDouble(pos -> context.actor().distanceToSqr(pos.getX(), pos.getY(), pos.getZ())));
         return logs.size() > MAX_CANDIDATES ? logs.subList(0, MAX_CANDIDATES) : logs;
+    }
+
+    /** Trees remembered as out of reach; a short list, so the citizen tries the next tree instead of the same one forever. */
+    private static final int MAX_UNREACHABLE = 16;
+
+    private static boolean unreachable(CitizenState citizen, BlockPos base) {
+        return citizen.unreachableTrees != null && citizen.unreachableTrees.contains(base.asLong());
+    }
+
+    private static void rememberUnreachable(CitizenState citizen, BlockPos base) {
+        if (citizen.unreachableTrees == null || citizen.unreachableTrees.size() >= MAX_UNREACHABLE) citizen.unreachableTrees = new java.util.HashSet<>();
+        citizen.unreachableTrees.add(base.asLong());
     }
 
     private static boolean isLog(ServerLevel level, BlockPos pos, Block log) {

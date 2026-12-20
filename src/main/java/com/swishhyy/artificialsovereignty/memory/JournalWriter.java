@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.memory;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.concurrent.ExecutionException;
@@ -50,6 +51,20 @@ public final class JournalWriter {
             }
         });
         return true;
+    }
+
+    /** Queues a whole-file rewrite (a memory snapshot) after any lines already queued. Written via a temporary file. */
+    public void write(Path file, String text) {
+        executor.execute(() -> {
+            try {
+                Files.createDirectories(file.getParent());
+                Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+                Files.writeString(temporary, text, java.nio.charset.StandardCharsets.UTF_8);
+                Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException | RuntimeException failure) {
+                onFailure.accept(failure);
+            }
+        });
     }
 
     /** Blocks until every queued line has been written; call before the world closes. */

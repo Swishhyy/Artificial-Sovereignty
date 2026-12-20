@@ -282,12 +282,12 @@ try:
     settle(40, rival_told, 3)
     check("military: the rival King is told of the declaration", prompt_since(mark, "test-rival", "war declared on us by"))
 
-    # 8. A malformed wave-2 decision (bad identity color) is rejected whole: no contract, peace or objective applied.
+    # 8. A malformed wave-2 decision (a kingdom name with formatting codes) is rejected whole: no contract, peace or objective applied.
     before = failures()
     phase.update(name="malformed", decision={"objective": "should-not-apply",
         "contracts": {"post": [{"id": "bad_c", "description": "partial", "deliver": {"wheat": 1}, "reward": {"bread": 1}, "expiresDay": 100000, "maxCompletions": 1}]},
         "military": {"war": {"peace": ["rival"]}},
-        "identity": {"name": "X", "colors": {"primary": "not-a-colour", "secondary": "#000000"}}})
+        "identity": {"name": "\u00a7cX"}})
     def rejected():
         if "malformed" not in served: command("sovereignty review")
         return failures() >= before + 1
@@ -332,7 +332,7 @@ try:
           and military.get("squads", {}).get("north", {}).get("members") == [worker]
           and mid["government"]["relationships"].get("king:rival") == "hostile", military)
     sites = ((mid.get("construction") or {}).get("storage") or {}).get("sites", {})
-    check("logistics: saved storage counts match the real chests", set(sites) == {"src", "dst"}
+    check("logistics: saved storage counts match the real chests", set(sites) - {"stores"} == {"src", "dst"}
           and 16 in sites["src"].get("counts", {}).values() and 4 in sites["dst"].get("counts", {}).values(), sites)
     board = ((mid.get("contracts") or {}).get("contracts") or {})
     check("players: saved contract", "smoke_c" in board and "bad_c" not in board and board["smoke_c"].get("completions") == 0, board)

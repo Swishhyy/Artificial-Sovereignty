@@ -133,8 +133,17 @@ try:
 
     # The idle citizen would run settle_in and chop the test tree too; give it a job that only waits.
     hold_worker = re.search(r"^([0-9a-f-]{36}) ", command("sovereignty inspect smoke"), re.M).group(1)
-    serve("hold", {"objective": "wave1-hold", "behavior": HOLD, "assignments": {hold_worker: "hold"}}, "wave1-hold")
+    # The King holds still too, so the fixtures built around it stay within its reach.
+    serve("hold", {"objective": "wave1-hold", "behavior": HOLD, "assignments": {hold_worker: "hold"}, "kingBehavior": "hold"}, "wave1-hold")
     wait_for("citizen holding", 30, lambda: re.search(hold_worker + r" \S+ template=hold ", command("sovereignty inspect smoke")))
+    # A path the old routine started can still be walked out after the switch; wait until the King stands still.
+    settled = []
+    def standing():
+        settled.append(king_pos())
+        return len(settled) > 2 and settled[-1] == settled[-2] == settled[-3]
+    wait_for("King standing still", 60, standing, 1)
+    kx, ky, kz = settled[-1]
+    print("King holding at", kx, ky, kz)
     # 1-3. Gathering, workstation and livestock fixtures around the King, inside its claim.
     tree = [(kx - 4, ky + dy, kz - 4) for dy in range(4)]
     for action in ["kill @e[type=minecraft:cow]", "kill @e[type=minecraft:sheep]", "kill @e[type=minecraft:item]",
@@ -229,7 +238,9 @@ try:
     smoke = saved()["smoke"]
     rival = saved()["rival"]
     assert smoke["objective"] == "wave1-composite"
-    journal = [json.loads(line) for line in (run / "world/data/as-events/smoke.jsonl").read_text().splitlines() if line.strip()]
+    # Memory is Markdown day files: "- <time> day <n> [<category>] <summary>".
+    journal = [{"category": match.group(1)} for day in sorted((run / "world/data/artificial-sovereignty/memory/smoke/short-term").glob("day-*.md"))
+               for match in [re.match(r"- \S+ day -?\d+ \[([a-z0-9_]+)] ", line) for line in day.read_text().splitlines()] if match]
     rejections = [event for event in journal if event["category"] == "decision_rejected"]
     assert len(rejections) == 1, rejections
     assert "gather" not in smoke["templates"] and "journey" in smoke["templates"]

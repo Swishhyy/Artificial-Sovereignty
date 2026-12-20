@@ -220,12 +220,26 @@ public final class KingDecision {
                 notes.add("adopt (a list of names was read as each with its default values)");
             }
         }
+        tidyProjects(decision, notes);
         JsonElement queries = decision.get("knowledge");
         if (queries != null && queries.isJsonArray() && queries.getAsJsonArray().size() > MAX_KNOWLEDGE_QUERIES) {
             var kept = new com.google.gson.JsonArray();
             for (int i = 0; i < MAX_KNOWLEDGE_QUERIES; i++) kept.add(queries.getAsJsonArray().get(i));
             decision.add("knowledge", kept);
             notes.add("knowledge (kept the first " + MAX_KNOWLEDGE_QUERIES + " queries; ask the rest next review)");
+        }
+        if (decision.get("government") instanceof JsonObject gov && gov.get("laws") instanceof JsonObject laws) {
+            JsonObject renamed = new JsonObject();
+            boolean changed = false;
+            for (var entry : laws.entrySet()) {
+                String id = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
+                changed |= !id.equals(entry.getKey());
+                renamed.add(id, entry.getValue());
+            }
+            if (changed) {
+                gov.add("laws", renamed);
+                notes.add("government.laws (names lower-cased to ids)");
+            }
         }
         // Place and field names are lower-case ids; "Hearthmere Wheat" means hearthmere_wheat.
         for (String field : List.of("fields", "places")) {
@@ -274,7 +288,10 @@ public final class KingDecision {
             fixed.add("secondary", colors.getAsJsonArray().get(1));
         } else if (colors.isJsonObject()) {
             fixed = colors.getAsJsonObject().deepCopy();
-        } else return;
+        } else {
+            dropColors(identity, notes);
+            return;
+        }
         boolean changed = colors.isJsonArray();
         for (String key : List.of("primary", "secondary")) {
             JsonElement value = fixed.get(key);
@@ -285,9 +302,50 @@ public final class KingDecision {
                 changed = true;
             }
         }
+        for (String key : List.of("primary", "secondary")) {
+            JsonElement value = fixed.get(key);
+            // A colour the game cannot read (say "gold") costs the colours, not the whole decision.
+            if (value != null && !(value.isJsonPrimitive() && value.getAsString().matches("#[0-9A-Fa-f]{6}"))) {
+                dropColors(identity, notes);
+                return;
+            }
+        }
         if (changed) {
             identity.add("colors", fixed);
             notes.add("identity.colors (read as " + fixed + ")");
+        }
+    }
+
+    private static void dropColors(JsonObject identity, com.google.gson.JsonArray notes) {
+        identity.remove("colors");
+        notes.add("identity.colors (dropped: use {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"} or dye names such as red)");
+    }
+
+    /** A single project instead of a list, extra keys and punctuation in a purpose would each throw the whole plan away. */
+    private static void tidyProjects(JsonObject decision, com.google.gson.JsonArray notes) {
+        if (!(decision.get("projects") instanceof JsonObject projects)) return;
+        if (projects.get("create") instanceof JsonObject single) {
+            var list = new com.google.gson.JsonArray();
+            list.add(single);
+            projects.add("create", list);
+            notes.add("projects.create (one project was read as a list of one)");
+        }
+        if (!(projects.get("create") instanceof com.google.gson.JsonArray creates)) return;
+        for (JsonElement element : creates) {
+            if (!(element instanceof JsonObject create)) continue;
+            for (String key : List.copyOf(create.keySet())) {
+                if (com.swishhyy.artificialsovereignty.construction.ProjectsField.CREATE_KEYS.contains(key)) continue;
+                create.remove(key);
+                notes.add("projects.create." + key + " (ignored: not a project setting)");
+            }
+            if (create.get("purpose") instanceof JsonElement purpose && purpose.isJsonPrimitive()) {
+                String raw = purpose.getAsString(), clean = raw.replaceAll("[^a-zA-Z0-9 _-]", " ").replaceAll(" +", " ").strip();
+                if (clean.length() > 32) clean = clean.substring(0, 32).strip();
+                if (!clean.equals(raw) && !clean.isEmpty()) {
+                    create.addProperty("purpose", clean);
+                    notes.add("projects.create.purpose (read as \"" + clean + "\")");
+                }
+            }
         }
     }
 

@@ -62,6 +62,20 @@ Each simulated chunk costs server time like a chunk near a player. For many citi
 
 `detailedMegabytes` (100, 8–4096) caps each kingdom's detailed event journal on disk. When it is full, the oldest days are folded into permanent one-line daily summaries (counts per kind of event plus the notable events word for word) before the detail is deleted. `recall` searches the summaries and all the remaining detail. See [MEMORY.md](MEMORY.md).
 
+## Discord feed (`discord.json`)
+
+Optional. Paste a webhook URL from a private Discord channel (Channel settings → Integrations → Webhooks → New Webhook → Copy Webhook URL), then run `/sovereignty reload` or restart:
+
+```json
+{ "webhookUrl": "https://discord.com/api/webhooks/<id>/<token>", "mutedCategories": [] }
+```
+
+- **Posted:** important events (deaths, succession, wars, treaties, starvation, recruitment, new recipes and other notable events), the King's chat replies and new objectives, players speaking to a King (`player_speech`), and errors: rejected or failed decisions, provider errors, stuck citizens, stalled jobs, quarantined jobs and state recovery. Routine noise (observations, action failures, damage) is not posted.
+- **Muting:** add a category to `mutedCategories` to stop it, for example `["recruitment", "king_message"]`. Category names are the ones in brackets in the memory files.
+- **Batching:** lines are batched into one message every 3 seconds and follow Discord's rate limits. If Discord is unreachable, at most 300 lines wait; older ones are dropped and counted.
+- **Privacy:** player chat and the model's words are sent to Discord. Nobody is pinged, whatever a King or player writes.
+- **Server-only:** the URL is a secret. It is never sent to game clients, is not in the in-game settings editor and is never logged. Only Discord webhook URLs are accepted. An invalid file is reported in the log and turns the feed off; the mod keeps running.
+
 ## Retaliation (`retaliation.json`)
 
 `huntPlayer`, `seizeFromContainer`, `harmPet` and `entomb` (all true) switch the four retaliation actions on or off one by one. `maxPerPlayerPerDay` (1, 0–20) is how many completed retaliations (a pet killed, a player walled in, a container seized) one kingdom may carry out against one player per game day. `respawnGraceSeconds` (60) leaves a freshly respawned player alone. Nothing is ever done to an offline player. The server's `allowPlayerHostility`, protected areas, other kingdoms' claims and creative or spectator mode always win. See [GOVERNMENT.md](GOVERNMENT.md).
@@ -165,6 +179,8 @@ Each override replaces single-value fields of `succession.json` or `players.json
 ## Dimension permissions (`world-access.json`)
 
 `allowedDimensions` lists the dimensions (namespaced IDs such as `minecraft:the_nether`) where Kingdoms may edit blocks and send citizens through portals. An empty list (the default) allows every dimension. Operators can change it with `/sovereignty dimension allow|deny <id>` or `/sovereignty dimension all`, or from the panel. Allowing one dimension while all are allowed restricts Kingdoms to the listed ones.
+
+`wildernessTrees` (default `true`) lets citizens fell trees, logs and leaves on land no kingdom claims, the way a player could. Protected areas and other kingdoms' claims still forbid it. Set it to `false` if citizens should only cut trees inside their own claim; on a shared server, add `protectedAreas` around player builds made of logs.
 
 ## Example configurations
 

@@ -46,7 +46,8 @@ class IdentityAppearanceTest {
     @Test void identityIsAcceptedAsADecisionField() {
         assertDoesNotThrow(() -> KingDecision.parse("{\"identity\":" + VALID + "}"));
         assertDoesNotThrow(() -> KingDecision.parse("{\"identity\":{\"name\":\"x\"}}"), "a rename keeps the current colours");
-        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("{\"identity\":{\"name\":\"x\",\"colors\":\"red\"}}"));
+        var kept = KingDecision.parse("{\"identity\":{\"name\":\"x\",\"colors\":\"red\"}}");
+        assertFalse(kept.getAsJsonObject("identity").has("colors"), "unreadable colours are dropped, the rename is kept");
     }
 
     @Test void invalidIdentitiesAreRejectedWithReasons() {

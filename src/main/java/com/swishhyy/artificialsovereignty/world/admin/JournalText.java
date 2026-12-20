@@ -12,6 +12,8 @@ public final class JournalText {
         Map.entry("decision_rejected", "Rejected"),
         Map.entry("decision_correction", "Asked to fix"),
         Map.entry("decision_note", "Adjusted"),
+        Map.entry("stuck", "Stuck"),
+        Map.entry("job_stalled", "Job stalled"),
         Map.entry("decision_rolled_back", "Undone"),
         Map.entry("llm_error", "Model error"),
         Map.entry("spawn", "Arrived"),

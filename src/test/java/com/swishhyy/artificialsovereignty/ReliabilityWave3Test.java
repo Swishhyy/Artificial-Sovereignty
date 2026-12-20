@@ -178,33 +178,57 @@ class ReliabilityWave3Test {
         assertEquals(0, writer.dropped());
     }
 
-    @Test void journalRotatesAndRecallStillReadsAcrossTheRotation(@TempDir Path directory) throws Exception {
-        var journal = new EventJournal(directory, "king_1", 2_000, 8_000);
-        for (int i = 0; i < 200; i++) journal.append(EventJournal.line(java.time.Instant.EPOCH, "king_1", i, "c", "event " + i));
-        assertTrue(Files.exists(directory.resolve("king_1.1.jsonl")));
-        assertTrue(Files.exists(directory.resolve("king_1.3.jsonl")));
-        assertFalse(Files.exists(directory.resolve("king_1.4.jsonl")), "an 8 000-byte cap keeps three rotated segments");
-        assertTrue(Files.exists(directory.resolve("king_1.days.jsonl")), "dropped segments become daily summaries");
-        // Day 0 aged out of the detailed journal but is still found through its summary; a recent day in detail.
+    @Test void memoryKeepsDayFilesUnderTheCapAndFoldsOldDaysIntoSummaries(@TempDir Path directory) throws Exception {
+        var journal = new EventJournal(directory, "king_1", 8_000);
+        for (int i = 0; i < 200; i++) journal.append(EventJournal.line(java.time.Instant.EPOCH, "king_1", i / 10, "observation", "event " + i));
+        var shortTerm = directory.resolve("king_1/short-term");
+        assertTrue(Files.exists(shortTerm.resolve("day-0019.md")), "one Markdown file per day");
+        assertFalse(Files.exists(shortTerm.resolve("day-0000.md")), "the oldest days are cleared past the cap");
+        long total = 0;
+        try (var files = Files.list(shortTerm)) { for (Path file : files.toList()) total += Files.size(file); }
+        assertTrue(total <= 8_000 + 1_000, "short-term memory stays near its cap: " + total);
+        assertTrue(Files.readString(directory.resolve("king_1/long-term/day-summaries.md")).contains("- Day 0: 10 events: observation=10"));
+        // Day 0 is only in the summaries now, a recent day in detail.
         var oldDay = journal.search(com.swishhyy.artificialsovereignty.memory.RecallQuery.parse(
             com.google.gson.JsonParser.parseString("{\"query\":\"event\",\"toDay\":0}")), null);
         assertEquals("day_summary", oldDay.events().getFirst().category(), oldDay.toString());
         var recent = journal.search(com.swishhyy.artificialsovereignty.memory.RecallQuery.parse(
             com.google.gson.JsonParser.parseString("{\"query\":\"event 199\"}")), null);
         assertEquals(1, recent.events().size(), recent.toString());
-        assertTrue(Files.size(directory.resolve("king_1.jsonl")) <= 2_200);
-
-        // Just after a rotation the current file is tiny; the tail fills up from the newest rotated segment.
-        var rotated = directory.resolve("fresh");
-        var fresh = new EventJournal(rotated, "king_1", 2_000, 8_000);
-        for (int i = 0; i < 30; i++) fresh.append(EventJournal.line(java.time.Instant.EPOCH, "king_1", i, "c", "event " + i));
-        var tail = new EventJournal(rotated, "king_1").tail(1_500);
-        assertTrue(tail.events().size() > 5, tail.toString());
-        assertEquals("event 29", tail.events().getLast().summary());
-        assertEquals(0, tail.unreadable(), "the partial first line of the rotated segment is skipped, not miscounted");
+        var tail = journal.tail(1_500);
+        assertEquals("event 199", tail.events().getLast().summary());
         assertTrue(tail.truncated());
         int first = Integer.parseInt(tail.events().getFirst().summary().substring("event ".length()));
         for (int i = 0; i < tail.events().size(); i++) assertEquals("event " + (first + i), tail.events().get(i).summary());
+    }
+
+    @Test void importantEventsAreAlsoKeptInLongTermFiles(@TempDir Path directory) throws Exception {
+        var journal = new EventJournal(directory, "king_1");
+        journal.append("king_1", 3, "king_death", "the King fell");
+        journal.append("king_1", 3, "founding", "claim founded");
+        journal.append("king_1", 3, "recruitment", "recruited Ulia");
+        journal.append("king_1", 3, "observation", "saw a cow");
+        journal.append("king_1", 3, "decision_note", "shape adjusted");
+        String history = Files.readString(directory.resolve("king_1/long-term/history.md"));
+        String misc = Files.readString(directory.resolve("king_1/long-term/misc.md"));
+        assertTrue(history.contains("[king_death] the King fell") && history.contains("[founding] claim founded"), history);
+        assertTrue(misc.contains("[recruitment] recruited Ulia") && !misc.contains("cow") && !misc.contains("shape adjusted"), misc);
+        assertTrue(Files.readString(directory.resolve("king_1/short-term/day-0003.md")).contains("saw a cow"));
+    }
+
+    @Test void oldJsonJournalsAreConvertedOnceAndKeptAsBackup(@TempDir Path data) throws Exception {
+        var old = Files.createDirectories(data.resolve("as-events"));
+        Files.writeString(old.resolve("king_1.1.jsonl"), "{\"timestamp\":\"2026-01-01T00:00:00Z\",\"kingId\":\"king_1\",\"day\":1,\"category\":\"recruitment\",\"summary\":\"older\"}\n");
+        Files.writeString(old.resolve("king_1.jsonl"), "{\"timestamp\":\"2026-01-02T00:00:00Z\",\"kingId\":\"king_1\",\"day\":2,\"category\":\"founding\",\"summary\":\"newer\"}\ntorn{");
+        Files.writeString(old.resolve("king_1.days.jsonl"), "{\"day\":0,\"events\":3,\"counts\":{\"spawn\":3},\"notable\":[\"spawn: hello\"]}\n");
+        String result = com.swishhyy.artificialsovereignty.memory.MemoryMigration.convert(data);
+        assertTrue(result.contains("Converted 3"), result);
+        assertFalse(Files.exists(old));
+        assertTrue(Files.exists(data.resolve("as-events-backup/king_1.jsonl")), "the old journals are kept");
+        var events = new EventJournal(data.resolve(EventJournal.DIRECTORY), "king_1").tail(1 << 20).events();
+        assertEquals(List.of("older", "newer"), events.stream().map(EventJournal.Event::summary).toList());
+        assertTrue(Files.readString(data.resolve(EventJournal.DIRECTORY).resolve("king_1/long-term/day-summaries.md")).contains("- Day 0: 3 events: spawn=3; spawn: hello"));
+        assertNull(com.swishhyy.artificialsovereignty.memory.MemoryMigration.convert(data), "runs once");
     }
 
     // --- Diagnostics -------------------------------------------------------------------------

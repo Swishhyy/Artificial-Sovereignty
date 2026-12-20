@@ -21,7 +21,8 @@ public final class SmithAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> arguments) {
         if (!arguments.containsKey("base")) throw new IllegalArgumentException("Missing base item");
-        if (!Workstations.nearby(context, Blocks.SMITHING_TABLE)) return Outcome.FAILURE;
+        Outcome station = Workstations.reach(context, Blocks.SMITHING_TABLE);
+        if (station != Outcome.SUCCESS) return station;
         SimpleContainer inventory = context.actor().getInventory();
         SimpleContainer remaining = CarriedStacks.copy(inventory);
         List<CarriedStacks.Take> takes = new ArrayList<>();

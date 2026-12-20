@@ -112,7 +112,7 @@ final class AdminCommands {
                 return 0;
             }
         }
-        return saveAccess(game, source, new WorldAccessSettings(allowed));
+        return saveAccess(game, source, new WorldAccessSettings(allowed, com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().wildernessTrees()));
     }
 
     private static int saveAccess(SovereigntyGame game, CommandSourceStack source, WorldAccessSettings access) {

@@ -143,6 +143,14 @@ public final class KingdomState {
     /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
     /** The King's own permanent record of friends, enemies and debts; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.knowledge.RecipeBook recipeBook;
+
+    /** Permanent crafting memory; older saves have none. */
+    public com.swishhyy.artificialsovereignty.knowledge.RecipeBook recipeBook() {
+        if (recipeBook == null) recipeBook = new com.swishhyy.artificialsovereignty.knowledge.RecipeBook();
+        return recipeBook;
+    }
+
     public com.swishhyy.artificialsovereignty.memory.Standings standings;
 
     public com.swishhyy.artificialsovereignty.memory.Standings standings() {

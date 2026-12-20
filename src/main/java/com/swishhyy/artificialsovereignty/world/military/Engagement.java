@@ -79,6 +79,7 @@ public final class Engagement {
     public static Outcome strike(ActionContext context, LivingEntity target) {
         Citizen actor = context.actor();
         ServerLevel level = context.level();
+        drawWeapon(actor);
         ItemStack weapon = actor.getMainHandItem();
         AttackRange range = weapon.get(DataComponents.ATTACK_RANGE);
         double reach = range == null ? DEFAULT_REACH : range.effectiveMaxRange(actor);
@@ -214,5 +215,19 @@ public final class Engagement {
                 entity -> entity != actor && entity != target && entity.isAlive() && !context.mayAttack().test(entity)
                     && entity.getBoundingBox().inflate(BYSTANDER_MARGIN).clip(from, to).isPresent())
             .stream().findFirst().orElse(null);
+    }
+
+    /** Like a player, a fighter swaps a tool or empty hand for a weapon it carries before striking. */
+    private static void drawWeapon(Citizen actor) {
+        if (actor.getMainHandItem().has(DataComponents.WEAPON)) return;
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (!inventory.getItem(slot).has(DataComponents.WEAPON)) continue;
+            ItemStack held = actor.getMainHandItem();
+            if (!held.isEmpty() && !inventory.canAddItem(held)) return;
+            actor.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, inventory.removeItem(slot, 1));
+            if (!held.isEmpty()) inventory.addItem(held);
+            return;
+        }
     }
 }

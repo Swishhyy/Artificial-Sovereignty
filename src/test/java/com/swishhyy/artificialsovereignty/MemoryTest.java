@@ -112,25 +112,21 @@ class MemoryTest {
             assertThrows(IllegalArgumentException.class, () -> query(bad), bad);
     }
 
-    @Test void journalTailIsBoundedSkipsPartialAndMalformedLinesAndMergesWithMemory(@TempDir Path directory) throws Exception {
+    @Test void journalTailIsBoundedSkipsNonEventLinesAndMergesWithMemory(@TempDir Path directory) throws Exception {
         var journal = new EventJournal(directory, "king_1");
-        for (int i = 0; i < 2000; i++) journal.append("king_1", i, "citizen_death", "citizen " + i);
-        Files.writeString(directory.resolve("king_1.jsonl"), "not json\n{\"timestamp\":\"2020-01-01T00:00:00Z\",\"category\":\"recruitment\",\"summary\":\"legacy line\"}\n",
+        for (int i = 0; i < 2000; i++) journal.append("king_1", i / 100, "citizen_death", "citizen " + i);
+        Files.writeString(directory.resolve("king_1/short-term/day-0019.md"), "a note someone typed by hand\n",
             StandardCharsets.UTF_8, StandardOpenOption.APPEND);
         var tail = journal.tail(4096);
         assertTrue(tail.truncated());
-        assertEquals(1, tail.unreadable());
-        assertTrue(tail.events().size() < 100);
-        assertEquals("legacy line", tail.events().getLast().summary());
-        assertNull(tail.events().getLast().day());
+        assertTrue(tail.events().size() < 200);
+        assertEquals("citizen 1999", tail.events().getLast().summary());
 
         var memory = new KingdomMemory();
-        memory.record(1999, "citizen_death", "citizen 1999");
+        memory.record(19, "citizen_death", "citizen 1999");
         String all = Recall.answer(query("{\"query\":\"citizen 1999\"}"), memory, tail);
         assertTrue(all.contains("1 matches"), "memory and journal copies are merged: " + all);
-        assertTrue(all.contains("only the most recent journal was searched") && all.contains("1 unreadable"), all);
-        assertTrue(Recall.answer(query("{\"query\":\"legacy\",\"fromDay\":0}"), memory, tail).contains("0 matches"),
-            "lines without a day never match a day filter");
+        assertTrue(all.contains("only the most recent journal was searched"), all);
         assertEquals(new EventJournal.Tail(List.of(), 0, false), new EventJournal(directory, "absent").tail(4096));
     }
 

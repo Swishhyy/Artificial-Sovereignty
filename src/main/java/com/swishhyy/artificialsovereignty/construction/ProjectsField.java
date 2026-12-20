@@ -17,7 +17,7 @@ public final class ProjectsField implements DecisionField {
     public static final Pattern OWNER = Pattern.compile("[a-zA-Z0-9_-]{1,64}");
     private static final Set<String> KEYS = Set.of("create", "cancel", "revise", "extend", "demolish");
     private static final Set<String> DESIGN_KEYS = Set.of("id", "blueprint", "params", "scale", "substitute");
-    private static final Set<String> CREATE_KEYS = Set.of("id", "blueprint", "params", "scale", "substitute", "x", "y", "z",
+    public static final Set<String> CREATE_KEYS = Set.of("id", "blueprint", "params", "scale", "substitute", "x", "y", "z",
         "rotation", "mirror", "storage", "purpose", "owner", "zone", "path");
     private static final Set<String> EXTEND_KEYS = Set.of("id", "blueprint", "params", "scale", "substitute", "x", "y", "z",
         "rotation", "mirror");

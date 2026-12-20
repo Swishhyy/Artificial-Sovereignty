@@ -58,7 +58,7 @@ Kingdom chat lines are short and colored: `[king]` in a color fixed per King ID,
 
 ### Limits
 
-- The journal reads the kingdom's remembered events (at most 96 long-term and 48 recent), not the full append-only journal in `<world>/data/as-events/<king>.jsonl`. Events from old saves without a day are shown with day `?` and are excluded by a day upper bound.
+- The journal reads the kingdom's remembered events (at most 96 long-term and 48 recent), not the full memory folder `<world>/data/artificial-sovereignty/memory/<king>/`. Events from old saves without a day are shown with day `?` and are excluded by a day upper bound.
 - The citizen filter matches the UUID text inside event summaries; events that do not name the citizen are not found.
 - Events on the dashboard are the latest per kingdom, not ranked by importance.
 - A template graph larger than one packet (about 30000 characters) shows the states that fit and says how many are missing.

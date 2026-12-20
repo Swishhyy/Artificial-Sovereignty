@@ -37,7 +37,7 @@ Use `artificial-sovereignty-<version>.jar`, not the `-sources` JAR.
 
 ## Saves and backups
 
-Kingdom state is saved in `<world>/data/artificial-sovereignty.json`, with up to 8 rotating backups next to it. A file that cannot be loaded is kept and the newest loadable backup is used. Event journals are in `<world>/data/as-events/`. Back up the whole world before trying the mod: Kings and citizens really break, place and take blocks and items.
+Kingdom state is saved in `<world>/data/artificial-sovereignty.json`, with up to 8 rotating backups next to it. A file that cannot be loaded is kept and the newest loadable backup is used. Each King's memory (day files and long-term files) is in `<world>/data/artificial-sovereignty/memory/`. Back up the whole world before trying the mod: Kings and citizens really break, place and take blocks and items.
 
 ## What is sent to providers
 

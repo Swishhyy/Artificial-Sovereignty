@@ -54,6 +54,8 @@ final class WorldActions {
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
+    /** The kingdom's crafting memory: a grid that worked before lets craft item=NAME run without one. */
+    com.swishhyy.artificialsovereignty.knowledge.RecipeBook recipes;
     /** Set by a successful chest transfer_items, so the caller can ledger registered storage. */
     BlockPos chestMoved;
     int chestDelta;
@@ -135,21 +137,68 @@ final class WorldActions {
         return actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= distance * distance;
     }
 
+    /** Longest single walk; farther targets are approached in hops of {@value #HOP} blocks over loaded ground. */
+    private static final int MAX_WALK = 64;
+    private static final int HOP = 40;
+    private static final int SHORT_HOP = 16;
+
+    /** Starts walking to the surface {@code distance} blocks toward the target; false when no path leads there. */
+    private boolean stretchToward(BlockPos pos, int distance) {
+        double dx = pos.getX() - actor.getX(), dz = pos.getZ() - actor.getZ(), length = Math.hypot(dx, dz);
+        if (length < 1) return false;
+        double step = Math.min(distance, length);
+        int x = (int) Math.floor(actor.getX() + dx / length * step), z = (int) Math.floor(actor.getZ() + dz / length * step);
+        BlockPos hop = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+        return loaded(hop) && actor.getNavigation().moveTo(hop.getX() + .5, hop.getY(), hop.getZ() + .5, 0.9);
+    }
+
     private Outcome navigate(BlockPos pos, double range) {
-        if (!loaded(pos) || !near(pos, 64)) return Outcome.FAILURE;
+        double distance = Math.sqrt(actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
+        boolean sameWalk = citizen.walkTarget == pos.asLong();
+        if (citizen.walkTarget != pos.asLong()) {
+            citizen.walkTarget = pos.asLong();
+            citizen.walkClosest = distance;
+        } else if (distance < citizen.walkClosest - 1) {
+            citizen.walkClosest = distance;
+            citizen.progressTick = citizen.actionTicks; // still closing in: not stuck
+        }
+        if (!loaded(pos)) {
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is not loaded.");
+            return Outcome.FAILURE;
+        }
+        if (!near(pos, MAX_WALK)) {
+            // Like a player walking home from afar: head toward it one stretch at a time.
+            if (stretchToward(pos, HOP)) return Outcome.RUNNING;
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (int) distance
+                + " blocks away and no path leads that way; use travel.");
+            return Outcome.FAILURE;
+        }
         if (near(pos, range)) return Outcome.SUCCESS;
-        return actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)
-            ? Outcome.RUNNING : Outcome.FAILURE;
+        if (sameWalk && actor.getNavigation().isInProgress()) return Outcome.RUNNING; // keep walking the path (or stretch) already found
+        if (actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)) return Outcome.RUNNING;
+        // Path searches reach about 48 blocks; a farther or winding target is approached in shorter stretches.
+        if (!near(pos, SHORT_HOP) && (stretchToward(pos, HOP) || stretchToward(pos, SHORT_HOP))) return Outcome.RUNNING;
+        report.accept("No walkable path to " + pos.toShortString() + " from " + actor.blockPosition().toShortString() + ".");
+        return Outcome.FAILURE;
     }
 
     private Outcome find(Map<String, String> args) {
-        Block target = block(args.get("block"));
+        String wanted = args.get("block");
+        // "#logs" style names any block of a tag, so a King asking for wood is not stuck on one kind of tree.
+        java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> matches;
+        if (wanted != null && wanted.startsWith("#")) {
+            var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id(wanted.substring(1)));
+            matches = state -> state.is(tag);
+        } else {
+            Block target = block(wanted);
+            matches = state -> state.is(target);
+        }
         int radius = number(args, "radius", 8, 1, 16);
         BlockPos center = actor.blockPosition();
         BlockPos closest = null;
         double best = Double.MAX_VALUE;
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -4, -radius), center.offset(radius, 4, radius))) {
-            if (!loaded(probe) || !level.getBlockState(probe).is(target)) continue;
+            if (!loaded(probe) || !matches.test(level.getBlockState(probe))) continue;
             if ("true".equals(args.get("mature")) && !com.swishhyy.artificialsovereignty.world.farming.Ripeness.mature(level, probe)) continue;
             double distance = actor.distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
             if (distance < best) {
@@ -158,6 +207,9 @@ final class WorldActions {
             }
         }
         citizen.targetBlock = closest == null ? null : closest.asLong();
+        if (closest == null) report.accept("find_block found no " + wanted + ("true".equals(args.get("mature")) ? " ready to harvest" : "")
+            + " within " + radius + " blocks of " + center.toShortString() + (wanted != null && wanted.endsWith("_log")
+                ? "; block=#logs finds any kind of log, and travel nearest=forest walks to remembered woods" : "") + ".");
         return closest == null ? Outcome.FAILURE : Outcome.SUCCESS;
     }
 
@@ -221,9 +273,16 @@ final class WorldActions {
 
     private Outcome harvest(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("harvest: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) return Outcome.FAILURE;
+        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) {
+            report.accept("harvest: " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " at " + pos.toShortString()
+                + (state.getBlock() instanceof CropBlock ? " is not ripe yet" : " is not a crop") + "; find_block with mature=true finds a ripe one.");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         var drops = Block.getDrops(state, level, pos, null, actor, actor.getMainHandItem());
@@ -234,9 +293,15 @@ final class WorldActions {
             case "minecraft:beetroots" -> Items.BEETROOT_SEEDS;
             default -> null;
         };
-        if (seed == null) return Outcome.FAILURE;
+        if (seed == null) {
+            report.accept("harvest: " + BuiltInRegistries.BLOCK.getKey(crop) + " is not a replantable field crop; fell_tree, mine_block or another action gathers it.");
+            return Outcome.FAILURE;
+        }
         var replant = drops.stream().filter(s -> s.is(seed) && !s.isEmpty()).findFirst();
-        if (replant.isEmpty() || !level.setBlock(pos, crop.defaultBlockState(), 3)) return Outcome.FAILURE;
+        if (replant.isEmpty() || !level.setBlock(pos, crop.defaultBlockState(), 3)) {
+            report.accept("harvest: the crop at " + pos.toShortString() + " gave no seed to replant.");
+            return Outcome.FAILURE;
+        }
         replant.get().shrink(1);
         for (ItemStack stack : drops) {
             if (stack.isEmpty()) continue;
@@ -248,13 +313,33 @@ final class WorldActions {
 
     private Outcome mine(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("mine_block: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         var state = level.getBlockState(pos);
-        if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) return Outcome.FAILURE;
-        if (args.containsKey("block") && !state.is(block(args.get("block")))) return Outcome.FAILURE;
-        if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) return Outcome.FAILURE;
+        String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) {
+            report.accept("mine_block: " + name + " at " + pos.toShortString() + (state.isAir() ? " is already gone." : " cannot be mined this way."));
+            return Outcome.FAILURE;
+        }
+        if (args.containsKey("block") && !state.is(block(args.get("block")))) {
+            report.accept("mine_block: " + pos.toShortString() + " holds " + name + ", not " + args.get("block") + ".");
+            return Outcome.FAILURE;
+        }
+        holdBestFor(state);
+        if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) {
+            report.accept("mine_block: " + name + " drops nothing without the right tool, and none is carried; ask knowledge about " + name + ".");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
+        if (pos.equals(actor.blockPosition().below()) && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()
+                && level.getBlockState(pos.below(2)).getCollisionShape(level, pos.below(2)).isEmpty()
+                && level.getBlockState(pos.below(3)).getCollisionShape(level, pos.below(3)).isEmpty()) {
+            report.accept("mine_block refused: the worker stands on " + pos.toShortString() + " over a drop.");
+            return Outcome.FAILURE;
+        }
         String hazard = com.swishhyy.artificialsovereignty.world.mining.MiningHazards.singleBlock(level, pos, actor.blockPosition());
         if (hazard != null) {
             report.accept("mine_block refused: " + hazard + ".");
@@ -352,12 +437,22 @@ final class WorldActions {
         if (args.containsKey("grid")) return craftGrid(args);
         String name = id(args.get("item")).getPath();
         var recipe = SurvivalRecipes.RECIPES.get(name);
-        if (recipe == null) return Outcome.FAILURE;
+        if (recipe == null) {
+            String[] remembered = recipes == null ? null : recipes.grid(name);
+            if (remembered != null) {
+                Map<String, String> fromMemory = new HashMap<>(args);
+                fromMemory.put("grid", remembered[0]);
+                fromMemory.put("size", remembered[1]);
+                fromMemory.put("item", name);
+                return craftGrid(fromMemory);
+            }
+            report.accept("craft: no simple recipe for " + name + " and none remembered; use grid=... with the real crafting pattern"
+                + " once (it is then remembered), or ask knowledge about " + name + ".");
+            return Outcome.FAILURE;
+        }
         if (recipe.table()) {
-            boolean table = false;
-            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
-                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
-            if (!table) return Outcome.FAILURE;
+            Outcome table = atCraftingTable();
+            if (table != Outcome.SUCCESS) return table;
         }
         Map<Item, Integer> inputs = new HashMap<>();
         for (var ingredient : recipe.inputs().entrySet()) inputs.merge(item(ingredient.getKey()), ingredient.getValue(), Integer::sum);
@@ -372,12 +467,24 @@ final class WorldActions {
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
         if (size == 3) {
-            boolean table = false;
-            for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-3,-2,-3), actor.blockPosition().offset(3,2,3)))
-                if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
-            if (!table) return Outcome.FAILURE;
+            Outcome table = atCraftingTable();
+            if (table != Outcome.SUCCESS) return table;
         }
         return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
+    }
+
+    /** Like a player, 3x3 recipes need a crafting table: stand at one, walk to one nearby, or fail saying so. */
+    private Outcome atCraftingTable() {
+        BlockPos nearest = null;
+        int reach = com.swishhyy.artificialsovereignty.world.crafting.WorkstationReach.WALK;
+        for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-reach, -4, -reach), actor.blockPosition().offset(reach, 4, reach)))
+            if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)
+                && (nearest == null || p.distSqr(actor.blockPosition()) < nearest.distSqr(actor.blockPosition()))) nearest = p.immutable();
+        if (nearest == null) {
+            report.accept("craft: this recipe needs a crafting_table within " + reach + " blocks, as for a player; craft one from 4 planks and place it with place_block.");
+            return Outcome.FAILURE;
+        }
+        return navigate(nearest, 3);
     }
 
     private Outcome furnace(Map<String, String> args) {
@@ -426,14 +533,53 @@ final class WorldActions {
 
     private Outcome equip(Map<String, String> args) {
         Item item = item(args.get("item"));
-        if (!actor.getMainHandItem().isEmpty()) return Outcome.FAILURE;
+        if (actor.getMainHandItem().is(item)) return Outcome.SUCCESS;
         var inventory = actor.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (!inventory.getItem(slot).is(item)) continue;
-            actor.setItemSlot(EquipmentSlot.MAINHAND, inventory.removeItem(slot, 1));
-            return Outcome.SUCCESS;
-        }
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).is(item)) return hold(slot) ? Outcome.SUCCESS : Outcome.FAILURE;
+        report.accept("equip: carries no " + BuiltInRegistries.ITEM.getKey(item) + "; craft one or take it from storage first.");
         return Outcome.FAILURE;
+    }
+
+    /** Takes one item from the slot into the main hand; like a player, whatever was held goes back into the inventory. */
+    private boolean hold(int slot) {
+        var inventory = actor.getInventory();
+        ItemStack held = actor.getMainHandItem();
+        ItemStack taken = inventory.removeItem(slot, 1);
+        if (!held.isEmpty() && !inventory.canAddItem(held)) {
+            inventory.addItem(taken);
+            report.accept("No room in the inventory for the held " + BuiltInRegistries.ITEM.getKey(held.getItem()) + ".");
+            return false;
+        }
+        actor.setItemSlot(EquipmentSlot.MAINHAND, taken);
+        if (!held.isEmpty()) inventory.addItem(held);
+        return true;
+    }
+
+    /** Like a player, takes the carried item that breaks this block fastest into the hand, if it beats what is held. */
+    private void holdBestFor(net.minecraft.world.level.block.state.BlockState state) {
+        var inventory = actor.getInventory();
+        float best = actor.getMainHandItem().getDestroySpeed(state);
+        int slot = -1;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            float speed = inventory.getItem(i).getDestroySpeed(state);
+            boolean needed = state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)
+                && inventory.getItem(i).isCorrectToolForDrops(state);
+            if (speed > best || slot < 0 && needed) {
+                best = speed;
+                slot = i;
+            }
+        }
+        if (slot >= 0) hold(slot);
+    }
+
+    /** True when a hoe is in hand, taking a carried one into the hand first if needed. */
+    private boolean holdHoe() {
+        if (actor.getMainHandItem().is(net.minecraft.tags.ItemTags.HOES)) return true;
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).is(net.minecraft.tags.ItemTags.HOES)) return hold(slot);
+        return false;
     }
 
     private Outcome build(Map<String, String> args) {
@@ -483,11 +629,20 @@ final class WorldActions {
     }
 
     private Outcome sleep() {
-        if (citizen.bed == null || (citizen.bedDimension != null
-            && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
+        if (citizen.bed == null) {
+            report.accept("sleep: no bed is assigned to this citizen.");
+            return Outcome.FAILURE;
+        }
+        if (citizen.bedDimension != null && !level.dimension().identifier().toString().equals(citizen.bedDimension)) {
+            report.accept("sleep: the bed is in another dimension.");
+            return Outcome.FAILURE;
+        }
         BlockPos pos = BlockPos.of(Long.parseLong(citizen.bed));
-        if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) return Outcome.FAILURE;
-        Outcome approach = navigate(pos, 2);
+        if (!loaded(pos) || !(level.getBlockState(pos).getBlock() instanceof BedBlock)) {
+            report.accept("sleep: the bed at " + pos.toShortString() + (loaded(pos) ? " is gone." : " is in an unloaded area."));
+            return Outcome.FAILURE;
+        }
+        Outcome approach = navigate(pos, 2); // navigate says why it cannot reach the bed
         if (approach != Outcome.SUCCESS) return approach;
         var state = level.getBlockState(pos);
         BlockPos head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(state.getValue(BedBlock.FACING));
@@ -497,17 +652,45 @@ final class WorldActions {
             citizen.lastSleptDay = level.getServer().overworld().getGameTime() / 24000L;
             return Outcome.SUCCESS;
         }
-        return actor.startSleeping(head) ? Outcome.RUNNING : Outcome.FAILURE;
+        if (actor.startSleeping(head)) return Outcome.RUNNING;
+        report.accept("sleep: could not lie down in the bed at " + head.toShortString() + " (occupied or blocked).");
+        return Outcome.FAILURE;
     }
 
     private Outcome interact(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("interact: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         String operation = args.get("operation");
         if ("till".equals(operation)) {
-            if (!level.getBlockState(pos.above()).isAir() || !(level.getBlockState(pos).is(Blocks.DIRT) || level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) || !BuiltInRegistries.ITEM.getKey(actor.getMainHandItem().getItem()).getPath().endsWith("_hoe")) return Outcome.FAILURE;
+            // Pointing at the air, grass or flower on top of the soil means the soil under it, as for a player.
+            if (level.getBlockState(pos).canBeReplaced() && mayEdit.test(pos.below())
+                && (level.getBlockState(pos.below()).is(Blocks.DIRT) || level.getBlockState(pos.below()).is(Blocks.GRASS_BLOCK)
+                    || level.getBlockState(pos.below()).is(Blocks.DIRT_PATH))) pos = pos.below();
+            var ground = level.getBlockState(pos);
+            if (!(ground.is(Blocks.DIRT) || ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT_PATH))) {
+                report.accept("till: " + BuiltInRegistries.BLOCK.getKey(ground.getBlock()) + " at " + pos.toShortString()
+                    + " cannot be tilled; only dirt, grass_block or dirt_path.");
+                return Outcome.FAILURE;
+            }
+            BlockPos above = pos.above();
+            var cover = level.getBlockState(above);
+            // Like a player, knock away grass or flowers on the block first; anything else must be cleared deliberately.
+            if (!cover.isAir() && cover.canBeReplaced() && cover.getFluidState().isEmpty() && mayEdit.test(above))
+                level.destroyBlock(above, true, actor);
+            if (!level.getBlockState(above).isAir()) {
+                report.accept("till: " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(above).getBlock()) + " stands on "
+                    + pos.toShortString() + "; clear it first.");
+                return Outcome.FAILURE;
+            }
+            if (!holdHoe()) {
+                report.accept("till: carries no hoe; craft a wooden_hoe (2 planks, 2 sticks) or take one from storage.");
+                return Outcome.FAILURE;
+            }
             if (!level.setBlock(pos, Blocks.FARMLAND.defaultBlockState(), 3)) return Outcome.FAILURE;
             actor.getMainHandItem().hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
             return Outcome.SUCCESS;

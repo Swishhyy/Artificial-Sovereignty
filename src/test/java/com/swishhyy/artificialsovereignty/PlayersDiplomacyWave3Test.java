@@ -272,8 +272,9 @@ class PlayersDiplomacyWave3Test {
         state.government.laws.put("no_theft", "Do not steal");
         String said = CitizenSpeech.citizen("king_1", state, officer, "Alex", PLAYER);
         assertEquals(said, CitizenSpeech.citizen("king_1", state, officer, "Alex", PLAYER));
-        assertTrue(said.contains("I lead the farms department: 2 members") && said.contains("harvest is in") && said.contains("no_theft"), said);
-        assertTrue(CitizenSpeech.king("king_1", state, "Alex", PLAYER).contains("@king_1"));
+        assertTrue(said.contains("I lead the farms department: 2 members") && said.contains("harvest is in"), said);
+        String king = CitizenSpeech.king("king_1", state, "Alex", PLAYER);
+        assertTrue(king.contains("@king_1") && king.contains("no theft") && !king.contains("no_theft"), king);
     }
 
     @Test void newRecordsSurviveSaveAndOldSavesLoadWithoutThem(@TempDir Path directory) throws Exception {
