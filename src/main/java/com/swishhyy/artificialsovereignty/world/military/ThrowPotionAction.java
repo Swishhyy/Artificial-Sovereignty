@@ -7,7 +7,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.AbstractThrownPotion;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownLingeringPotion;
@@ -37,7 +37,7 @@ public final class ThrowPotionAction implements WorldAction {
     private static final String SELF = "self";
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         ServerLevel level = context.level();
         var inventory = actor.getInventory();
         String effect = arguments.get("effect");

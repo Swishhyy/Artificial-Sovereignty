@@ -19,7 +19,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -87,8 +87,8 @@ public final class KingFounding {
             ? "kingdoms are not founded in dimensions with a ceiling (" + dimension(level) + ")" : "no valid standing ground at " + x + "," + z);
         String problem = siteProblem(settings.id(), state, dimension(level), x, z);
         if (problem != null) return block(settings.id(), problem);
-        Entity spawned = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("villager")).spawn(level, pos, EntitySpawnReason.COMMAND);
-        if (!(spawned instanceof Villager villager)) return block(settings.id(), "the villager could not be spawned");
+        Entity spawned = com.swishhyy.artificialsovereignty.entity.ModEntities.CITIZEN.spawn(level, pos, EntitySpawnReason.COMMAND);
+        if (!(spawned instanceof Citizen villager)) return block(settings.id(), "the villager could not be spawned");
         blocked.remove(settings.id());
         villager.addTag("artificial_sovereignty_king");
         villager.addTag("as_" + settings.id());
@@ -133,7 +133,7 @@ public final class KingFounding {
     }
 
     /** One kingdom pass for a loaded King whose claim is not founded: scouting, a chosen site, or the deadline. */
-    public void tickUnfounded(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Villager king) {
+    public void tickUnfounded(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Citizen king) {
         ServerLevel level = (ServerLevel) king.level();
         if (!state.scouting()) {
             // Saves from before scouting: found where the King stands, as the game always did.
@@ -159,7 +159,7 @@ public final class KingFounding {
     }
 
     /** Founds at the chosen site once the King stands near it; a site found unusable there is dropped with an event. */
-    private boolean foundAtOrder(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Villager king, SettlementRecord record) {
+    private boolean foundAtOrder(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Citizen king, SettlementRecord record) {
         ServerLevel level = (ServerLevel) king.level();
         int x = record.orderX, z = record.orderZ;
         if (!dimension(level).equals(record.originDimension)
@@ -177,7 +177,7 @@ public final class KingFounding {
     }
 
     /** Scouting ended without a usable choice: found where the King stands if valid, else at its spawn point. */
-    private void foundByDefault(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Villager king, SettlementRecord record) {
+    private void foundByDefault(MinecraftServer server, ModConfiguration.King settings, KingdomState state, Citizen king, SettlementRecord record) {
         ServerLevel level = (ServerLevel) king.level();
         BlockPos here = king.blockPosition();
         if (dimension(level).equals(record.originDimension)

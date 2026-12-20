@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +32,7 @@ public final class PatrolAction implements WorldAction {
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int radius = GuardAction.bounded(arguments, "radius", DEFAULT_RADIUS, MIN_RADIUS, MAX_RADIUS);
         List<Point> route = route(context, arguments);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         CombatState state = CombatState.of(context.citizen());
         if (context.actionTicks() == 1) {
             state.patrolLeg = 0;

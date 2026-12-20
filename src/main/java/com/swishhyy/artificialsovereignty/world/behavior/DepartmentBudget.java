@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.construction.Sites;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -16,7 +16,7 @@ final class DepartmentBudget {
     private DepartmentBudget() {}
 
     /** The full item ID this step may withdraw under a budget, or null when no budget applies; throws when exhausted. */
-    static String check(KingdomState kingdom, CitizenState citizen, String holder, Villager actor, String action, Map<String, String> arguments, long day) {
+    static String check(KingdomState kingdom, CitizenState citizen, String holder, Citizen actor, String action, Map<String, String> arguments, long day) {
         if (kingdom.management == null || !withdraws(kingdom, citizen, actor, action, arguments)) return null;
         Department department = department(kingdom, holder);
         String item = arguments.get("item");
@@ -41,7 +41,7 @@ final class DepartmentBudget {
         return name == null ? null : kingdom.management.departments.get(name);
     }
 
-    private static boolean withdraws(KingdomState kingdom, CitizenState citizen, Villager actor, String action, Map<String, String> arguments) {
+    private static boolean withdraws(KingdomState kingdom, CitizenState citizen, Citizen actor, String action, Map<String, String> arguments) {
         if (action.equals("haul")) return true;
         if (!action.equals("transfer_items") || !"take".equals(arguments.get("direction")) || !"chest".equals(arguments.get("target"))
             || kingdom.construction == null) return false;
@@ -51,13 +51,13 @@ final class DepartmentBudget {
     }
 
     /** transfer_items at the remembered block (no offsets) withdraws from storage when that block is registered. */
-    private static boolean remembered(KingdomState kingdom, CitizenState citizen, Villager actor) {
+    private static boolean remembered(KingdomState kingdom, CitizenState citizen, Citizen actor) {
         if (citizen.targetBlock == null) return false;
         return registered(kingdom, actor, net.minecraft.core.BlockPos.of(citizen.targetBlock));
     }
 
     /** Either half of a registered double chest counts, since transfer_items opens the whole chest from both. */
-    private static boolean registered(KingdomState kingdom, Villager actor, net.minecraft.core.BlockPos pos) {
+    private static boolean registered(KingdomState kingdom, Citizen actor, net.minecraft.core.BlockPos pos) {
         ServerLevel level = (ServerLevel) actor.level();
         String dimension = Sites.dimension(level);
         return kingdom.construction.storage().sites.values().stream().anyMatch(site -> site.dimension.equals(dimension)

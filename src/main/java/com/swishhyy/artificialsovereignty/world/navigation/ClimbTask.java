@@ -3,7 +3,7 @@ package com.swishhyy.artificialsovereignty.world.navigation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Climbs a ladder (or vine) column by vanilla's own rule: a living entity on a climbable block that
@@ -29,7 +29,7 @@ final class ClimbTask extends MotionTask {
     }
 
     @Override
-    void tick(ServerLevel level, Villager actor) {
+    void tick(ServerLevel level, Citizen actor) {
         if (++ticks > TICKS_PER_BLOCK * (top.getY() - bottom.getY() + 1) + SPARE_TICKS) {
             fail("stuck on the ladder at " + actor.blockPosition().toShortString());
             return;
@@ -38,7 +38,7 @@ final class ClimbTask extends MotionTask {
         else descend(actor);
     }
 
-    private void climb(ServerLevel level, Villager actor) {
+    private void climb(ServerLevel level, Citizen actor) {
         if (actor.getBlockY() > top.getY()) {
             if (landing == null) landing = landing(level);
             if (landing == null) {
@@ -56,7 +56,7 @@ final class ClimbTask extends MotionTask {
         actor.getJumpControl().jump();
     }
 
-    private void descend(Villager actor) {
+    private void descend(Citizen actor) {
         if (actor.onGround() && actor.getBlockY() <= bottom.getY()) {
             done();
             return;

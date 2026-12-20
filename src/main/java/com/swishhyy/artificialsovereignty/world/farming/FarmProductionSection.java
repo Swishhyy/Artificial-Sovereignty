@@ -12,7 +12,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -39,13 +39,13 @@ public final class FarmProductionSection {
         FarmingSettings settings = FarmingSettings.active();
         Map<String, Integer> seeds = new TreeMap<>();
         Map<String, Integer> accepted = new TreeMap<>();
-        List<Villager> carriers = new ArrayList<>();
+        List<Citizen> carriers = new ArrayList<>();
         if (context.king() != null) carriers.add(context.king());
         for (CitizenState worker : context.kingdom().workers) {
-            Villager villager = FoodSection.loadedVillager(context.server(), worker.uuid);
+            Citizen villager = FoodSection.loadedVillager(context.server(), worker.uuid);
             if (villager != null && villager.isAlive()) carriers.add(villager);
         }
-        for (Villager carrier : carriers) {
+        for (Citizen carrier : carriers) {
             tallySeeds(carrier.getInventory(), seeds);
             FoodUpkeep.acceptedFood(carrier.getInventory(), settings).forEach((item, count) -> accepted.merge(item, count, Integer::sum));
         }

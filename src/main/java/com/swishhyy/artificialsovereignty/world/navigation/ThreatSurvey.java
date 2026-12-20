@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -16,7 +16,7 @@ public final class ThreatSurvey {
 
     private ThreatSurvey() {}
 
-    static List<ThreatScore.Threat> visible(Villager observer, double radius, Predicate<LivingEntity> hostile) {
+    static List<ThreatScore.Threat> visible(Citizen observer, double radius, Predicate<LivingEntity> hostile) {
         return observer.level().getEntitiesOfClass(LivingEntity.class, observer.getBoundingBox().inflate(radius),
                 e -> e != observer && e.isAlive() && observer.distanceTo(e) <= radius && hostile.test(e) && observer.hasLineOfSight(e))
             .stream().map(e -> new ThreatScore.Threat(e instanceof Player, !e.getMainHandItem().isEmpty(), e.getHealth(), observer.distanceTo(e)))

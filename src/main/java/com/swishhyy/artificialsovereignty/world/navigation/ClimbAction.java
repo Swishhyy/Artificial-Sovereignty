@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.phys.Vec3;
 import java.util.Map;
 
@@ -30,7 +30,7 @@ public final class ClimbAction implements WorldAction {
             case "down" -> false;
             default -> throw new IllegalArgumentException("direction must be up or down");
         };
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (context.actionTicks() > 1) {
             ClimbTask task = CitizenMotion.task(actor, ClimbTask.class);
             if (task != null) return poll(context, task);

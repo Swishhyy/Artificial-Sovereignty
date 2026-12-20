@@ -15,7 +15,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -45,9 +45,9 @@ final class WorldActions {
     /** Paced attempts above this cannot finish within the game's per-action attempt limit. */
     private static final int MAX_MINE_ATTEMPTS = 120;
     private final ServerLevel level;
-    private final Villager actor;
+    private final Citizen actor;
     private final CitizenState citizen;
-    private final Villager king;
+    private final Citizen king;
     private final Predicate<BlockPos> mayEdit;
     /** Where loose items may be picked up: wider than mayEdit (no claim needed), never protected or foreign land. */
     private final Predicate<BlockPos> mayGather;
@@ -55,7 +55,7 @@ final class WorldActions {
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
 
-    WorldActions(Villager actor, CitizenState citizen, Villager king,
+    WorldActions(Citizen actor, CitizenState citizen, Citizen king,
                  Predicate<BlockPos> mayEdit, Predicate<BlockPos> mayGather, Predicate<LivingEntity> mayAttack,
                  Consumer<String> report, Map<String, Blueprint> blueprints) {
         this.level = (ServerLevel) actor.level();
@@ -191,7 +191,7 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
-    static String scan(Villager actor) {
+    static String scan(Citizen actor) {
         ServerLevel level = (ServerLevel) actor.level();
         Map<String, Integer> blocks = new TreeMap<>();
         BlockPos origin = actor.blockPosition();

@@ -3,8 +3,6 @@
   "package": "com.swishhyy.artificialsovereignty.client.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "VillagerStateMixin",
-    "VillagerRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

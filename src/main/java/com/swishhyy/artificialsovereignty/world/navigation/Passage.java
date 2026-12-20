@@ -3,7 +3,7 @@ package com.swishhyy.artificialsovereignty.world.navigation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -32,7 +32,7 @@ final class Passage {
     private Passage() {}
 
     /** Opens a closed wooden door on the path node just passed or about to be entered. */
-    static void openAlongPath(ServerLevel level, Villager actor, Predicate<BlockPos> mayEdit, Set<BlockPos> opened) {
+    static void openAlongPath(ServerLevel level, Citizen actor, Predicate<BlockPos> mayEdit, Set<BlockPos> opened) {
         Path path = actor.getNavigation().getPath();
         if (path == null || path.notStarted() || path.isDone()) return;
         for (Node node : new Node[] {path.getPreviousNode(), path.getNextNode()}) {
@@ -48,7 +48,7 @@ final class Passage {
     }
 
     /** Opens the closed gate beside the citizen that lies most toward the goal. */
-    static boolean openGateToward(ServerLevel level, Villager actor, BlockPos goal, Predicate<BlockPos> mayEdit, Set<BlockPos> opened) {
+    static boolean openGateToward(ServerLevel level, Citizen actor, BlockPos goal, Predicate<BlockPos> mayEdit, Set<BlockPos> opened) {
         BlockPos feet = actor.blockPosition();
         double headingX = goal.getX() - feet.getX(), headingZ = goal.getZ() - feet.getZ();
         BlockPos best = null;
@@ -71,7 +71,7 @@ final class Passage {
     }
 
     /** Closes doors and gates this citizen opened once it has passed through them. */
-    static void closeBehind(ServerLevel level, Villager actor, Set<BlockPos> opened) {
+    static void closeBehind(ServerLevel level, Citizen actor, Set<BlockPos> opened) {
         for (Iterator<BlockPos> it = opened.iterator(); it.hasNext(); ) {
             BlockPos pos = it.next();
             double distance = actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);

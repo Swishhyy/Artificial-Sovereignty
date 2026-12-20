@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /** What civic mechanics may read and record in the game, supplied by the game on the server thread. */
@@ -15,7 +15,7 @@ public interface CivicWorld {
     Map<String, KingdomState> kingdoms();
 
     /** Loaded villager, or null when unloaded (never evidence of death). */
-    Villager villager(MinecraftServer server, String uuid);
+    Citizen villager(MinecraftServer server, String uuid);
 
     boolean inClaim(KingdomState state, ServerLevel level, BlockPos pos);
 
@@ -28,7 +28,7 @@ public interface CivicWorld {
         return config().kings().stream().anyMatch(king -> king.enabled() && king.id().equals(kingId));
     }
 
-    default Villager king(MinecraftServer server, KingdomState state) {
+    default Citizen king(MinecraftServer server, KingdomState state) {
         return villager(server, state.kingUuid);
     }
 

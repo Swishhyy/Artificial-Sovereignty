@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -127,7 +127,7 @@ public final class CivicAuthority {
     }
 
     /** True when the citizen must not run its behavior this step (detained or on strike). */
-    public boolean holdsCitizen(MinecraftServer server, KingdomState state, CitizenState citizen, Villager villager) {
+    public boolean holdsCitizen(MinecraftServer server, KingdomState state, CitizenState citizen, Citizen villager) {
         return CitizenCustody.hold(server, state, citizen, villager);
     }
 

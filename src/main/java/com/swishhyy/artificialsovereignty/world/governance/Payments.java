@@ -9,7 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import java.util.ArrayList;
@@ -40,7 +40,7 @@ public final class Payments {
         return item == null || item == Items.AIR ? null : item;
     }
 
-    static boolean nearKing(ServerPlayer player, Villager king, double distanceSqr) {
+    static boolean nearKing(ServerPlayer player, Citizen king, double distanceSqr) {
         return king != null && king.level() == player.level() && player.distanceToSqr(king) <= distanceSqr && !player.isSpectator();
     }
 
@@ -49,7 +49,7 @@ public final class Payments {
         String uuid = player.getUUID().toString();
         Justice justice = state.civic().justice;
         int owed = justice.fineOwed(uuid);
-        Villager king = world.king(server, state);
+        Citizen king = world.king(server, state);
         if (owed <= 0 || !nearKing(player, king, distanceSqr)
             || !PhysicalInventory.transfer(player.getInventory(), king.getInventory(), Items.BREAD, owed)) return false;
         justice.settleFine(uuid);
@@ -65,7 +65,7 @@ public final class Payments {
         String uuid = player.getUUID().toString();
         Map<String, Integer> owed = Map.copyOf(state.civic().justice.restitutionOwed(uuid));
         if (owed.isEmpty()) return "You owe no restitution to " + id + ".";
-        Villager king = world.king(server, state);
+        Citizen king = world.king(server, state);
         if (!nearKing(player, king, NEAR_KING_DISTANCE_SQR)) return "Approach the King to pay restitution: " + owed + ".";
         List<String> paid = new ArrayList<>();
         for (var entry : owed.entrySet()) {
@@ -85,7 +85,7 @@ public final class Payments {
     /** Today's member tax plus any arrears, in the polity's tax item; returns the reply. */
     String payTax(MinecraftServer server, String id, KingdomState state, ServerPlayer player) {
         String name = player.getName().getString();
-        Villager king = world.king(server, state);
+        Citizen king = world.king(server, state);
         int tax = state.government.taxBread;
         if (!"member".equals(state.members.get(name)) || !nearKing(player, king, NEAR_KING_DISTANCE_SQR) || tax <= 0)
             return "No payable tax here. Be a member and approach the King.";
@@ -110,7 +110,7 @@ public final class Payments {
     /** Takes a membership fee in person; true when paid or none is required. */
     boolean payFee(MinecraftServer server, String id, KingdomState state, ServerPlayer player, String item, int count) {
         if (item == null || count == 0) return true;
-        Villager king = world.king(server, state);
+        Citizen king = world.king(server, state);
         Item fee = knownItem(item);
         if (fee == null || !nearKing(player, king, NEAR_KING_DISTANCE_SQR)
             || !PhysicalInventory.transfer(player.getInventory(), king.getInventory(), fee, count)) return false;
@@ -124,7 +124,7 @@ public final class Payments {
         Bounties bounties = state.civic().bounties;
         List<String> earned = bounties.earnedBy(uuid);
         if (earned.isEmpty()) return "You have earned no bounty from " + id + ".";
-        Villager king = world.king(server, state);
+        Citizen king = world.king(server, state);
         if (!nearKing(player, king, NEAR_KING_DISTANCE_SQR)) return "Approach the King to collect your bounty.";
         List<String> paid = new ArrayList<>();
         for (String target : earned) {

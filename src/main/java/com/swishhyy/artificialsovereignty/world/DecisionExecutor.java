@@ -19,7 +19,7 @@ import com.swishhyy.artificialsovereignty.world.integrity.KingdomSnapshot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import static com.swishhyy.artificialsovereignty.world.SovereigntyGame.safe;
 
 /** Applies validated strategic output on the server thread. */
@@ -30,6 +30,9 @@ final class DecisionExecutor {
     /** A King repeating the same public line within this many ticks (five minutes) is kept out of chat. */
     private static final long REPEATED_SPEECH_TICKS = 6000;
     private final RepeatGate repeatedSpeech = new RepeatGate(REPEATED_SPEECH_TICKS);
+    /** Least gap between a King's unprompted chat announcements; the rest are kept in the journal only. */
+    private static final long ANNOUNCEMENT_GAP_TICKS = 2400;
+    private final java.util.Map<String, Long> lastAnnouncement = new java.util.HashMap<>();
 
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
@@ -169,7 +172,11 @@ final class DecisionExecutor {
                     if (replyTo != null) {
                         replyTo.sendSystemMessage(line);
                         game.interactions.recordReply(settings.id(), replyTo, speech);
-                    } else if (repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) KingdomChat.broadcast(server, line);
+                    } else if (server.getTickCount() - lastAnnouncement.getOrDefault(settings.id(), Long.MIN_VALUE / 2) >= ANNOUNCEMENT_GAP_TICKS
+                        && repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) {
+                        lastAnnouncement.put(settings.id(), (long) server.getTickCount());
+                        KingdomChat.broadcast(server, line);
+                    }
                 }
             });
             Correspondence.acknowledge(state.inbox, sentInbox);
@@ -237,7 +244,7 @@ final class DecisionExecutor {
         if (!response.has("titles") || !response.get("titles").isJsonObject()) return;
         var titles = response.getAsJsonObject("titles");
         for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
-            Villager entity = game.villagerEntity(server, citizen.uuid);
+            Citizen entity = game.villagerEntity(server, citizen.uuid);
             if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName));
         }
     }

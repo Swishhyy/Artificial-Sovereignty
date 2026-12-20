@@ -31,7 +31,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Wires player interaction and diplomacy into the server: citizen dialogue, chat requests, the
@@ -71,7 +71,7 @@ public final class PlayerInteractions {
         PayloadTypeRegistry.clientboundPlay().register(KingdomViewPayload.TYPE, KingdomViewPayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Villager villager
+            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Citizen villager
                 ? speak(speaker, villager) : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
@@ -120,18 +120,18 @@ public final class PlayerInteractions {
     }
 
     private void hurt(MinecraftServer server, LivingEntity victim, Entity attacker) {
-        if (victim instanceof Villager citizen) {
+        if (victim instanceof Citizen citizen) {
             String kingdom = host.kingdomOf(citizen);
             if (kingdom == null) return;
             if (attacker instanceof ServerPlayer player) reputation.playerHurtCitizen(server, player, kingdom);
-            else if (attacker instanceof Villager other && host.kingdomOf(other) != null)
+            else if (attacker instanceof Citizen other && host.kingdomOf(other) != null)
                 diplomacy.attack(server, kingdom, host.kingdomOf(other), victim.blockPosition());
-        } else if (victim instanceof ServerPlayer player && attacker instanceof Villager citizen && host.kingdomOf(citizen) != null) {
+        } else if (victim instanceof ServerPlayer player && attacker instanceof Citizen citizen && host.kingdomOf(citizen) != null) {
             reputation.citizenHurtPlayer(server, host.kingdomOf(citizen), player);
         }
     }
 
-    private InteractionResult speak(ServerPlayer player, Villager villager) {
+    private InteractionResult speak(ServerPlayer player, Citizen villager) {
         if (!host.active() || !PlayerSettings.active().allowCitizenDialogue()) return InteractionResult.PASS;
         String id = host.kingdomOf(villager);
         if (id == null) return InteractionResult.PASS;

@@ -17,6 +17,7 @@ public final class ArtificialSovereignty implements ModInitializer {
     public void onInitialize() {
         var configDirectory = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
         ModConfiguration config = ModConfiguration.load(configDirectory);
+        com.swishhyy.artificialsovereignty.entity.ModEntities.register();
         SovereigntyGame.install(configDirectory, config);
         UpdateService.install(configDirectory);
         LOGGER.info("Artificial Sovereignty loaded. Kings: {}, enabled: {}",

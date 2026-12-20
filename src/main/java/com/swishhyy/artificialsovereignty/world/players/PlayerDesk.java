@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Structured "@king ..." requests: petitions, settlement in person, tracked contracts and the
@@ -154,7 +154,7 @@ public final class PlayerDesk {
         if (state.relations().foreign().sanctionsPlayer(name, uuid)) throw new IllegalArgumentException("This kingdom sanctions you; nothing can be settled.");
         if (petition.kind == Petition.Kind.TRADE) {
             if (!PlayerSettings.active().allowTrading()) throw new IllegalArgumentException("Player trading is disabled on this server.");
-            Villager king = host.king(server, state);
+            Citizen king = host.king(server, state);
             if (!PlayerContact.nearKing(player, king) || state.government.hostileToPlayer(name, uuid))
                 throw new IllegalArgumentException("Approach a friendly King (within 4 blocks) to settle.");
             Exchange exchange = petition.exchange();

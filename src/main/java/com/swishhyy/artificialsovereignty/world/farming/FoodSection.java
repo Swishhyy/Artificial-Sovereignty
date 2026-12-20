@@ -8,7 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import java.util.Map;
@@ -28,7 +28,7 @@ public final class FoodSection {
         Map<String, Integer> otherFood = new TreeMap<>();
         if (context.king() != null) bread += tally(context.king().getInventory(), otherFood);
         for (CitizenState worker : context.kingdom().workers) {
-            Villager villager = loadedVillager(context.server(), worker.uuid);
+            Citizen villager = loadedVillager(context.server(), worker.uuid);
             if (villager == null || !villager.isAlive()) unknown++;
             else bread += tally(villager.getInventory(), otherFood);
         }
@@ -47,7 +47,7 @@ public final class FoodSection {
     }
 
     /** The loaded villager with this UUID in any dimension, or null (never evidence of death). */
-    public static Villager loadedVillager(MinecraftServer server, String rawUuid) {
+    public static Citizen loadedVillager(MinecraftServer server, String rawUuid) {
         if (rawUuid == null) return null;
         UUID uuid;
         try {
@@ -56,7 +56,7 @@ public final class FoodSection {
             return null;
         }
         for (ServerLevel level : server.getAllLevels()) {
-            if (level.getEntity(uuid) instanceof Villager villager) return villager;
+            if (level.getEntity(uuid) instanceof Citizen villager) return villager;
         }
         return null;
     }

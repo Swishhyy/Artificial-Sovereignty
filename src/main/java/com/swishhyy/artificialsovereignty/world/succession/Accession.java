@@ -4,7 +4,7 @@ import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.military.FriendlyFire;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.io.IOException;
 import java.util.List;
 
@@ -45,7 +45,7 @@ public final class Accession {
         var slots = ReservedSlots.vacant(settings, realm.config(), realm.kingdoms());
         if (slots.isEmpty()) return;
         for (String claimant : claimants) {
-            Villager rebel = realm.loaded(server, claimant);
+            Citizen rebel = realm.loaded(server, claimant);
             if (rebel == null || !rebel.isAlive()) continue;
             String slot = slots.getFirst();
             KingdomState rebels = Secession.split(server, realm, kingId, crown, slot, rebel, Claimants.followers(crown, claimant),

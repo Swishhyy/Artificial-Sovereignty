@@ -43,6 +43,9 @@ public final class KingdomState {
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
     public transient long lastRequestTick = -10000;
+    /** Population and belongings at the last strategic review, to notice reviews that changed nothing. */
+    public transient String lastProgressSignature;
+    public transient int unchangedReviews;
     public int requests;
     public int failedRequests;
     public long promptCharacters;

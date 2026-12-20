@@ -2,7 +2,7 @@ package com.swishhyy.artificialsovereignty.world.navigation;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.BlockItem;
 import java.util.function.Predicate;
 
@@ -29,7 +29,7 @@ final class PillarTask extends MotionTask {
     }
 
     @Override
-    void tick(ServerLevel level, Villager actor) {
+    void tick(ServerLevel level, Citizen actor) {
         if (++ticks > TICKS_PER_BLOCK * (height + 1)) {
             fail("pillar stalled after " + placed + " of " + height + " blocks");
             return;

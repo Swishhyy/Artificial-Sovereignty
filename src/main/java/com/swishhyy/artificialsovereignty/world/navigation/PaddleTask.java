@@ -3,7 +3,7 @@ package com.swishhyy.artificialsovereignty.world.navigation;
 import com.swishhyy.artificialsovereignty.navigation.Point;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 
 /**
@@ -30,7 +30,7 @@ final class PaddleTask extends MotionTask {
     }
 
     @Override
-    void tick(ServerLevel level, Villager actor) {
+    void tick(ServerLevel level, Citizen actor) {
         if (!(actor.getVehicle() instanceof AbstractBoat boat)) {
             fail("no longer in a boat");
             return;

@@ -5,7 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,14 +29,14 @@ public final class ProductionTracker {
     private ProductionTracker() {}
 
     /** A snapshot when {@code action} produces farm output, otherwise null. */
-    public static Snapshot before(String action, Villager actor) {
+    public static Snapshot before(String action, Citizen actor) {
         boolean harvesting = HARVESTING.contains(action);
         if (!harvesting && !COLLECTING.equals(action)) return null;
         return new Snapshot(harvesting, counts(actor.getInventory()));
     }
 
     /** Adds what the inventory gained since {@code before} to today's production. */
-    public static void after(Snapshot before, KingdomState kingdom, Villager actor, long day) {
+    public static void after(Snapshot before, KingdomState kingdom, Citizen actor, long day) {
         if (before == null) return;
         counts(actor.getInventory()).forEach((item, count) -> {
             int gained = count - before.counts().getOrDefault(item, 0);

@@ -22,7 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -52,7 +52,7 @@ public final class UnloadedSimulation {
     }
 
     /** Runs one loaded worker action, recording its real inventory change into the template's measured rate. */
-    public static <T> T measure(KingdomState state, CitizenState citizen, Villager actor, String action, Supplier<T> perform) {
+    public static <T> T measure(KingdomState state, CitizenState citizen, Citizen actor, String action, Supplier<T> perform) {
         if (!settings().enabled() || citizen.template == null) return perform.get();
         Map<String, Integer> before = carried(actor);
         T result = perform.get();
@@ -73,7 +73,7 @@ public final class UnloadedSimulation {
      * confirms or rolls back its pending estimates. Returns true when an estimate was settled, so the caller
      * saves at once: a crash must not reload a delivered estimate as still pending.
      */
-    public static boolean loadedStep(KingdomState state, CitizenState citizen, Villager actor, long now, BiConsumer<String, String> events) {
+    public static boolean loadedStep(KingdomState state, CitizenState citizen, Citizen actor, long now, BiConsumer<String, String> events) {
         if (settings().enabled() && running(citizen) && citizen.lastLoadedStepTick > 0)
             state.simulation().rate(citizen.template, revision(state, citizen.template))
                 .recordTicks(Math.min(MAX_MEASURED_GAP_TICKS, now - citizen.lastLoadedStepTick));
@@ -117,7 +117,7 @@ public final class UnloadedSimulation {
      * Each kingdom pass while the King is loaded: forgets stale rates and departed citizens' estimates,
      * surveys beds and the King's bread, and settles queued offline recruitments through the real recruit path.
      */
-    public static void kingLoaded(KingdomState state, Villager king, long day, long tick, BooleanSupplier recruit,
+    public static void kingLoaded(KingdomState state, Citizen king, long day, long tick, BooleanSupplier recruit,
                                   BiConsumer<String, String> events) {
         var settings = settings();
         boolean recruiting = settings.enabled() && settings.offlineRecruitment();
@@ -153,7 +153,7 @@ public final class UnloadedSimulation {
         state.simulation.retainRates(state.templates.keySet());
     }
 
-    private static void settle(KingdomState state, CitizenState citizen, Villager actor, Transaction transaction, long tick,
+    private static void settle(KingdomState state, CitizenState citizen, Citizen actor, Transaction transaction, long tick,
                                BiConsumer<String, String> events) {
         SimulationLedger ledger = state.simulation;
         String problem = !settings().enabled() ? "unloaded simulation disabled"
@@ -192,7 +192,7 @@ public final class UnloadedSimulation {
     }
 
     /** The bed and the work site the estimate relies on must still exist where the citizen stands. */
-    private static String missingInfrastructure(KingdomState state, CitizenState citizen, Villager actor, Transaction transaction) {
+    private static String missingInfrastructure(KingdomState state, CitizenState citizen, Citizen actor, Transaction transaction) {
         ServerLevel level = (ServerLevel) actor.level();
         if (citizen.bed != null && level.dimension().identifier().toString().equals(citizen.bedDimension)) {
             BlockPos bed = BlockPos.of(Long.parseLong(citizen.bed));
@@ -204,7 +204,7 @@ public final class UnloadedSimulation {
     }
 
     /** Ordinary stacks the actor carries, by item ID, matching what {@link PhysicalInventory} can take. */
-    static Map<String, Integer> carried(Villager actor) {
+    static Map<String, Integer> carried(Citizen actor) {
         Map<String, Integer> counts = new TreeMap<>();
         var inventory = actor.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {

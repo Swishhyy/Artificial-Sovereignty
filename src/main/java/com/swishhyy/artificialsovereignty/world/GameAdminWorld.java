@@ -17,7 +17,7 @@ import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 
 /** The panel's read-only view of the running game, built per request on the server thread. */
@@ -56,7 +56,7 @@ final class GameAdminWorld implements AdminWorld {
     }
 
     @Override public Map<String, String> citizenEntity(String uuid) {
-        Villager villager = game.villagerEntity(server, uuid);
+        Citizen villager = game.villagerEntity(server, uuid);
         if (villager == null) return null;
         var facts = new LinkedHashMap<String, String>();
         facts.put("health", String.format(Locale.ROOT, "%.1f/%.1f", villager.getHealth(), villager.getMaxHealth()));
@@ -71,11 +71,11 @@ final class GameAdminWorld implements AdminWorld {
         var settings = config.kings().stream().filter(k -> k.id().equals(kingId)).findFirst().orElse(null);
         KingdomState state = game.kingdom(kingId);
         if (settings == null || state == null) return Map.of();
-        Villager king = game.kingEntity(server, state);
+        Citizen king = game.kingEntity(server, state);
         return ObservationSections.labelled(new ObservationContext(server, config, settings, state, king, game.kingdoms()));
     }
 
-    private static String equipment(Villager villager) {
+    private static String equipment(Citizen villager) {
         var worn = new LinkedHashMap<String, String>();
         for (EquipmentSlot slot : SHOWN_SLOTS) {
             ItemStack stack = villager.getItemBySlot(slot);

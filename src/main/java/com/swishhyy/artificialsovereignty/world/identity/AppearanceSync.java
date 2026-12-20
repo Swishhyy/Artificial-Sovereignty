@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -41,14 +41,14 @@ public final class AppearanceSync {
     }
 
     private final Supplier<Map<String, KingdomState>> kingdoms;
-    private final BiFunction<MinecraftServer, String, Villager> loadedVillager;
+    private final BiFunction<MinecraftServer, String, Citizen> loadedVillager;
     /** Desired look of every managed villager as of the last refresh, loaded or not. */
     private Map<UUID, Look> desired = new HashMap<>();
     /** Look last broadcast for each loaded villager. */
     private final Map<UUID, Look> broadcast = new HashMap<>();
     private final TerritoryNotices territory = new TerritoryNotices();
 
-    public AppearanceSync(Supplier<Map<String, KingdomState>> kingdoms, BiFunction<MinecraftServer, String, Villager> loadedVillager) {
+    public AppearanceSync(Supplier<Map<String, KingdomState>> kingdoms, BiFunction<MinecraftServer, String, Citizen> loadedVillager) {
         this.kingdoms = kingdoms;
         this.loadedVillager = loadedVillager;
     }
@@ -66,7 +66,7 @@ public final class AppearanceSync {
         territory.tick(server, kingdoms.get());
         Map<UUID, Look> next = describeAll();
         for (var entry : next.entrySet()) {
-            Villager villager = loadedVillager.apply(server, entry.getKey().toString());
+            Citizen villager = loadedVillager.apply(server, entry.getKey().toString());
             if (villager == null) {
                 broadcast.remove(entry.getKey());
                 continue;
@@ -79,7 +79,7 @@ public final class AppearanceSync {
         for (UUID gone : java.util.List.copyOf(broadcast.keySet())) {
             if (next.containsKey(gone)) continue;
             broadcast.remove(gone);
-            Villager villager = loadedVillager.apply(server, gone.toString());
+            Citizen villager = loadedVillager.apply(server, gone.toString());
             if (villager != null) send(villager, new AppearancePayload(gone, "", AppearanceRole.NONE.ordinal(), Palette.NO_COLOR, Palette.NO_COLOR), null);
         }
         desired = next;
@@ -111,7 +111,7 @@ public final class AppearanceSync {
     }
 
     /** Detail may be null when the villager is no longer managed; the client then drops both records. */
-    private static void send(Villager villager, AppearancePayload payload, AppearanceDetailPayload detail) {
+    private static void send(Citizen villager, AppearancePayload payload, AppearanceDetailPayload detail) {
         for (ServerPlayer player : PlayerLookup.tracking(villager)) {
             if (ServerPlayNetworking.canSend(player, AppearancePayload.TYPE)) ServerPlayNetworking.send(player, payload);
             if (detail != null && ServerPlayNetworking.canSend(player, AppearanceDetailPayload.TYPE)) ServerPlayNetworking.send(player, detail);

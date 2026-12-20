@@ -6,7 +6,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /** What player and diplomacy features may read and record in the game; supplied by the game, server thread only. */
 public interface KingdomHost {
@@ -21,7 +21,7 @@ public interface KingdomHost {
     Map<String, KingdomState> kingdoms();
 
     /** The loaded villager, or null when it is not loaded (which never means it died). */
-    Villager villager(MinecraftServer server, String uuid);
+    Citizen villager(MinecraftServer server, String uuid);
 
     void event(MinecraftServer server, String kingId, String category, String summary);
 
@@ -36,7 +36,7 @@ public interface KingdomHost {
     }
 
     /** The enabled, standing kingdom whose loaded King or citizen this villager is, or null. */
-    default String kingdomOf(Villager villager) {
+    default String kingdomOf(Citizen villager) {
         String id = Citizens.kingdomOf(villager);
         if (id == null || standing(id) == null) return null;
         KingdomState state = kingdoms().get(id);
@@ -48,7 +48,7 @@ public interface KingdomHost {
         return server.overworld().getGameTime() / 24000L;
     }
 
-    default Villager king(MinecraftServer server, KingdomState state) {
+    default Citizen king(MinecraftServer server, KingdomState state) {
         return villager(server, state.kingUuid);
     }
 

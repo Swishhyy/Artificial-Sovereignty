@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.animal.cow.AbstractCow;
 import net.minecraft.world.entity.animal.sheep.Sheep;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,7 +36,7 @@ final class WorkSites {
     }
 
     /** The first missing site among the producing sources, or null when all are present. */
-    static String missing(ServerLevel level, Villager actor, List<String> sources) {
+    static String missing(ServerLevel level, Citizen actor, List<String> sources) {
         for (String source : sources) {
             boolean present = switch (source) {
                 case "shear" -> !level.getEntitiesOfClass(Sheep.class, actor.getBoundingBox().inflate(RADIUS), Sheep::isAlive).isEmpty();

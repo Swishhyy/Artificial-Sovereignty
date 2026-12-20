@@ -15,7 +15,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Tracked contracts: players accept them, the server verifies the work (presence sampled every few
@@ -60,7 +60,7 @@ public final class ContractWork {
             ConstructionProject project = state.construction().projects.get(contract.target());
             if (project == null || !project.complete) throw new IllegalArgumentException("Project " + contract.target() + " is not complete yet.");
         }
-        Villager king = host.king(server, state);
+        Citizen king = host.king(server, state);
         if (!PlayerContact.nearKing(player, king)) throw new IllegalArgumentException("Approach the King (within 4 blocks) to claim.");
         if (state.government.hostileToPlayer(player.getName().getString(), uuid))
             throw new IllegalArgumentException("This kingdom is hostile to you and pays you nothing.");
@@ -126,7 +126,7 @@ public final class ContractWork {
         }
         if (target.startsWith("king:")) {
             String enemy = target.substring(5);
-            return victim instanceof Villager villager && enemy.equals(host.kingdomOf(villager)) && host.configuration().rules().allowKingWarfare()
+            return victim instanceof Citizen villager && enemy.equals(host.kingdomOf(villager)) && host.configuration().rules().allowKingWarfare()
                 && state.military != null && state.military.wars.containsKey(enemy);
         }
         return BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).toString().equals(target);
@@ -146,7 +146,7 @@ public final class ContractWork {
         return switch (contract.type()) {
             case SERVE -> "claim".equals(contract.target()) ? host.inClaim(state, level, at) : home && near(at, point(contract.target()), radius);
             case ESCORT -> {
-                Villager citizen = host.villager(server, contract.target());
+                Citizen citizen = host.villager(server, contract.target());
                 yield citizen != null && citizen.isAlive() && citizen.level() == level && player.distanceTo(citizen) <= radius;
             }
             case EXPLORE -> {

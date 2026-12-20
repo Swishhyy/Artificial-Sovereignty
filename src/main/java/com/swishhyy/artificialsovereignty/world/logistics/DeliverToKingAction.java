@@ -10,7 +10,7 @@ import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import java.util.Map;
 
@@ -45,8 +45,8 @@ public final class DeliverToKingAction implements WorldAction {
         if (context.kingdom().government.hostileTo("king:" + otherId) || other.government.hostileTo("king:" + self)
             || TradeLog.sanctioned(context.kingdom(), self, other, otherId))
             return refuse(context, "Deal " + reference + ": hostility or a sanction stands between " + self + " and " + otherId + ".");
-        Villager recipient = SovereigntyGame.loadedKing(context.server(), otherId);
-        Villager carrier = context.actor();
+        Citizen recipient = SovereigntyGame.loadedKing(context.server(), otherId);
+        Citizen carrier = context.actor();
         if (recipient == null || recipient.level() != carrier.level() || carrier.distanceTo(recipient) > APPROACH_DISTANCE)
             return refuse(context, "King " + otherId + " is not loaded within " + (int) APPROACH_DISTANCE
                 + " blocks; travel or follow_route closer first.");

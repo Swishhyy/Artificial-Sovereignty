@@ -6,7 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -48,10 +48,10 @@ final class Roster {
     }
 
     /** The citizen's living entity if it is loaded in any dimension, else null. */
-    static Villager entity(MinecraftServer server, String uuid) {
+    static Citizen entity(MinecraftServer server, String uuid) {
         UUID id = UUID.fromString(uuid);
         for (ServerLevel level : server.getAllLevels())
-            if (level.getEntity(id) instanceof Villager villager && villager.isAlive()) return villager;
+            if (level.getEntity(id) instanceof Citizen villager && villager.isAlive()) return villager;
         return null;
     }
 

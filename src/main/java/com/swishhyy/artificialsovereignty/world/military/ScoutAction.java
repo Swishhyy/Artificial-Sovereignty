@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BedBlock;
@@ -45,7 +45,7 @@ public final class ScoutAction implements WorldAction {
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int radius = GuardAction.bounded(arguments, "radius", DEFAULT_RADIUS, MIN_RADIUS, MAX_RADIUS);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         ServerLevel level = context.level();
         Realm realm = WarZone.realm();
         Map<String, Seen> foreign = new TreeMap<>();

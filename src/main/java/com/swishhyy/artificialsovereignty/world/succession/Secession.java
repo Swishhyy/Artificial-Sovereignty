@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.military.Military;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.military.Captivity;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.io.IOException;
 import java.util.Collection;
 
@@ -27,7 +27,7 @@ public final class Secession {
      * overlap and are disputed. Returns the new kingdom, or null when the slot could not be enabled.
      */
     public static KingdomState split(MinecraftServer server, Realm realm, String parentId, KingdomState parent, String slot,
-                                     Villager ruler, Collection<String> followers, int radius, boolean carve, String how) {
+                                     Citizen ruler, Collection<String> followers, int radius, boolean carve, String how) {
         String rulerId = ruler.getUUID().toString();
         if (parent.collapsed || parent.kingUuid == null || parent.workers.stream().noneMatch(worker -> worker.uuid.equals(rulerId))
             || !ReservedSlots.vacant(realm.succession(), realm.config(), realm.kingdoms(), slot)) {
@@ -61,7 +61,7 @@ public final class Secession {
         }
         retag(ruler, parentId, slot, true);
         for (var citizen : child.workers) {
-            Villager loaded = realm.loaded(server, citizen.uuid);
+            Citizen loaded = realm.loaded(server, citizen.uuid);
             if (loaded != null) retag(loaded, parentId, slot, false);
         }
         realm.seat(slot, child);
@@ -72,7 +72,7 @@ public final class Secession {
     }
 
     /** Moves the kingdom tags of a loaded villager; names follow from the kingdom state on their own. */
-    public static void retag(Villager villager, String from, String to, boolean king) {
+    public static void retag(Citizen villager, String from, String to, boolean king) {
         villager.removeTag("as_" + from);
         villager.addTag("as_" + to);
         villager.removeTag(king ? WORKER_TAG : KING_TAG);

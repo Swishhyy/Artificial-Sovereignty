@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.BlockItem;
 import java.util.Map;
 
@@ -24,7 +24,7 @@ public final class BridgeAction implements WorldAction {
         if (direction == null || !direction.getAxis().isHorizontal()) throw new IllegalArgumentException("direction must be north, south, east or west");
         int length = NavigationArguments.bounded(arguments, "length", 1, 1, NavigationSettings.active().maxBridgeLength());
         BlockItem item = TemporaryBlocks.buildingItem(arguments.get("item"));
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         NavigationRecord record = NavigationRecord.of(context.citizen());
         if (context.actionTicks() == 1) {
             record.bridgeTarget = null;

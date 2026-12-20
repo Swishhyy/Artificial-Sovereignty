@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.List;
 
 /**
@@ -43,7 +43,7 @@ public final class SuccessionHandler implements DecisionHandler {
         for (String member : order.citizens()) citizen(kingdom, member, "succession.independence.citizens");
         if (kingdom.military != null && kingdom.military.ceded.size() >= Military.MAX_AREAS)
             throw new IllegalArgumentException("succession.independence: you have already given up " + Military.MAX_AREAS + " areas");
-        Villager ruler = realm.loaded(context.server(), order.ruler());
+        Citizen ruler = realm.loaded(context.server(), order.ruler());
         if (ruler == null || !ruler.isAlive()) throw new IllegalArgumentException("succession.independence: the ruler is not loaded");
         String dimension = ruler.level().dimension().identifier().toString();
         int x = ruler.blockPosition().getX();

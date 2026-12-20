@@ -12,7 +12,7 @@ import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import static com.swishhyy.artificialsovereignty.world.SovereigntyGame.safe;
 
 /**
@@ -70,7 +70,7 @@ final class KingdomCommand {
         text.append("\n").append(safe(game.laws(state), MAX_SECTION));
         text.append("\nStanding offers (\"@").append(id).append(" trade <offer>\" near the King): ").append(safe(state.offers.toString(), MAX_SECTION));
         text.append("\nOpen contracts (\"@").append(id).append(" deliver <contract>\" near the King):");
-        Villager king = game.kingEntity(server, state);
+        Citizen king = game.kingEntity(server, state);
         for (Contract contract : state.contracts == null ? java.util.List.<Contract>of() : state.contracts.open(day))
             text.append("\n- ").append(safe(contract.toString(), MAX_SECTION)).append(rewardStock(king, contract));
         text.append("\nTreaties in force:");
@@ -83,7 +83,7 @@ final class KingdomCommand {
     }
 
     /** Rewards are not set aside, so tell players whether the King holds one now; unknown while unloaded. */
-    private static String rewardStock(Villager king, Contract contract) {
+    private static String rewardStock(Citizen king, Contract contract) {
         if (king == null) return " [reward stock unknown: King not loaded]";
         try {
             return contract.exchange().kingShortfall(item -> InventoryExchange.count(king.getInventory(), item)).isEmpty()

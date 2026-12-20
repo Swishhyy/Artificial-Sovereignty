@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.military.Alert;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -18,7 +18,7 @@ public final class AnswerAlertAction implements WorldAction {
     private static final double RUN_SPEED = 1.0;
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         Alert alert = context.kingdom().military().latestAlert(context.server().overworld().getGameTime());
         if (alert == null || alert.by().equals(context.citizen().uuid)
             || !alert.dimension().equals(context.level().dimension().identifier().toString())) return Outcome.FAILURE;

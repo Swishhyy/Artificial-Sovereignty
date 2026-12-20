@@ -1,7 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.navigation;
 
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Body movement that needs steering every tick (climbing, pillaring, paddling), installed by a primitive
@@ -14,7 +14,7 @@ abstract class MotionTask {
     private String failure;
 
     /** One tick of steering; call {@link #done} or {@link #fail} to finish. */
-    abstract void tick(ServerLevel level, Villager actor);
+    abstract void tick(ServerLevel level, Citizen actor);
 
     final Status status() {
         return status;

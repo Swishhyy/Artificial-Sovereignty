@@ -1,7 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.players;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /** Reads the kingdom tags the game puts on its villagers ("as_<kingId>"), which anyone near them can see. */
 public final class Citizens {
@@ -12,7 +12,7 @@ public final class Citizens {
 
     /** The kingdom this villager belongs to, or null for anything else. */
     public static String kingdomOf(Entity entity) {
-        if (!(entity instanceof Villager)) return null;
+        if (!(entity instanceof Citizen)) return null;
         for (String tag : entity.entityTags()) if (tag.startsWith(KINGDOM_TAG)) return tag.substring(KINGDOM_TAG.length());
         return null;
     }

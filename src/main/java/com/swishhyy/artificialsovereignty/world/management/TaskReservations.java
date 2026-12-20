@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.management.TaskStatus;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.behavior.ActionStep;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -38,7 +38,7 @@ final class TaskReservations {
                 task.unmet = new TreeMap<>(task.requires);
                 continue;
             }
-            Villager claimant = Roster.entity(server, holder);
+            Citizen claimant = Roster.entity(server, holder);
             // An unloaded claimant cannot fetch anything; its last hold lasts until the lease runs out.
             if (claimant == null) continue;
             task.unmet = hold(kingdom.construction.storage().reservations(), task, site, holder, ActionStep.carried(claimant), tick);

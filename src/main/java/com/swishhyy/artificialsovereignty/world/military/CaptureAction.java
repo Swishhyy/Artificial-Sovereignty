@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.succession.Realm;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Comparator;
 import java.util.Map;
 
@@ -31,10 +31,10 @@ public final class CaptureAction implements WorldAction {
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         if (!WarfareSettings.active().allowCapture()) throw new IllegalArgumentException("the server does not allow taking prisoners");
         int radius = GuardAction.bounded(arguments, "radius", DEFAULT_RADIUS, MIN_RADIUS, MAX_RADIUS);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         Military military = context.kingdom().military();
         Realm realm = WarZone.realm();
-        Villager target = context.level().getEntitiesOfClass(Villager.class, actor.getBoundingBox().inflate(radius),
+        Citizen target = context.level().getEntitiesOfClass(Citizen.class, actor.getBoundingBox().inflate(radius),
                 villager -> villager.isAlive() && actor.distanceTo(villager) <= radius && actor.hasLineOfSight(villager)
                     && context.mayAttack().test(villager) && !Captivity.isPrisoner(villager)
                     && Captivity.citizen(villager.getUUID().toString()) != null
