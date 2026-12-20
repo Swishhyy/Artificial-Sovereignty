@@ -17,7 +17,8 @@ public final class StonecutAction implements WorldAction {
     public Outcome perform(ActionContext context, Map<String, String> arguments) {
         Item input = RegistryIds.item(arguments.get("item"));
         Item wanted = RegistryIds.item(arguments.get("output"));
-        if (!Workstations.nearby(context, Blocks.STONECUTTER)) return Outcome.FAILURE;
+        Outcome station = Workstations.reach(context, Blocks.STONECUTTER);
+        if (station != Outcome.SUCCESS) return station;
         var recipeInput = new SingleRecipeInput(new ItemStack(input));
         ItemStack result = context.server().getRecipeManager().getRecipes().stream()
             .filter(holder -> holder.value().getType() == RecipeType.STONECUTTING)
