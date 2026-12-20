@@ -27,11 +27,15 @@ With Mod Menu installed, the mod's Configure button inside a world offers the sa
 | Templates | For the selected King: template ID, report version, states, citizens assigned, workers by state, kept versions, outcome report. Click a template to inspect it: an overview (live version, initial state, workers by state, report, validation result and unreachable states, parameters, interrupts), one row per state in breadth-first order (action, edges, conditions, timeout/retries/cooldown, workers here, failures this revision) and the kept previous versions with what changed since. | Draw graph, All templates |
 | Journal | The selected King's console: remembered events (long-term notable and critical events plus the recent buffer), newest first, one entry per event as `D<day> category: summary`, wrapped to the panel width and colored by kind (red errors and rejections, orange warnings such as exhausted budgets, shortages and war, cyan King speech, proclamations and diplomacy, yellow other notable events, gray routine). Includes what each King said in chat (`king_message`), decisions, rejections and provider errors. Filtered on the server by text, category, importance (important = notable or critical, or one level), game-day range and citizen UUID | filters, paging, click an entry for its full text |
 | Performance | The same text as `/sovereignty perf` | none |
-| Settings | Scalar settings of `config.json` (rules, limits, world) and of `providers`, `performance`, `players`, `housing`, `succession` and `governance` files; protected areas; dimension permissions; which files come from the world's own directory. A file that fails to load shows its error instead of its values. | one field editor per scope (`/sovereignty setting <scope> <field> <value>`), Protected areas (`/sovereignty protect add <dimension> <x> <z> <radius>`, `protect remove <index>`), Dimensions (`/sovereignty dimension allow|deny <id>`, `dimension all`) |
 
 The graph view draws each state as a box in a column by its distance from the initial state (states nothing reaches from the initial state, including interrupt targets, go in the last column). Edges are lines coloured by kind: green success, red failure, orange timeout, blue condition. A blue box has workers in it, a red box has failures this revision. Hover a box for its details; the mouse wheel scrolls vertically and the arrow buttons sideways.
 
 Click any row to read its full text. Hovering a line that does not fit shows it as a tooltip. The mouse wheel scrolls the list.
+Positions (a King's location on the Kings page, a citizen's position on the Citizens page) are drawn in light blue:
+clicking one closes the panel and types `/tp x y z` into your chat box, or `/execute in <dimension> run tp @s x y z`
+outside the overworld, without sending it, so you can check it and press Enter. The King is chosen from a dropdown
+that shows its kingdom name; the journal's event kind and importance are dropdowns too. Settings are not edited in
+the panel: use the Mod Menu configuration screen or the files (see [CONFIGURATION.md](CONFIGURATION.md)).
 
 ### Chat
 
@@ -39,7 +43,7 @@ Kingdom chat lines are short and colored: `[king]` in a color fixed per King ID,
 
 ### Refresh
 
-- **Refresh** asks the server for the open page again. **Auto** cycles off / 5 s / 15 s / 30 s and re-requests the open page at that interval while the panel is open. Each request is one bounded packet (page, King, offset, filter text, category, subject, importance, day range).
+- The open page refreshes itself every 5 seconds while the panel is open, keeping anything you have typed. Each request is one bounded packet; page buttons appear only when a page has more rows than fit.
 - Opening a page, changing the King, paging and every action also request the page.
 - The client sends at most one request per 600 ms and the server drops more than one request per player per 500 ms, both in wall-clock time, so a lagging server does not drop paced clicks. A request with no answer after 2 seconds is sent once more.
 - Leaving a server clears the panel's pages and selections, so nothing from one server shows on the next. Dashboards that arrive after a command do not change the selected King.

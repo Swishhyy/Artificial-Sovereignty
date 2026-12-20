@@ -371,6 +371,12 @@ final class SovereigntyScreen extends Screen {
                 return true;
             }
         }
+        String teleport = list.teleportAt(event.x(), event.y());
+        if (teleport != null) {
+            // Typed into the chat box, not sent: the operator reads it and presses Enter themselves.
+            minecraft.setScreenAndShow(new net.minecraft.client.gui.screens.ChatScreen(teleport, false));
+            return true;
+        }
         String detail = list.detailAt(event.x(), event.y());
         if (detail == null) return false;
         minecraft.setScreenAndShow(new DiagnosticsScreen(this, detail.lines().findFirst().orElse(""), detail));

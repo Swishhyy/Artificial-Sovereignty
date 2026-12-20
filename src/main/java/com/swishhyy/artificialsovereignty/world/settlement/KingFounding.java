@@ -106,6 +106,10 @@ public final class KingFounding {
             if (item == null || item == Items.AIR) continue;
             PhysicalInventory.put(villager.getInventory(), item, Math.min(supply.getValue(), PhysicalInventory.capacity(villager.getInventory(), item)));
         }
+        int banners = settings.startingItems().getOrDefault(com.swishhyy.artificialsovereignty.identity.KingdomBanner.STARTING_ITEM,
+            com.swishhyy.artificialsovereignty.identity.KingdomBanner.DEFAULT_COUNT);
+        if (banners > 0) com.swishhyy.artificialsovereignty.world.identity.KingdomBanners.give(level, villager.getInventory(),
+            com.swishhyy.artificialsovereignty.identity.KingdomBanner.of(settings.id(), state.identity), banners);
         state.kingUuid = villager.getUUID().toString();
         host.registerKing(villager.getUUID(), settings.id());
         state.kingBehavior.uuid = state.kingUuid;

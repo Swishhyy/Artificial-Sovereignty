@@ -55,14 +55,15 @@ public final class RowList {
                 for (var field : group.entrySet()) {
                     String text = label(field.getKey()) + ": " + field.getValue();
                     detail.append('\n').append(text);
+                    int color = teleport(text) == null ? FIELD_COLOR : POSITION_COLOR;
                     if (font == null) {
-                        lines.add(new Line(INDENT + text, index, FIELD_COLOR));
+                        lines.add(new Line(INDENT + text, index, color));
                         continue;
                     }
                     int wrapWidth = Math.max(1, textWidth() - font.width(INDENT + INDENT));
                     boolean first = true;
                     for (FormattedText part : font.splitIgnoringLanguage(Component.literal(text), wrapWidth)) {
-                        lines.add(new Line((first ? INDENT : INDENT + INDENT) + part.getString(Integer.MAX_VALUE), index, FIELD_COLOR));
+                        lines.add(new Line((first ? INDENT : INDENT + INDENT) + part.getString(Integer.MAX_VALUE), index, color));
                         first = false;
                     }
                 }
@@ -112,6 +113,27 @@ public final class RowList {
         return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
+    /** "x, y, z" optionally followed by a dimension, as the panel prints positions. */
+    private static final java.util.regex.Pattern POSITION =
+        java.util.regex.Pattern.compile("(-?\\d+), (-?\\d+), (-?\\d+)(?: ([a-z0-9_.-]+:[a-z0-9_./-]+))?");
+    private static final int POSITION_COLOR = 0xFF7FD8FF;
+
+    /** The teleport command for a position in the text, or null: plain /tp in the overworld, execute in elsewhere. */
+    static String teleport(String text) {
+        var match = POSITION.matcher(text);
+        if (!match.find()) return null;
+        String coords = match.group(1) + " " + match.group(2) + " " + match.group(3);
+        String dimension = match.group(4);
+        return dimension == null || dimension.equals("minecraft:overworld") ? "/tp " + coords
+            : "/execute in " + dimension + " run tp @s " + coords;
+    }
+
+    /** The teleport command for the position on the line under the mouse, or null. */
+    public String teleportAt(double mouseX, double mouseY) {
+        Line line = lineAt(mouseX, mouseY);
+        return line == null ? null : teleport(line.text());
+    }
+
     public void message(String text) {
         clearRows();
         lines.add(new Line(text, -1, FIELD_COLOR));
@@ -159,7 +181,10 @@ public final class RowList {
             graphics.text(font, font.plainSubstrByWidth(line.text(), textWidth), x, y + i * LINE_HEIGHT, line.color());
         }
         Line hovered = lineAt(mouseX, mouseY);
-        if (hovered != null && font.width(hovered.text()) > textWidth)
+        if (hovered != null && teleport(hovered.text()) != null)
+            graphics.setTooltipForNextFrame(font, font.split(Component.literal("Click to put " + teleport(hovered.text())
+                + " in your chat box"), TOOLTIP_WIDTH), mouseX, mouseY);
+        else if (hovered != null && font.width(hovered.text()) > textWidth)
             graphics.setTooltipForNextFrame(font, font.split(Component.literal(hovered.text().strip()), TOOLTIP_WIDTH), mouseX, mouseY);
         if (lines.size() > visibleLines()) {
             int thumb = Math.max(LINE_HEIGHT, height * visibleLines() / lines.size());

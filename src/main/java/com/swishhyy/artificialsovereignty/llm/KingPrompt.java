@@ -69,6 +69,7 @@ public final class KingPrompt {
             Daily upkeep: %d bread (or other accepted food) per citizen, from its own pockets, yours if beside you, or a loaded
             registered storage (food category first); three unpaid days means starvation. Stockpiles are real chests others can raid.
             Wheat plot yield 30 wheat/day is a planning estimate, not a guarantee. Three wheat makes one bread.
+            You spawn carrying banners in your kingdom's colours; place_banner sets one up, for example to mark your border.
             Actual growth and drops use Minecraft mechanics. Claims are bounded and other kingdoms/protected areas are off-limits for world edits.
             Relationships: neutral, wary, peaceful, allied, hostile (wary is neutral in effect). Laws are in-world policies, not server permissions.
             Attack players permitted by admin: %s; inter-king war permitted: %s.

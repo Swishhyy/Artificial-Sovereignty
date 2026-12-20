@@ -114,6 +114,8 @@ public final class AdminSnapshotBuilder {
             if (state != null) {
                 fields.put("objective", state.objective == null || state.objective.isBlank() ? "none yet" : state.objective);
                 if (state.generation > 1) fields.put("generation", Integer.toString(state.generation));
+                var body = state.kingUuid == null ? null : world.citizenEntity(state.kingUuid);
+                if (body != null && body.containsKey("position")) fields.put("location", body.get("position"));
                 fields.put("settlement", state.claimEstablished ? "at " + state.centerX + ", " + state.centerZ + " (" + state.kingDimension + ")" : "not founded yet");
                 fields.put("decisions", state.requests + " asked, " + state.failedRequests + " rejected" + (state.requestPending ? ", one being decided now" : ""));
                 fields.put("citizens", Integer.toString(state.workers.size()));

@@ -97,6 +97,8 @@ try:
         command("sovereignty review")
         time.sleep(4)
     else: raise RuntimeError("King did not spawn and apply a mock strategic decision")
+    if not re.search(r"[a-z_]+_banner=16", inspection): raise RuntimeError("King did not spawn with 16 kingdom banners: "+inspection)
+    print("Kingdom banners passed")
     # Bring the parties together in the test fixture and provide one real mature crop.
     king="@e[tag=as_smoke,tag=artificial_sovereignty_king,limit=1]"
     rival="@e[tag=as_rival,tag=artificial_sovereignty_king,limit=1]"
