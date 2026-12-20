@@ -72,12 +72,12 @@ Unit tests (`ReliabilityWave3Test`) exercise these rules on a slot inventory mod
 
 ## Event journals
 
-- One file per King: `<world>/data/as-events/<king>.jsonl`.
+- One Markdown file per King per day: `<world>/data/artificial-sovereignty/memory/<king>/short-term/day-NNNN.md`, with important events also kept in `long-term/` (see [MEMORY.md](MEMORY.md)).
 - Lines are built on the server thread when the event happens (with its timestamp), then written in order by a background thread. The server tick never waits on disk.
 - If more than 10,000 lines are waiting, new lines are dropped and counted (see Diagnostics). In-memory event history is unaffected.
 - The queue is flushed when the server stops.
-- When a journal reaches 4 MiB it is rotated to `<king>.1.jsonl`. Older segments shift to `.2` and `.3`, and the oldest is deleted. Each King uses at most about 16 MiB.
-- Recall reads the last 256 KiB. When the current file is shorter than that (just after a rotation), the rest is read from `<king>.1.jsonl`.
+- Past the `detailedMegabytes` cap the oldest day files are folded into one-line day summaries and deleted.
+- The debug report reads the newest day files back to about 256 KiB; recall searches everything off the server thread.
 
 ## Limits
 

@@ -101,6 +101,6 @@ try:
         time.sleep(options.snapshot_seconds)
 finally:
     stop_server()
-    events = run / "world/data/as-events"
-    if events.exists(): shutil.copytree(events, run / "journals", dirs_exist_ok=True)
-    note("Session ended; journals copied to " + str(run / "journals"))
+    memory = run / "world/data/artificial-sovereignty/memory"
+    if memory.exists(): shutil.copytree(memory, run / "memory", dirs_exist_ok=True)
+    note("Session ended; memory copied to " + str(run / "memory"))

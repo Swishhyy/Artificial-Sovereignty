@@ -1,6 +1,20 @@
 # Kingdom memory and recall
 
-A King never receives its whole history. Each kingdom keeps layered, bounded memory in the world save (`eventMemory` in `data/artificial-sovereignty.json`), and the full event stream is appended to `data/as-events/<king>.jsonl`.
+A King never receives its whole history. Each kingdom keeps layered, bounded memory in the world save (`eventMemory` in `data/artificial-sovereignty.json`), and everything it remembers is also written as readable Markdown in the world's own data folder (never in the client config):
+
+```
+<world>/data/artificial-sovereignty/memory/<king>/
+  short-term/day-0001.md ...   every event of that day; the oldest days are cleared past the cap
+  long-term/
+    history.md                 turning points and important decisions (founding, government, wars, deaths, treaties, ...)
+    day-summaries.md           one line per cleared short-term day
+    crafting.md                recipes citizens have made, and recipe lookups (rewritten at each save)
+    places.md                  named places and everything seen while exploring (rewritten at each save)
+    relations.md               standings, debts, stances, treaties and player records (rewritten at each save)
+    misc.md                    other notable events without a file of their own
+```
+
+Each event is one bullet, `- <time> day <n> [<category>] <summary>`. `history.md`, `misc.md` and `day-summaries.md` are never cleared. `places.md`, `relations.md` and `crafting.md` are views of the saved state, rewritten when it changes; edit those through the game, not by hand. Worlds from older versions have their `data/as-events` journals converted once at load; the old folder is kept as `data/as-events-backup`.
 
 ## Layers
 
@@ -9,7 +23,8 @@ A King never receives its whole history. Each kingdom keeps layered, bounded mem
 | Recent buffer | Every event, newest last | 48 events, oldest dropped |
 | Long-term log | Notable and critical events only | 96 events (critical at most 72); when full, the oldest event of the most numerous category in the lowest tier present is evicted, so one frequent category cannot push rarer ones out |
 | Daily counts (`Chronicle`) | Event counts per simulation day | 14 days |
-| Journal (disk) | Every event with wall-clock timestamp and simulation `day`, written in order by a background thread | Rotated at 4 MiB into `<king>.1.jsonl`…`.3.jsonl` (about 16 MiB per King); only the last 256 KiB is ever read, spanning the newest rotated segment after a rotation (see [RELIABILITY.md](RELIABILITY.md)) |
+| Short-term day files (disk) | Every event with wall-clock timestamp and simulation `day`, written in order by a background thread | `detailedMegabytes` per King (100 MB by default); the oldest days fold into `day-summaries.md`. Recall searches all of it off the server thread |
+| Recipe book (`recipeBook`) | How each item was actually crafted (a working grid, simple recipe, stonecutter or smithing inputs), and recipe lookups until the item is made | 512 items, never expire. A remembered grid lets any job run `craft item=NAME` with no grid and no model call |
 | Recall note | Answer to the King's last `recall` | 3000 characters |
 | Knowledge ledger (`knowledgeLedger`) | Answers to the King's successful prefixed `knowledge` queries, with the day learned | 32 facts of at most 240 characters; a repeated query refreshes its fact, the least recently confirmed is evicted |
 
@@ -60,7 +75,7 @@ On succession the ledger follows the existing `memory` setting: `reset` clears i
 
 ## Disk cap and daily summaries
 
-Each kingdom's detailed journal (`world/data/as-events/<king>.jsonl` plus rotated segments) is capped by `memory.json` `detailedMegabytes` (100 MB by default). When a rotation pushes a segment past the cap, its events are folded into `<king>.days.jsonl`: one line per day with the number of events, counts per category and up to 8 notable events (anything above routine importance) kept word for word. Summaries are never trimmed; a day is one or two lines, so even thousands of days add only a few megabytes.
+Each kingdom's short-term day files are capped by `memory.json` `detailedMegabytes` (100 MB by default). When a new day starts and the folder is over the cap, the oldest days are folded into `long-term/day-summaries.md`: one line per day with the number of events, counts per category and up to 8 notable events (anything above routine importance) kept word for word, then deleted. Summaries are never trimmed; a day is one line, so even thousands of days add only a few megabytes.
 
 ## Standings
 

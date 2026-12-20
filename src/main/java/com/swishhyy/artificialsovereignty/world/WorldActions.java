@@ -54,6 +54,8 @@ final class WorldActions {
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
+    /** The kingdom's crafting memory: a grid that worked before lets craft item=NAME run without one. */
+    com.swishhyy.artificialsovereignty.knowledge.RecipeBook recipes;
     /** Set by a successful chest transfer_items, so the caller can ledger registered storage. */
     BlockPos chestMoved;
     int chestDelta;
@@ -436,7 +438,16 @@ final class WorldActions {
         String name = id(args.get("item")).getPath();
         var recipe = SurvivalRecipes.RECIPES.get(name);
         if (recipe == null) {
-            report.accept("craft: no simple recipe for " + name + "; use grid=... with the real crafting pattern, or ask knowledge about " + name + ".");
+            String[] remembered = recipes == null ? null : recipes.grid(name);
+            if (remembered != null) {
+                Map<String, String> fromMemory = new HashMap<>(args);
+                fromMemory.put("grid", remembered[0]);
+                fromMemory.put("size", remembered[1]);
+                fromMemory.put("item", name);
+                return craftGrid(fromMemory);
+            }
+            report.accept("craft: no simple recipe for " + name + " and none remembered; use grid=... with the real crafting pattern"
+                + " once (it is then remembered), or ask knowledge about " + name + ".");
             return Outcome.FAILURE;
         }
         if (recipe.table()) {

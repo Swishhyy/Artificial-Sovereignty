@@ -25,6 +25,7 @@ public final class KnowledgeAnswers {
             if (parsed.isEmpty()) return Optional.empty();
             String answer = live(server, kingdom, king, parsed.get(), term);
             kingdom.knowledgeLedger().remember(parsed.get().term(), answer, server.overworld().getGameTime() / TICKS_PER_DAY);
+            if (parsed.get().kind() == KnowledgeQuery.Kind.RECIPE) kingdom.recipeBook().lookedUp(parsed.get().subject(), answer);
             return Optional.of(answer);
         } catch (IllegalArgumentException invalid) {
             return Optional.of(term + ": " + invalid.getMessage());

@@ -466,6 +466,7 @@ public final class SovereigntyGame {
         lastSavedTick = 0;
         integrity.reset();
         kingdoms = new HashMap<>();
+        writtenSnapshots.clear();
         dirty.clear();
         stateFile = server.getWorldPath(LevelResource.ROOT).resolve("data/artificial-sovereignty.json");
         ConfigurationLayers.enterWorld(this, server.getWorldPath(LevelResource.ROOT));
@@ -483,6 +484,13 @@ public final class SovereigntyGame {
         if (recovery != null) {
             ArtificialSovereignty.LOGGER.error("Artificial Sovereignty recovered world state: {}", recovery);
             integrity.recovered(recovery);
+        }
+        try {
+            // Once per world: journals from older versions become the Markdown memory folders; the old folder is kept.
+            String converted = com.swishhyy.artificialsovereignty.memory.MemoryMigration.convert(stateFile.getParent());
+            if (converted != null) ArtificialSovereignty.LOGGER.info("Artificial Sovereignty: {}", converted);
+        } catch (IOException conversion) {
+            ArtificialSovereignty.LOGGER.error("Could not convert the old event journals; they are untouched in data/as-events.", conversion);
         }
         for (var king : config.kings()) kingdoms.computeIfAbsent(king.id(), unused -> new KingdomState());
         for (var state : kingdoms.values()) {
@@ -1524,7 +1532,12 @@ public final class SovereigntyGame {
         var actions = new WorldActions(villager, worker, context.king(), context.mayEdit(),
             pos -> mayGather(state, (ServerLevel) villager.level(), pos), context.mayAttack(),
             context.report(), state.blueprints);
+        actions.recipes = state.recipeBook();
         var outcome = actions.perform(action, args);
+        if (outcome == BehaviorInterpreter.Outcome.SUCCESS) {
+            String learned = com.swishhyy.artificialsovereignty.world.crafting.RecipeMemory.learn(state.recipeBook(), action, args);
+            if (learned != null) appendEvent(server, settings.id(), "recipe_learned", learned);
+        }
         if (actions.chestMoved != null)
             com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.noteChestTransfer(context, actions.chestMoved,
                 WorldActions.item(args.get("item")), actions.chestDelta);
@@ -1714,12 +1727,31 @@ public final class SovereigntyGame {
         if (stateFile == null) return;
         dirty.markAll();
         stateWriter.submit(stateFile, snapshot());
+        writeMemorySnapshots();
+    }
+
+    /** Text last written per snapshot file, so an unchanged file is not rewritten every minute. */
+    private final Map<java.nio.file.Path, Integer> writtenSnapshots = new HashMap<>();
+
+    /** Rewrites each kingdom's places, relations and crafting files from its state, off the server thread. */
+    private void writeMemorySnapshots() {
+        java.nio.file.Path memory = stateFile.getParent().resolve(EventJournal.DIRECTORY);
+        kingdoms.forEach((id, state) -> {
+            if (!id.matches("[a-zA-Z0-9_-]{1,40}")) return;
+            var longTerm = new EventJournal(memory, id).longTerm();
+            com.swishhyy.artificialsovereignty.world.memory.MemorySnapshots.build(state).forEach((name, text) -> {
+                var file = longTerm.resolve(name);
+                if (Integer.valueOf(text.hashCode()).equals(writtenSnapshots.put(file, text.hashCode()))) return;
+                journals.write(file, text);
+            });
+        });
     }
 
     /** Snapshots only kingdoms marked changed since the last save (bounded by periodic full saves). */
     private void periodicSave() {
         if (stateFile == null) return;
         stateWriter.submit(stateFile, snapshot());
+        writeMemorySnapshots();
     }
 
     /** Builds JSON trees on the server thread; turning them into text happens on the writer thread. */

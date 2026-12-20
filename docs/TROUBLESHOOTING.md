@@ -21,4 +21,4 @@ To report a problem, run `/sovereignty debug` after it happens and send the file
 
 ## Reporting a problem
 
-Open an issue at https://github.com/Swishhyy/Artificial-Sovereignty/issues with: the mod, Minecraft, Fabric Loader, Fabric API and Java versions; provider and model; `logs/latest.log`; the output of `/sovereignty status` and `/sovereignty inspect <king>`; and the relevant lines of `<world>/data/as-events/<king>.jsonl`. Remove any API keys before sharing logs (the mod never writes them, but a shell script might).
+Open an issue at https://github.com/Swishhyy/Artificial-Sovereignty/issues with: the mod, Minecraft, Fabric Loader, Fabric API and Java versions; provider and model; `logs/latest.log`; the output of `/sovereignty status` and `/sovereignty inspect <king>`; and the relevant day files from `<world>/data/artificial-sovereignty/memory/<king>/short-term/` (or a `/sovereignty debug` report). Remove any API keys before sharing logs (the mod never writes them, but a shell script might).

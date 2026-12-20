@@ -238,7 +238,9 @@ try:
     smoke = saved()["smoke"]
     rival = saved()["rival"]
     assert smoke["objective"] == "wave1-composite"
-    journal = [json.loads(line) for line in (run / "world/data/as-events/smoke.jsonl").read_text().splitlines() if line.strip()]
+    # Memory is Markdown day files: "- <time> day <n> [<category>] <summary>".
+    journal = [{"category": match.group(1)} for day in sorted((run / "world/data/artificial-sovereignty/memory/smoke/short-term").glob("day-*.md"))
+               for match in [re.match(r"- \S+ day -?\d+ \[([a-z0-9_]+)] ", line) for line in day.read_text().splitlines()] if match]
     rejections = [event for event in journal if event["category"] == "decision_rejected"]
     assert len(rejections) == 1, rejections
     assert "gather" not in smoke["templates"] and "journey" in smoke["templates"]
