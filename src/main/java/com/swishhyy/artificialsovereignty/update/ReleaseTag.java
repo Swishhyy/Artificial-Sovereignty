@@ -11,7 +11,7 @@ import net.fabricmc.loader.api.VersionParsingException;
  * A tag for {@code mc26.4} suits every 26.4.x game; a tag for {@code mc26.4.1} suits only 26.4.1.
  */
 public record ReleaseTag(SemanticVersion modVersion, String minecraftVersion) {
-    private static final Pattern TAG = Pattern.compile("v(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)\\+mc(\\d+(?:\\.\\d+){1,2})");
+    private static final Pattern TAG = Pattern.compile("v(\\d+(?:\\.\\d+){2,3}(?:-[0-9A-Za-z.-]+)?)\\+mc(\\d+(?:\\.\\d+){1,2})");
 
     public static Optional<ReleaseTag> parse(String tag) {
         if (tag == null) return Optional.empty();
