@@ -1080,7 +1080,7 @@ public final class SovereigntyGame {
         if (state.unchangedReviews < STALLED_REVIEWS) return "";
         return "No progress: over your last " + state.unchangedReviews + " decisions your population, claim and every inventory stayed exactly"
             + " the same. Repeating the same plan will not change that; check your jobs' failures and the resources actually near you,"
-            + " and consider something different (anywhere within 16 blocks may simply lack what you seek).\n";
+            + " and consider something different (the area you search may simply lack what you seek).\n";
     }
 
     /** Citizen actions may also edit outside the claim where dimensions.json allows it; housing and spawning never do. */
@@ -1423,7 +1423,7 @@ public final class SovereigntyGame {
         String prompt = KingPrompt.system(config);
         List<String> sentInbox = Correspondence.batch(state.inbox);
         String goal = com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.active().goalFor(id);
-        String stalled = stalledNotice(server, state, king);
+        String stalled = replyTo == null ? stalledNotice(server, state, king) : "";
         String observation = (goal.isEmpty() ? "" : "Goal set by this world's administrator (how you pursue it is yours to decide): " + goal + "\n")
             + stalled
             + "King ID: " + id + "; model: " + settings.model()

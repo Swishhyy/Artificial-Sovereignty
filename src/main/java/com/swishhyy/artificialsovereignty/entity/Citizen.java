@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.npc.InventoryCarrier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -40,6 +41,9 @@ public class Citizen extends PathfinderMob implements InventoryCarrier {
         getNavigation().setCanOpenDoors(true);
         getNavigation().setCanFloat(true);
         getNavigation().setRequiredPathLength(REQUIRED_PATH_LENGTH);
+        // As vanilla villagers: keep away from fire and never path through it.
+        setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 16);
+        setPathfindingMalus(PathType.FIRE, -1);
         setCanPickUpLoot(false);
     }
 
@@ -65,6 +69,12 @@ public class Citizen extends PathfinderMob implements InventoryCarrier {
             CitizenMotion.tick(level, this);
         }
         super.customServerAiStep(level);
+    }
+
+    /** Players may not drag Kings or citizens around on a lead. */
+    @Override
+    public boolean canBeLeashed() {
+        return false;
     }
 
     @Override

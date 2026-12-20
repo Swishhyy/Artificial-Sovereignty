@@ -3,7 +3,6 @@ package com.swishhyy.artificialsovereignty;
 import com.google.gson.JsonParser;
 import com.swishhyy.artificialsovereignty.behavior.PrimitiveCatalog;
 import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
-import com.swishhyy.artificialsovereignty.identity.ArmorColors;
 import com.swishhyy.artificialsovereignty.identity.BannerDesign;
 import com.swishhyy.artificialsovereignty.identity.CitizenNamesField;
 import com.swishhyy.artificialsovereignty.identity.KingdomIdentity;
@@ -100,15 +99,6 @@ class IdentityWave3Test {
         assertEquals(AppearanceRole.SOLDIER, AppearanceRole.of(false, "Mine Guard"));
         assertNull(Outfit.byOrdinal(Outfit.values().length));
         assertEquals(Outfit.PLAIN, Outfit.byOrdinal(0));
-    }
-
-    @Test void armorColorsComeFromRecognisableArmorOnly() {
-        assertEquals(0xffc9ccd1, ArmorColors.of("iron_chestplate", 0));
-        assertEquals(0xff123456, ArmorColors.of("leather_boots", 0x123456));
-        assertEquals(0xffffffff, ArmorColors.of("leather_helmet", 0xffffff), "white leather is still visible");
-        assertEquals(ArmorColors.NONE, ArmorColors.of("iron_sword", 0));
-        assertEquals(ArmorColors.NONE, ArmorColors.of("carved_pumpkin", 0));
-        assertEquals(ArmorColors.NONE, ArmorColors.of("", 0));
     }
 
     @Test void citizenNamesAreBoundedPrintableAndClearable() {

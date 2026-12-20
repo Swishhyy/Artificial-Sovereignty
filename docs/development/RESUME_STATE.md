@@ -2,7 +2,8 @@
 
 Updated 2026-12-19.
 
-- **Branch:** `integration/wave-3`, to be merged to `main` by PR.
+- **Branch:** `feat/citizen-mob` (stacked on `fix/decision-shapes`, PR #17); both await the user's merge.
+- **Citizen mob:** Kings and citizens are `artificial-sovereignty:citizen` (player model, 36-slot inventory, armor and held items drawn, faction-recoloured skin from `textures/entity/citizen.png`, gold crown for Kings). Tagged villagers in old saves convert on load (smoke-checked with a loose tagged villager only; a live King's conversion is not yet verified). Clients now need the mod. Skins checked only as offline previews, not in a running client.
 - **Done:** all directive phases and GitHub issues #7–#15 are implemented (tracker: `[?]` = awaiting live verification).
   - 524 unit tests pass.
   - The three server smoke scenarios pass.
