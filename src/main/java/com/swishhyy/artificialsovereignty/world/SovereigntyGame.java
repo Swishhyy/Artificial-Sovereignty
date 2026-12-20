@@ -1154,7 +1154,7 @@ public final class SovereigntyGame {
         return mayEdit(state, level, position, false);
     }
 
-    /** A log or leaf block out in the wilderness, which citizens may fell like a player when world-access.json allows it. */
+    /** A log or leaf block out in the wilderness, which a felling citizen may cut like a player when world-access.json allows it. */
     private static boolean wildTree(ServerLevel level, BlockPos position) {
         if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().wildernessTrees() || !level.hasChunkAt(position)) return false;
         var block = level.getBlockState(position);
@@ -1194,9 +1194,14 @@ public final class SovereigntyGame {
 
     /** Citizen actions may also edit outside the claim where dimensions.json allows it; housing and spawning never do. */
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position, boolean citizenAction) {
+        return mayEdit(state, level, position, citizenAction, false);
+    }
+
+    /** felling: the citizen is felling a tree, which may also take wild trees outside any claim (wildTree). */
+    private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position, boolean citizenAction, boolean felling) {
         if (!config.world().allowWorldEdits() || !(inClaim(state, level, position) || citizenAction && scoutingGround(state, level, position)
             || citizenAction && com.swishhyy.artificialsovereignty.world.dimensions.ForeignEdits.allows(state, level, position)
-            || citizenAction && wildTree(level, position))) return false;
+            || felling && wildTree(level, position))) return false;
         if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
         for (var area : config.world().protectedAreas())
             if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;
@@ -1478,8 +1483,10 @@ public final class SovereigntyGame {
                                         KingdomState state, CitizenState worker, Citizen villager) {
         com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.authorize(villager,
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true), server.getTickCount());
+        // Only fell_tree reaches past the claim, and it only cuts trees with natural leaves, never player-built log walls.
+        boolean felling = "fell_tree".equals(worker.currentWork);
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
-            pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true),
+            pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true, felling),
             entity -> mayAttack(state, entity),
             summary -> {
                 worker.lastReport = summary;
