@@ -27,7 +27,7 @@ Only results that were actually run are marked. Last refresh: 2026-12-19, branch
 
 ## Runs
 
-- Unit tests: 523 passing (`gradlew build`, JDK 25).
+- Unit tests: 524 passing (`gradlew build`, JDK 25).
 - Smoke tests (local, Windows): `server-smoke.sh`, `server-smoke-wave1.sh`, `server-smoke-wave2.sh` all pass.
 - CI: client startup smoke passed under Xvfb.
 - Real model (`qwen3:8b` on local Ollama, two Kings): sessions found and fixed four blockers.
@@ -35,5 +35,5 @@ Only results that were actually run are marked. Last refresh: 2026-12-19, branch
   2. Unknown fields rejected whole decisions.
   3. The test server paused when empty.
   4. The observation repeated sections.
-  See RESUME_STATE.md for the latest session result.
+  Latest 15-minute session: one King had 4 decisions accepted, published jobs, recruited a citizen and sent diplomacy; the other was still scouting.
 - Not run: OpenAI, Anthropic, Gemini and CLI providers (paid, not authorised); real-client play; benchmarks.
