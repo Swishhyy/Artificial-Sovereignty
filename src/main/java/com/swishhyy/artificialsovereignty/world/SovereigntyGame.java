@@ -937,8 +937,11 @@ public final class SovereigntyGame {
             playerPolicies.note(server, state, player, entity.getUUID().toString().equals(state.kingUuid) ? "harmed_king" : "harmed_citizen", "");
             playerPolicies.enforceLaw(server, id, state, player, "harm");
             civic.harmed(server, id, state, player, entity.getUUID().toString().equals(state.kingUuid));
+            state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
+        } else {
+            // Mobs and hazards hurt citizens all night; they bring the review forward, but no sooner than routine work does.
+            state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
         }
-        state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
     }
 
     private void onLocalBreak(ServerLevel level, String player, BlockPos pos) {
