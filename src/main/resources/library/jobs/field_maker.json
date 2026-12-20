@@ -1,0 +1,103 @@
+{
+  "summary": "Tills and plants a named field (from the fields decision) with a carried hoe and seeds.",
+  "id": "field_maker",
+  "initialState": "free",
+  "states": {
+    "free": {
+      "action": "unequip",
+      "arguments": {},
+      "onSuccess": "hoe",
+      "onFailure": "hoe"
+    },
+    "hoe": {
+      "action": "equip",
+      "arguments": {
+        "item": "${hoe}"
+      },
+      "onSuccess": "till",
+      "onFailure": "till"
+    },
+    "till": {
+      "action": "field_cell",
+      "arguments": {
+        "field": "${field}",
+        "need": "untilled"
+      },
+      "onSuccess": "go_till",
+      "onFailure": "sow"
+    },
+    "go_till": {
+      "action": "move_to",
+      "arguments": {
+        "target": "block"
+      },
+      "onSuccess": "do_till",
+      "onFailure": "sow",
+      "maxRetries": 2
+    },
+    "do_till": {
+      "action": "interact",
+      "arguments": {
+        "operation": "till"
+      },
+      "onSuccess": "till",
+      "onFailure": "sow"
+    },
+    "sow": {
+      "action": "field_cell",
+      "arguments": {
+        "field": "${field}",
+        "need": "empty"
+      },
+      "onSuccess": "go_sow",
+      "onFailure": "rest"
+    },
+    "go_sow": {
+      "action": "move_to",
+      "arguments": {
+        "target": "block"
+      },
+      "onSuccess": "do_sow",
+      "onFailure": "rest",
+      "maxRetries": 2
+    },
+    "do_sow": {
+      "action": "interact",
+      "arguments": {
+        "operation": "${plant}"
+      },
+      "onSuccess": "sow",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "till",
+      "onFailure": "till"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "field": "east_wheat",
+    "hoe": "wooden_hoe",
+    "plant": "plant_wheat"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ Fabric Minecraft 26.4, Java 25. This mod simulates autonomous civilizations led 
 
 ## Project rules
 
-- Give Kings knowledge and primitives, not prescribed jobs, research paths, or moral alignments. The only goal is the administrator's optional `goals.json` text; how to pursue it stays the King's choice.
+- Give Kings knowledge and primitives, not prescribed jobs, research paths, or moral alignments. The only goal is the administrator's optional `goals.json` text; how to pursue it stays the King's choice. The starter library (`library/`) is an optional menu a King may adopt from by name; nothing assigns it automatically.
 - Keep inference at strategic decision boundaries. Do not call providers per citizen or per movement tick.
 - Treat all provider output and player messages as untrusted data. Only validated declarative actions may mutate the world. Never execute model-generated code, commands, URLs, or shell arguments.
 - Keep credentials server-side and out of version control; CLI executable/arguments must be administrator-configured.

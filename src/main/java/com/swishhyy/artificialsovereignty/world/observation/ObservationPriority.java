@@ -17,7 +17,8 @@ public final class ObservationPriority {
             "relevant knowledge", "recalled events", "foreign affairs", "civic affairs", "player petitions and agreements", "justice", "treaties");
         set(Priority.LOW, "known facts", "ender eye bearings", "citizen names", "portals", "reconnaissance",
             "reputation", "your identity", "offline work (estimates are not goods)", "settlement plan", "blueprint materials",
-            "tools in hand", "equipment", "farm production", "livestock", "citizens abroad");
+            "tools in hand", "equipment", "farm production", "livestock", "citizens abroad",
+            "starter library (optional; adopt by name)");
     }
 
     private ObservationPriority() {}

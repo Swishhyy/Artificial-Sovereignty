@@ -1,0 +1,27 @@
+{
+  "summary": "Stands watch and fights hostile mobs or permitted hostile players nearby.",
+  "id": "guard",
+  "initialState": "watch",
+  "states": {
+    "watch": {
+      "action": "guard",
+      "arguments": {
+        "radius": "${radius}",
+        "watch": "60"
+      },
+      "onSuccess": "watch",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "100"
+      },
+      "onSuccess": "watch",
+      "onFailure": "watch"
+    }
+  },
+  "parameters": {
+    "radius": "12"
+  }
+}

@@ -1,0 +1,274 @@
+{
+ "summary": "An 11x11 fence around a field with a south gate and corner torches; tilled and watered by the field's workers.",
+ "id": "farm_plot",
+ "params": {
+  "fence": "oak_fence"
+ },
+ "blocks": [
+  {
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 1,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 2,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 3,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 4,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 5,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 7,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 8,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 9,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 1,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 1,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 2,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 2,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 3,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 3,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 4,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 4,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 5,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 5,
+   "y": 0,
+   "z": 10,
+   "item": "oak_fence_gate",
+   "facing": "south"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 7,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 7,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 8,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 8,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 9,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 9,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 1,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 2,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 3,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 4,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 5,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 7,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 8,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 9,
+   "item": "$fence"
+  },
+  {
+   "x": 10,
+   "y": 0,
+   "z": 10,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 1,
+   "z": 0,
+   "item": "torch"
+  },
+  {
+   "x": 0,
+   "y": 1,
+   "z": 10,
+   "item": "torch"
+  },
+  {
+   "x": 10,
+   "y": 1,
+   "z": 0,
+   "item": "torch"
+  },
+  {
+   "x": 10,
+   "y": 1,
+   "z": 10,
+   "item": "torch"
+  }
+ ]
+}

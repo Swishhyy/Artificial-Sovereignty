@@ -84,6 +84,15 @@ final class DecisionExecutor {
                 var notes = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes();
                 for (var query : response.getAsJsonArray("knowledge")) {
                     String term = query.getAsString();
+                    if (term.startsWith("library:")) {
+                        var library = com.swishhyy.artificialsovereignty.library.StarterLibrary.active();
+                        String id = term.substring("library:".length());
+                        Object design = library.jobs().containsKey(id) ? library.jobs().get(id).machine()
+                            : library.buildings().containsKey(id) ? library.buildings().get(id).blueprint() : null;
+                        notes.add(term, term + "=" + (design == null ? "no such entry; jobs " + library.jobs().keySet()
+                            + ", buildings " + library.buildings().keySet() : GSON.toJson(design)));
+                        continue;
+                    }
                     if (term.startsWith("template:") || term.startsWith("blueprint:")) {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);

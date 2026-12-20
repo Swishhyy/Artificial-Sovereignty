@@ -178,6 +178,8 @@ public final class PrimitiveCatalog {
         add("operate", "x,y,z or remembered position of a lever, button, trapdoor, fence gate or door; operation=toggle,\n"
             + "  on, off or press (buttons). Hand-operated components only (not iron doors/trapdoors). Needs edit rights there.");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
+        add("store", "storage=<registered storage>, optional item=ID (only that), optional keep=ID,ID (kept back). Walks there and puts\n"
+            + "  carried items in: everything except tools, weapons and armor unless item is given. Stores what fits; fails when full.");
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64, optional route=<name>. Walks to the source, takes\n"
             + "  the items (reserved against other workers), carries them to the target (following the route first when the target is\n"
             + "  over 64 blocks away) and deposits. Fails if the target is full. Treasury storage obeys department budgets.");

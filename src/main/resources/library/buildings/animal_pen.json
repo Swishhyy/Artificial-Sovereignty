@@ -1,0 +1,154 @@
+{
+ "summary": "A 7x7 fenced animal pen with a gate on the south side.",
+ "id": "animal_pen",
+ "params": {
+  "fence": "oak_fence"
+ },
+ "blocks": [
+  {
+   "x": 0,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 1,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 2,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 3,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 4,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 5,
+   "item": "$fence"
+  },
+  {
+   "x": 0,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 1,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 1,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 2,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 2,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 3,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 3,
+   "y": 0,
+   "z": 6,
+   "item": "oak_fence_gate",
+   "facing": "south"
+  },
+  {
+   "x": 4,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 4,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 5,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 5,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 0,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 1,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 2,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 3,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 4,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 5,
+   "item": "$fence"
+  },
+  {
+   "x": 6,
+   "y": 0,
+   "z": 6,
+   "item": "$fence"
+  }
+ ]
+}

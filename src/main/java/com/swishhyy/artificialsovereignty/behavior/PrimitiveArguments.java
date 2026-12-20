@@ -67,6 +67,8 @@ public final class PrimitiveArguments {
         add("repair_project", rule().require("project").example("{\"project\":\"wall\"}"));
         add("haul", rule().require("from").require("to").require("item").id("item", IdKind.ITEM).range("count", 1, 64)
             .example("{\"from\":\"mine_chest\",\"to\":\"project:wall\",\"item\":\"cobblestone\",\"count\":\"32\"}"));
+        add("store", rule().require("storage").id("item", IdKind.ITEM)
+            .example("{\"storage\":\"granary\",\"keep\":\"wheat_seeds,bread\"}"));
         add("inventory_storage", rule().require("name").example("{\"name\":\"granary\"}"));
         add("light_portal", rule().together(XYZ).example("{} after find_block obsidian"));
         add("use_portal", rule().range("radius", 1, 16).together(XYZ).example("{\"radius\":\"8\"}"));

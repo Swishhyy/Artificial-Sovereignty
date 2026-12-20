@@ -254,6 +254,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(
             com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory));
         ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()));
@@ -419,6 +420,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(goalSettings);
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(memorySettings);
+        com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(survivalSettings);
         ConfigurationLayers.activateExtras(extras);
         invalidatePendingDecisions();

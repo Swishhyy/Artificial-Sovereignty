@@ -1,0 +1,69 @@
+{
+  "summary": "Fells natural trees with the best axe carried, replants saplings, stores logs.",
+  "id": "woodcutter",
+  "initialState": "tool",
+  "states": {
+    "tool": {
+      "action": "select_tool",
+      "arguments": {
+        "block": "oak_log"
+      },
+      "onSuccess": "fell",
+      "onFailure": "fell"
+    },
+    "fell": {
+      "action": "fell_tree",
+      "arguments": {
+        "radius": "16",
+        "replant": "true",
+        "clear_leaves": "true"
+      },
+      "onSuccess": "pick",
+      "onFailure": "store"
+    },
+    "pick": {
+      "action": "collect_items",
+      "arguments": {},
+      "onSuccess": "fell",
+      "onFailure": "fell"
+    },
+    "store": {
+      "action": "store",
+      "arguments": {
+        "storage": "${storage}",
+        "keep": "${keep}"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "tool",
+      "onFailure": "tool"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "storage": "lumber",
+    "keep": "oak_sapling,spruce_sapling,birch_sapling,bread"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

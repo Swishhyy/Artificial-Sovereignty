@@ -1,0 +1,36 @@
+{
+  "summary": "Explores outward in a spiral, remembering forests, water, caves, ores, villages and other kingdoms, then returns to the King.",
+  "id": "scout",
+  "initialState": "out",
+  "states": {
+    "out": {
+      "action": "explore",
+      "arguments": {
+        "direction": "spiral",
+        "distance": "${distance}"
+      },
+      "onSuccess": "home",
+      "onFailure": "home"
+    },
+    "home": {
+      "action": "move_to",
+      "arguments": {
+        "target": "king"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest",
+      "maxRetries": 2
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "2400"
+      },
+      "onSuccess": "out",
+      "onFailure": "out"
+    }
+  },
+  "parameters": {
+    "distance": "96"
+  }
+}
