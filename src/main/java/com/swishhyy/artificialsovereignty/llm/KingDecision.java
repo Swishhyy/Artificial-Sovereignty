@@ -220,6 +220,7 @@ public final class KingDecision {
                 notes.add("adopt (a list of names was read as each with its default values)");
             }
         }
+        tidyProjects(decision, notes);
         JsonElement queries = decision.get("knowledge");
         if (queries != null && queries.isJsonArray() && queries.getAsJsonArray().size() > MAX_KNOWLEDGE_QUERIES) {
             var kept = new com.google.gson.JsonArray();
@@ -318,6 +319,34 @@ public final class KingDecision {
     private static void dropColors(JsonObject identity, com.google.gson.JsonArray notes) {
         identity.remove("colors");
         notes.add("identity.colors (dropped: use {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"} or dye names such as red)");
+    }
+
+    /** A single project instead of a list, extra keys and punctuation in a purpose would each throw the whole plan away. */
+    private static void tidyProjects(JsonObject decision, com.google.gson.JsonArray notes) {
+        if (!(decision.get("projects") instanceof JsonObject projects)) return;
+        if (projects.get("create") instanceof JsonObject single) {
+            var list = new com.google.gson.JsonArray();
+            list.add(single);
+            projects.add("create", list);
+            notes.add("projects.create (one project was read as a list of one)");
+        }
+        if (!(projects.get("create") instanceof com.google.gson.JsonArray creates)) return;
+        for (JsonElement element : creates) {
+            if (!(element instanceof JsonObject create)) continue;
+            for (String key : List.copyOf(create.keySet())) {
+                if (com.swishhyy.artificialsovereignty.construction.ProjectsField.CREATE_KEYS.contains(key)) continue;
+                create.remove(key);
+                notes.add("projects.create." + key + " (ignored: not a project setting)");
+            }
+            if (create.get("purpose") instanceof JsonElement purpose && purpose.isJsonPrimitive()) {
+                String raw = purpose.getAsString(), clean = raw.replaceAll("[^a-zA-Z0-9 _-]", " ").replaceAll(" +", " ").strip();
+                if (clean.length() > 32) clean = clean.substring(0, 32).strip();
+                if (!clean.equals(raw) && !clean.isEmpty()) {
+                    create.addProperty("purpose", clean);
+                    notes.add("projects.create.purpose (read as \"" + clean + "\")");
+                }
+            }
+        }
     }
 
     private static boolean parses(JsonObject identity) {

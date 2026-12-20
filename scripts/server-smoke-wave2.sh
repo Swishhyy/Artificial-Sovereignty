@@ -282,12 +282,12 @@ try:
     settle(40, rival_told, 3)
     check("military: the rival King is told of the declaration", prompt_since(mark, "test-rival", "war declared on us by"))
 
-    # 8. A malformed wave-2 decision (bad identity color) is rejected whole: no contract, peace or objective applied.
+    # 8. A malformed wave-2 decision (a kingdom name with formatting codes) is rejected whole: no contract, peace or objective applied.
     before = failures()
     phase.update(name="malformed", decision={"objective": "should-not-apply",
         "contracts": {"post": [{"id": "bad_c", "description": "partial", "deliver": {"wheat": 1}, "reward": {"bread": 1}, "expiresDay": 100000, "maxCompletions": 1}]},
         "military": {"war": {"peace": ["rival"]}},
-        "identity": {"name": "X", "colors": {"primary": "not-a-colour", "secondary": "#000000"}}})
+        "identity": {"name": "\u00a7cX"}})
     def rejected():
         if "malformed" not in served: command("sovereignty review")
         return failures() >= before + 1

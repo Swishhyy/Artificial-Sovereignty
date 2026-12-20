@@ -36,6 +36,16 @@ class DecisionShapeTest {
     }
 
     @Test
+    void projectSlipsAreTidied() {
+        var decision = KingDecision.parse("""
+            {"projects":{"create":{"id":"grain_field","blueprint":"farm_plot","x":1,"y":64,"z":2,
+             "requires":["wheat_seeds"],"purpose":"Food: wheat, for bread & upkeep (main supply)"}}}""");
+        var create = decision.getAsJsonObject("projects").getAsJsonArray("create").get(0).getAsJsonObject();
+        assertFalse(create.has("requires"));
+        assertEquals("Food wheat for bread upkeep main", create.get("purpose").getAsString());
+    }
+
+    @Test
     void unreadableColoursAreDroppedNotTheDecision() {
         var decision = KingDecision.parse("""
             {"objective":"grow","identity":{"name":"Hearthmere","colors":{"primary":"#B02E26","secondary":"gold"}}}""");
