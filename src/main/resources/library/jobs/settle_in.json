@@ -1,0 +1,65 @@
+{
+  "summary": "Default routine for anyone without a job: fells nearby trees, replants, picks up the drops, sleeps at night. Runs until the King names a job.",
+  "id": "settle_in",
+  "initialState": "tool",
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ],
+  "states": {
+    "tool": {
+      "action": "select_tool",
+      "arguments": {
+        "block": "oak_log"
+      },
+      "onSuccess": "fell",
+      "onFailure": "fell"
+    },
+    "fell": {
+      "action": "fell_tree",
+      "arguments": {
+        "radius": "16",
+        "replant": "true",
+        "clear_leaves": "true"
+      },
+      "onSuccess": "pick",
+      "onFailure": "seek"
+    },
+    "pick": {
+      "action": "collect_items",
+      "arguments": {},
+      "onSuccess": "fell",
+      "onFailure": "fell"
+    },
+    "seek": {
+      "action": "travel",
+      "arguments": {
+        "nearest": "forest"
+      },
+      "onSuccess": "fell",
+      "onFailure": "rest",
+      "cooldownTicks": 1200
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "tool",
+      "onFailure": "tool"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  }
+}

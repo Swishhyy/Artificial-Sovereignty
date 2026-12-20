@@ -84,6 +84,8 @@ public final class CitizenState {
     public transient int delegationsInWindow;
     /** Server tick idle time was last counted for the finished template's report. */
     public transient long idleCountedAt = -1;
+    /** Server tick a stopped job was first seen stopped, for the default routine's grace period; -1 when running. */
+    public transient long stoppedSeenAt = -1;
     /** Temporary blocks, placed vehicle and pursuit of navigation primitives; null until first used. */
     public com.swishhyy.artificialsovereignty.world.navigation.NavigationRecord navigation;
     /** Personal name the King gave this citizen; null when none (and in older saves). */

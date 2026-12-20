@@ -13,5 +13,6 @@ jobs/herder.json
 jobs/hunter.json
 jobs/miner.json
 jobs/scout.json
+jobs/settle_in.json
 jobs/shepherd.json
 jobs/woodcutter.json

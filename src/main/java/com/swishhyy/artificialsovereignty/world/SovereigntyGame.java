@@ -780,6 +780,7 @@ public final class SovereigntyGame {
                              CitizenState citizen, Citizen villager) {
         if (citizen.completed) com.swishhyy.artificialsovereignty.world.behavior.ActionStep.countIdle(state, citizen, server.getTickCount());
         if (com.swishhyy.artificialsovereignty.world.military.Captivity.held(server, citizen, villager)) return;
+        if (com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.engage(state, citizen, server.getTickCount())) dirty.mark(settings.id());
         if (citizen.template == null || citizen.completed) return;
         dirty.mark(settings.id());
         BehaviorMachine machine = state.templates.get(citizen.template);
@@ -1461,7 +1462,9 @@ public final class SovereigntyGame {
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
             + "; your own body: " + (state.kingBehavior.template == null || state.kingBehavior.completed
                 ? "idle. Speech and objectives do not move you; only a job named in kingBehavior makes your body act"
-                : "running job " + state.kingBehavior.template)
+                : com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.JOB.equals(state.kingBehavior.template)
+                    ? "running the default settle_in routine (cut wood, sleep at night) until you name a job in kingBehavior"
+                    : "running job " + state.kingBehavior.template)
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
             + "; jobs (behavior templates): " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)
