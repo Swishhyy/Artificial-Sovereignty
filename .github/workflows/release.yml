@@ -4,7 +4,7 @@
 name: release
 on:
   push:
-    tags: ['v*+mc*']
+    tags: ['v*']  # the version check below rejects tags not of the form v<version>+mc<minecraft>
 
 permissions:
   contents: write
