@@ -258,9 +258,14 @@ public final class KingFounding {
     private static final int STARTER_BED_SEARCH_RADIUS = 10;
     private static final int STARTER_BED_SEARCH_HEIGHT = 4;
 
-    /** Places starter beds on the nearest valid ground near the founding point; returns how many it placed. */
+    /**
+     * Places starter beds in a row south-east of the founding point, then on the nearest other valid ground for any
+     * that did not fit; returns how many it placed.
+     */
     private int starterBeds(ServerLevel level, KingdomState state, BlockPos origin, int count) {
         int placed = 0;
+        for (int i = 0; i < count; i++)
+            if (placeStarterBed(level, state, origin.offset(3 + (i % 4) * 2, 0, 3 + (i / 4) * 3))) placed++;
         for (int radius = 2; radius <= STARTER_BED_SEARCH_RADIUS && placed < count; radius++)
             for (int dx = -radius; dx <= radius && placed < count; dx++)
                 for (int dz = -radius; dz <= radius && placed < count; dz++) {
