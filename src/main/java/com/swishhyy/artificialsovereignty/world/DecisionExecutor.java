@@ -240,8 +240,9 @@ final class DecisionExecutor {
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
             // "all" sets the job of every citizen the decision does not name one for.
-            for (var citizen : state.workers) if (assignments.has(citizen.uuid) || assignments.has(ALL_CITIZENS)) {
-                String template = assignments.get(assignments.has(citizen.uuid) ? citizen.uuid : ALL_CITIZENS).getAsString();
+            for (var citizen : state.workers) if (keyFor(assignments, citizen) != null || assignments.has(ALL_CITIZENS)) {
+                String key = keyFor(assignments, citizen);
+                String template = assignments.get(key != null ? key : ALL_CITIZENS).getAsString();
                 // Restating a citizen's current template keeps its arguments, and its progress while it still runs.
                 boolean restated = template.equals(citizen.template);
                 if (restated && !citizen.completed) continue;
@@ -249,19 +250,33 @@ final class DecisionExecutor {
                     citizen.assign(template, restated ? citizen.arguments : null);
                 else skipped(server, settings, "assignments." + citizen.uuid, template);
             }
+            var named = new java.util.ArrayList<String>();
+            for (String key : assignments.keySet())
+                if (!key.equals(ALL_CITIZENS) && state.workers.stream().noneMatch(citizen -> key.equals(keyFor(assignments, citizen))))
+                    named.add(safe(key, 40));
+            if (!named.isEmpty()) game.appendEvent(server, settings.id(), "decision_note", "assignments skipped " + named
+                + ": no citizen has that UUID or name (use all for every citizen, kingBehavior for yourself)");
         }
         if (response.has("titles") && response.get("titles").isJsonObject()) {
             var titles = response.getAsJsonObject("titles");
-            for (var citizen : state.workers) if (titles.has(citizen.uuid))
-                citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
+            for (var citizen : state.workers) if (keyFor(titles, citizen) != null)
+                citizen.title = safe(titles.get(keyFor(titles, citizen)).getAsString(), 40);
         }
+    }
+
+    /** The key naming this citizen: its UUID, or its personal name in any case; null when neither is there. */
+    private static String keyFor(JsonObject keyed, com.swishhyy.artificialsovereignty.world.CitizenState citizen) {
+        if (keyed.has(citizen.uuid)) return citizen.uuid;
+        String name = com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName);
+        for (String key : keyed.keySet()) if (key.equalsIgnoreCase(name)) return key;
+        return null;
     }
 
     /** Shows committed titles on loaded villagers' name tags. */
     private void renameTitled(MinecraftServer server, ModConfiguration.King settings, KingdomState state, JsonObject response) {
         if (!response.has("titles") || !response.get("titles").isJsonObject()) return;
         var titles = response.getAsJsonObject("titles");
-        for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
+        for (var citizen : state.workers) if (keyFor(titles, citizen) != null) {
             Citizen entity = game.villagerEntity(server, citizen.uuid);
             if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state, citizen.title, citizen.uuid, citizen.givenName));
         }

@@ -143,13 +143,22 @@ final class WorldActions {
     }
 
     private Outcome find(Map<String, String> args) {
-        Block target = block(args.get("block"));
+        String wanted = args.get("block");
+        // "#logs" style names any block of a tag, so a King asking for wood is not stuck on one kind of tree.
+        java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> matches;
+        if (wanted != null && wanted.startsWith("#")) {
+            var tag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, id(wanted.substring(1)));
+            matches = state -> state.is(tag);
+        } else {
+            Block target = block(wanted);
+            matches = state -> state.is(target);
+        }
         int radius = number(args, "radius", 8, 1, 16);
         BlockPos center = actor.blockPosition();
         BlockPos closest = null;
         double best = Double.MAX_VALUE;
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -4, -radius), center.offset(radius, 4, radius))) {
-            if (!loaded(probe) || !level.getBlockState(probe).is(target)) continue;
+            if (!loaded(probe) || !matches.test(level.getBlockState(probe))) continue;
             if ("true".equals(args.get("mature")) && !com.swishhyy.artificialsovereignty.world.farming.Ripeness.mature(level, probe)) continue;
             double distance = actor.distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
             if (distance < best) {
@@ -158,6 +167,9 @@ final class WorldActions {
             }
         }
         citizen.targetBlock = closest == null ? null : closest.asLong();
+        if (closest == null) report.accept("find_block found no " + wanted + ("true".equals(args.get("mature")) ? " ready to harvest" : "")
+            + " within " + radius + " blocks of " + center.toShortString() + (wanted != null && wanted.endsWith("_log")
+                ? "; block=#logs finds any kind of log, and travel nearest=forest walks to remembered woods" : "") + ".");
         return closest == null ? Outcome.FAILURE : Outcome.SUCCESS;
     }
 

@@ -15,7 +15,7 @@ public final class PrimitiveCatalog {
 
     static {
         add("observe", "scan nearby blocks and inventory, report facts.");
-        add("find_block", "block ID, radius 1–16, optional mature=true (any farmable plant ready to harvest); remembers position.");
+        add("find_block", "block ID or #tag (#logs = any log), radius 1–16, optional mature=true (any farmable plant ready to harvest); remembers position.");
         add("move_to", "target king, nearest_player, bed, block (remembered), king:other_king_id for messengers; or x,y,z.\n"
             + "  hostile:PlayerName pursues a permitted hostile player within 64 blocks, rechecking permission on each step.");
         add("furnace", "remembered furnace, smoker or blast furnace (or x,y,z), item ID and operation input, fuel or collect.\n"

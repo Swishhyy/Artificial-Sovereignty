@@ -21,7 +21,7 @@ public final class KingPrompt {
              "behavior":{"id":"unique_template","initialState":"look","states":{
                "look":{"action":"observe","arguments":{},"onSuccess":"rest","onFailure":"STOP"},
                "rest":{"action":"wait","arguments":{"ticks":"20"},"onSuccess":"STOP","onFailure":"STOP"}}},
-             "assignAll":false,"assignments":{"citizen UUID":"farmer","all":"woodcutter"},
+             "assignAll":false,"assignments":{"citizen UUID or name":"farmer","all":"woodcutter"},
              "titles":{"citizen UUID":"office or name"},"kingBehavior":"scout",
              "recruit":0,"recruitTemplate":"template ID",
              "government":{"name":"name","constitution":"principles","radius":32,
