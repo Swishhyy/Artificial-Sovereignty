@@ -50,7 +50,7 @@ See [development/TESTING_MATRIX.md](development/TESTING_MATRIX.md). In short:
 - **Dedicated server:** three smoke scenarios with a scripted mock provider pass locally and in CI. They cover economy, crafting, travel, military, logistics, war, housing, succession, collapse and restart persistence.
 - **Client:** starts to the title screen in CI under Xvfb.
 - **Real model:** `qwen3:8b` on local Ollama, two Kings. A King had decisions accepted, designed jobs, recruited a citizen and sent diplomacy within 15 minutes. Many decisions from this small model are still rejected and corrected.
-- **Benchmarks:** measured with a mock provider; see [development/BENCHMARKS.md](development/BENCHMARKS.md).
+- **Benchmarks:** one measured scenario so far (1 King, 11 working villagers: 0.23 ms average tick, 20 TPS); see [development/BENCHMARKS.md](development/BENCHMARKS.md). Larger scenarios not yet run.
 
 ## Known limitations
 

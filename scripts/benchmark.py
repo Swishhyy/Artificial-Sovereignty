@@ -2,7 +2,8 @@
 """Measured performance run: N Kings with M working villagers in a disposable dedicated server.
 
 A local mock provider (no real model, nothing leaves the machine) assigns every citizen a looping
-gather job, so the numbers measure the simulation, not inference. Example:
+gather job, so the numbers measure the simulation, not inference. The world is superflat with oak-log
+pillars around each site, so every run gets the same buildable ground and work. Example:
     python scripts/benchmark.py --kings 2 --villagers 25
 Appends one row of the server's own measurements to docs/development/BENCHMARKS.md.
 The villager count recorded is the population actually reached, not the target.
@@ -15,7 +16,7 @@ from smoke_common import kill, launch, rcon_command, wait_ready
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--kings", type=int, required=True)
 parser.add_argument("--villagers", type=int, required=True, help="total target population across all Kings")
-parser.add_argument("--warmup-seconds", type=int, default=180)
+parser.add_argument("--warmup-seconds", type=int, default=None, help="default: 60 s plus 16 s per villager per King")
 parser.add_argument("--measure-seconds", type=int, default=120)
 parser.add_argument("--run-dir", default=None)
 parser.add_argument("--port", type=int, default=25595)
@@ -29,13 +30,14 @@ if run.exists():
 rcon_port, password, mock_port = options.port + 1, "sovereignty-benchmark", options.port + 2
 (run / "server.properties").write_text(
     f"online-mode=false\npause-when-empty-seconds=0\nserver-ip=127.0.0.1\nserver-port={options.port}\nenable-rcon=true\n"
-    f"rcon.port={rcon_port}\nrcon.password={password}\nview-distance=4\nsimulation-distance=4\n")
+    f"rcon.port={rcon_port}\nrcon.password={password}\nview-distance=4\nsimulation-distance=4\n"
+    "level-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\n")
 
 per_king = -(-options.villagers // options.kings)
 kings = [{"id": f"bench_{i + 1}", "enabled": True, "provider": "ollama", "model": "bench-mock",
           "endpoint": f"http://127.0.0.1:{mock_port}", "apiKeyEnvironmentVariable": "", "cliCommand": [],
-          "startingVillagers": per_king + 1, "startingBread": 10 * per_king + 20, "deathPolicy": "succession",
-          "startingItems": {"wooden_axe": 1}, "starterBeds": per_king + 1}
+          "startingVillagers": 1, "startingBread": min(512, 10 * per_king + 20), "deathPolicy": "succession",
+          "startingItems": {"wooden_axe": 1}, "starterBeds": 0}
          for i in range(options.kings)]
 config = {"rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 0, "requireDedicatedBed": True,
                     "requireSafeBed": False, "allowPlayerHostility": False, "allowKingWarfare": False,
@@ -52,7 +54,8 @@ WORK = {"id": "work", "initialState": "find", "states": {
     "find": state("find_block", {"block": "oak_log", "radius": "16"}, "walk"),
     "walk": state("move_to", {"target": "block"}, "rest"),
     "rest": state("wait", {"ticks": "40"}, "find")}}
-DECISION = json.dumps({"objective": "benchmark", "behavior": WORK, "assignAll": True})
+# Every review publishes the job, puts everyone on it and recruits one villager (the decision limit) onto it.
+DECISION = json.dumps({"objective": "benchmark", "behavior": WORK, "assignAll": True, "recruit": 1, "recruitTemplate": "work"})
 
 class MockModel(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args): pass
@@ -86,9 +89,26 @@ try:
     for index in range(options.kings):
         x = 512 + index * 96
         command(f"forceload add {x - 32} 480 {x + 32} 544")
+    kings_at = {}
+    for _ in range(40):
+        # Status gives the claim center (the King's spawn point); superflat feet level is y=-60.
+        for match in re.finditer(r"(bench_\d+) \[ollama\] king=spawned at (-?\d+),(-?\d+) ", command("sovereignty status")):
+            kings_at[match[1]] = (int(match[2]), -60, int(match[3]))
+        if len(kings_at) == options.kings: break
+        time.sleep(3)
+    if len(kings_at) < options.kings: sys.exit(f"Only {len(kings_at)} of {options.kings} Kings spawned; see {run / 'server.log'}")
+    # Beds within the 12-block bed search of each King, and oak-log pillars for the job to find.
+    for kx, ky, kz in kings_at.values():
+        for dx in range(-10, 11, 2):
+            for dz in range(-10, 7, 4):
+                if (dx, dz) == (0, -2) or (dx, dz) == (0, 2): continue
+                command(f"setblock {kx + dx} {ky} {kz + dz} minecraft:red_bed[part=foot,facing=south]")
+                command(f"setblock {kx + dx} {ky} {kz + dz + 1} minecraft:red_bed[part=head,facing=south]")
+        for dx, dz in ((-14, -14), (14, -14), (-14, 14), (14, 14), (0, -15), (0, 15), (-15, 0), (15, 0)):
+            command(f"fill {kx + dx} {ky} {kz + dz} {kx + dx} {ky + 3} {kz + dz} minecraft:oak_log")
     command("time set day")
     command("gamerule advance_time false")
-    deadline = time.monotonic() + options.warmup_seconds
+    deadline = time.monotonic() + (options.warmup_seconds or 60 + 16 * per_king)
     while time.monotonic() < deadline:
         time.sleep(15)
         command("sovereignty review")
