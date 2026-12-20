@@ -166,6 +166,8 @@ Each override replaces single-value fields of `succession.json` or `players.json
 
 `allowedDimensions` lists the dimensions (namespaced IDs such as `minecraft:the_nether`) where Kingdoms may edit blocks and send citizens through portals. An empty list (the default) allows every dimension. Operators can change it with `/sovereignty dimension allow|deny <id>` or `/sovereignty dimension all`, or from the panel. Allowing one dimension while all are allowed restricts Kingdoms to the listed ones.
 
+`wildernessTrees` (default `true`) lets citizens fell trees, logs and leaves on land no kingdom claims, the way a player could. Protected areas and other kingdoms' claims still forbid it. Set it to `false` if citizens should only cut trees inside their own claim; on a shared server, add `protectedAreas` around player builds made of logs.
+
 ## Example configurations
 
 [config-examples/](../config-examples/README.md) holds complete sets: single Ollama, two local Kings (`two-kings.json`), multiple providers with fallbacks and budgets, peaceful, warfare (with per-King overrides), low-resource, dedicated server, large population and player-protected. None contains a credential. The test suite validates every file.

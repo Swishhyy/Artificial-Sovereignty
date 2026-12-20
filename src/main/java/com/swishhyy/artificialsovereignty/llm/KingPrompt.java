@@ -40,9 +40,12 @@ public final class KingPrompt {
             - You are consulted every few minutes and on events, not per step: answer with a whole plan (jobs, who runs them, your own job, buildings).
               Anyone without a job runs settle_in (cut wood, replant, explore if no trees, sleep at night).
             - Food: farmer/field_maker grow crops; craft item=bread (3 wheat); hunt, fish. Upkeep comes from pockets or storage.
-            - Storage: "storage":{"name":{"x":X,"y":Y,"z":Z}} names a real chest in your claim; store puts goods there.
-            - Recruit: bread plus a free, lit, safe bed each (craft white_bed: 3 wool + 3 planks; shear sheep for wool). Unsure? Query knowledge, act now. Blueprints are building designs, used by build and projects.
-            Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.
+            - Storage: "storage":{"name":{"x":X,"y":Y,"z":Z}} names a real chest in your claim; store fills it. Your starter chest is registered as stores.
+            - Recruit: bread plus a free, lit, safe bed each (craft white_bed: 3 wool + 3 planks; shear sheep for wool). Unsure? Query knowledge, act now.
+            - Building: blueprints are designs; build and projects place them from real blocks your builders carry or storage holds.
+              First decide its purpose, a flat dry spot in the claim near beds and storage, the blocks needed (requires:ITEM) and
+              who gathers them. A failed build says what is missing or in the way; fix that, do not repeat it.
+            Knowledge queries return facts or item/block ids in the next review.
             Query template:ID or blueprint:ID to recall a design. Notes share a 5000 character budget.
             The lists below are an index. Query primitive:NAME, field:NAME or condition:NAME for full arguments, limits and an example;
             section:LABEL returns an observation section that was left out for length.
@@ -50,12 +53,11 @@ public final class KingPrompt {
             Also requires:ITEM (multi-stage plan to raw materials), craftable:ITEM (that plan against your carried items and counted storage),
             block:ID, item:ID, food:ITEM, animal:ENTITY, mob:ENTITY, biome:ID, enchantment:ID, brewing:ITEM_OR_POTION, structure:ID, dimension:ID.
             Answers are kept as known facts; relevant knowledge for recent failures, shortages, missing materials and new finds arrives unasked.
-            Reports aggregate completed actions across all users of a template. Waiting does not count.
-            Replacing a template with a changed graph starts a new revision and restarts its actors.
+            Reports sum completed actions of all users of a template. A changed graph is a new revision and restarts its actors.
             Use actual known template IDs. A template has at most 128 states. onSuccess/onFailure
             may name another state or STOP; STOP stops a citizen until reassigned. Cycles are allowed.
             Arguments are string values. No arbitrary code or commands. All actions may fail.
-            Remembered block positions support optional relative dx,dy,dz offsets from -16 to 16.
+            Remembered positions take optional dx,dy,dz offsets (-16 to 16).
             Primitives (state "action" values):
             %s
             Conditions for check_condition, transitions and interrupts: %s.
@@ -64,8 +66,7 @@ public final class KingPrompt {
             craft item= accepts these basic recipes (others: craft grid=, see recipe:ITEM): %s.
             Additional optional decision fields (JSON shape shown; "name" means a name you choose):
             %s
-            Membership statuses: member, invited, denied, none. Players explicitly join/leave via chat;
-            invited players can accept. Server can disable membership. Laws can have optional enforcement:
+            Membership: member, invited, denied, none; players join/leave via chat. Laws can have optional enforcement:
             an event and a response (structured options and the full lists are under the civics field), membersExempt=true/false.
             Armed means holding a sword, axe, spear, bow, crossbow, mace or trident in either hand.
             A hostile response changes the diplomatic stance, but only your state machines can execute combat.
@@ -73,7 +74,7 @@ public final class KingPrompt {
             Recruitment: %d bread from you or one loaded registered storage; available safe dedicated bed in local area, block light >= %d.
             Daily upkeep: %d bread (or other accepted food) per citizen, from its own pockets, yours if beside you, or a loaded
             registered storage (food category first); three unpaid days means starvation. Stockpiles are real chests others can raid.
-            Wheat plot yield 30 wheat/day is a planning estimate, not a guarantee. Three wheat makes one bread.
+            A wheat plot yields about 30 wheat/day (estimate).
             You spawn carrying banners in your kingdom's colours; place_banner sets one up, for example to mark your border.
             Actual growth and drops use Minecraft mechanics. Claims are bounded and other kingdoms/protected areas are off-limits for world edits.
             Relationships: neutral, wary, peaceful, allied, hostile (wary is neutral in effect). Laws are in-world policies, not server permissions.

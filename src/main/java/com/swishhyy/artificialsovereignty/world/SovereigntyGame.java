@@ -813,12 +813,23 @@ public final class SovereigntyGame {
             if (!com.swishhyy.artificialsovereignty.world.behavior.CallStack.returnToCaller(citizen, false)) citizen.assign(null);
             return;
         }
+        unstick(server, settings, state, citizen, villager);
         try {
-            if (citizen.interpreter == null)
+            if (citizen.interpreter == null) {
+                // A new or reloaded job starts from where the body stands, not on the old job's path.
+                if (citizen.savedState == null) villager.getNavigation().stop();
                 citizen.interpreter = new BehaviorInterpreter(machine, citizen.savedState, citizen.blackboard(), citizen.arguments);
+            }
             citizen.interpreter.tick(new BehaviorInterpreter.ActionAdapter() {
                 @Override public BehaviorInterpreter.Outcome perform(String action, Map<String, String> args) {
+                    if (citizen.abandonStep) {
+                        citizen.abandonStep = false;
+                        villager.getNavigation().stop();
+                        return BehaviorInterpreter.Outcome.FAILURE;
+                    }
                     String key = citizen.interpreter.currentState() + "#" + citizen.interpreter.entries();
+                    citizen.currentWork = action;
+                    com.swishhyy.artificialsovereignty.world.behavior.WorkAnimation.tick(villager, action, citizen.actionTicks);
                     if (!key.equals(citizen.currentAction)) {
                         citizen.currentAction = key;
                         citizen.actionTicks = 0;
@@ -844,7 +855,13 @@ public final class SovereigntyGame {
                     } finally {
                         com.swishhyy.artificialsovereignty.world.farming.ProductionTracker.after(produced, state, villager, server.overworld().getGameTime() / 24000L);
                     }
-                    if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
+                    if (result == BehaviorInterpreter.Outcome.SUCCESS) {
+                        housing.recordSuccess(state, citizen);
+                        citizen.failStreak = 0;
+                    } else if (result == BehaviorInterpreter.Outcome.FAILURE) {
+                        citizen.failStreak++;
+                        citizen.lastFailure = action + (citizen.lastReport == null ? "" : ": " + safe(citizen.lastReport, 120));
+                    }
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
                         if (result == BehaviorInterpreter.Outcome.FAILURE) actionFailed(server, settings, state, citizen, action, args, citizen.lastReport);
@@ -869,6 +886,15 @@ public final class SovereigntyGame {
                 appendEvent(server, settings.id(), "behavior_notice", citizen.uuid + " " + safe(String.join("; ", notices), 300));
             }
             citizen.savedState = citizen.interpreter.resumeToken();
+            String stalled = com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.rescueStalled(state, citizen);
+            if (stalled != null) {
+                appendEvent(server, settings.id(), "job_stalled", com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName)
+                    + " (" + citizen.uuid + ")'s job " + stalled + " failed " + com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.STALLED_FAILURES
+                    + " steps in a row without a success (last: " + citizen.lastFailure + "). It runs "
+                    + com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.JOB + " until you assign a job again; fix the job's cause first.");
+                state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
+                return;
+            }
             if (citizen.interpreter.finished()) {
                 String reason = citizen.interpreter.stopReason();
                 String ended = citizen.template;
@@ -889,6 +915,35 @@ public final class SovereigntyGame {
     private int recruitRoom(KingdomState state) {
         return Math.max(0, Math.min(config.limits().maxVillagersPerKing() - 1 - state.workers.size(),
             config.limits().maxTotalVillagers() - population()));
+    }
+
+    /** Detects a citizen walking in place and tries, in order: a sidestep, clearing soft blocks, abandoning the step. */
+    private void unstick(MinecraftServer server, ModConfiguration.King settings, KingdomState state, CitizenState citizen, Citizen body) {
+        int strike = com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.check(citizen, body, server.getTickCount());
+        if (strike == 0) return;
+        ServerLevel level = (ServerLevel) body.level();
+        String who = com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName)
+            + (citizen == state.kingBehavior ? " (the King)" : "");
+        String where = body.blockPosition().toShortString();
+        String doing = citizen.currentWork == null ? "walking" : citizen.currentWork;
+        String note;
+        if (strike == 1) {
+            com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.sidestep(body);
+            note = who + " is stuck at " + where + " during " + doing + "; stepping aside.";
+        } else if (strike == 2) {
+            int cleared = com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.clearSoftBlocks(level, body, pos -> mayEdit(state, level, pos));
+            note = who + " is still stuck at " + where + " during " + doing + "; cleared " + cleared + " leaves or plants around it.";
+        } else {
+            citizen.abandonStep = true;
+            citizen.stuckStrikes = 0;
+            note = who + " could not get free at " + where + " and gave up on " + doing + "; its job moves on to its failure step.";
+            if (citizen == state.kingBehavior)
+                state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
+        }
+        appendEvent(server, settings.id(), "stuck", note);
+        var alert = net.minecraft.network.chat.Component.literal("[Sovereignty] " + note).withStyle(net.minecraft.ChatFormatting.GRAY);
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
+            if (player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) player.sendSystemMessage(alert);
     }
 
     /** Throttled action_failure event with the failure's reason when one is known. */
@@ -1099,6 +1154,13 @@ public final class SovereigntyGame {
         return mayEdit(state, level, position, false);
     }
 
+    /** A log or leaf block out in the wilderness, which citizens may fell like a player when world-access.json allows it. */
+    private static boolean wildTree(ServerLevel level, BlockPos position) {
+        if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().wildernessTrees() || !level.hasChunkAt(position)) return false;
+        var block = level.getBlockState(position);
+        return block.is(net.minecraft.tags.BlockTags.LOGS) || block.is(net.minecraft.tags.BlockTags.LEAVES);
+    }
+
     /** A scouting King has no claim yet; it may work the land it is scouting so it can gather while it chooses a site. */
     private boolean scoutingGround(KingdomState state, ServerLevel level, BlockPos position) {
         var record = state.settlement;
@@ -1133,7 +1195,8 @@ public final class SovereigntyGame {
     /** Citizen actions may also edit outside the claim where dimensions.json allows it; housing and spawning never do. */
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position, boolean citizenAction) {
         if (!config.world().allowWorldEdits() || !(inClaim(state, level, position) || citizenAction && scoutingGround(state, level, position)
-            || citizenAction && com.swishhyy.artificialsovereignty.world.dimensions.ForeignEdits.allows(state, level, position))) return false;
+            || citizenAction && com.swishhyy.artificialsovereignty.world.dimensions.ForeignEdits.allows(state, level, position)
+            || citizenAction && wildTree(level, position))) return false;
         if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
         for (var area : config.world().protectedAreas())
             if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;

@@ -25,6 +25,17 @@ public final class CitizenState {
     public String savedState;
     public transient int actionTicks;
     public transient String currentAction;
+    /** The primitive the citizen is running now, e.g. "fell_tree"; shown to players who talk to it. */
+    public transient String currentWork;
+    /** Stuck detection: where the body last moved from, since when, and how many recoveries were tried there. */
+    public transient double stuckX, stuckY, stuckZ;
+    public transient long stuckSince;
+    public transient int stuckStrikes;
+    /** Set after the last recovery: the current step fails once so the job's failure path takes over. */
+    public transient boolean abandonStep;
+    /** Failed steps since the last successful one; a long streak hands the body back to the default routine. */
+    public transient int failStreak;
+    public transient String lastFailure;
     public transient long lastObservation;
     /** The last observation journaled, so an unchanged one is not written again. */
     public transient String lastObservationText;
