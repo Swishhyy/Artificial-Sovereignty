@@ -97,6 +97,7 @@ public final class GatheringSupport {
 
     /** Attempts the held tool needs for this block under the survival breaking formula. */
     public static int breakAttempts(ActionContext context, BlockState state, BlockPos pos) {
+        SelectToolAction.equipBest(context, state); // a worker reaches for its best tool before swinging, like a player
         return breakAttempts(context.level(), context.actor().getMainHandItem(), state, pos);
     }
 

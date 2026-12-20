@@ -146,7 +146,9 @@ public final class PlayerInteractions {
         String villagerUuid = villager.getUUID().toString();
         CitizenState citizen = state.workers.stream().filter(worker -> villagerUuid.equals(worker.uuid)).findFirst().orElse(null);
         var names = com.swishhyy.artificialsovereignty.world.chat.KingdomChat.namesOf(id);
-        String speaker = citizen == null ? names.king() + " of " + names.realm() : citizen.title;
+        String speaker = citizen == null ? names.king() + " of " + names.realm()
+            : ("Citizen".equals(citizen.title) ? "" : citizen.title + " ")
+                + com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName) + " of " + names.realm();
         String line = citizen == null ? CitizenSpeech.king(id, state, name, uuid) : CitizenSpeech.citizen(id, state, citizen, name, uuid);
         PlayerContact.tell(player, "[" + speaker + "] " + line);
         state.relations().players().conversations.add(uuid, name, host.day(player.level().getServer()), speaker, line);
