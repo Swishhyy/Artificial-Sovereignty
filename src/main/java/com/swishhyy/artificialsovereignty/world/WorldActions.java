@@ -136,10 +136,14 @@ final class WorldActions {
     }
 
     private Outcome navigate(BlockPos pos, double range) {
-        if (!loaded(pos) || !near(pos, 64)) return Outcome.FAILURE;
+        if (!loaded(pos) || !near(pos, 64)) {
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (loaded(pos) ? "more than 64 blocks away; use travel for long trips" : "not loaded") + ".");
+            return Outcome.FAILURE;
+        }
         if (near(pos, range)) return Outcome.SUCCESS;
-        return actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)
-            ? Outcome.RUNNING : Outcome.FAILURE;
+        if (actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)) return Outcome.RUNNING;
+        report.accept("No walkable path to " + pos.toShortString() + " from " + actor.blockPosition().toShortString() + ".");
+        return Outcome.FAILURE;
     }
 
     private Outcome find(Map<String, String> args) {
@@ -438,14 +442,36 @@ final class WorldActions {
 
     private Outcome equip(Map<String, String> args) {
         Item item = item(args.get("item"));
-        if (!actor.getMainHandItem().isEmpty()) return Outcome.FAILURE;
+        if (actor.getMainHandItem().is(item)) return Outcome.SUCCESS;
         var inventory = actor.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (!inventory.getItem(slot).is(item)) continue;
-            actor.setItemSlot(EquipmentSlot.MAINHAND, inventory.removeItem(slot, 1));
-            return Outcome.SUCCESS;
-        }
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).is(item)) return hold(slot) ? Outcome.SUCCESS : Outcome.FAILURE;
+        report.accept("equip: carries no " + BuiltInRegistries.ITEM.getKey(item) + "; craft one or take it from storage first.");
         return Outcome.FAILURE;
+    }
+
+    /** Takes one item from the slot into the main hand; like a player, whatever was held goes back into the inventory. */
+    private boolean hold(int slot) {
+        var inventory = actor.getInventory();
+        ItemStack held = actor.getMainHandItem();
+        ItemStack taken = inventory.removeItem(slot, 1);
+        if (!held.isEmpty() && !inventory.canAddItem(held)) {
+            inventory.addItem(taken);
+            report.accept("No room in the inventory for the held " + BuiltInRegistries.ITEM.getKey(held.getItem()) + ".");
+            return false;
+        }
+        actor.setItemSlot(EquipmentSlot.MAINHAND, taken);
+        if (!held.isEmpty()) inventory.addItem(held);
+        return true;
+    }
+
+    /** True when a hoe is in hand, taking a carried one into the hand first if needed. */
+    private boolean holdHoe() {
+        if (actor.getMainHandItem().is(net.minecraft.tags.ItemTags.HOES)) return true;
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).is(net.minecraft.tags.ItemTags.HOES)) return hold(slot);
+        return false;
     }
 
     private Outcome build(Map<String, String> args) {
@@ -526,12 +552,28 @@ final class WorldActions {
 
     private Outcome interact(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("interact: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         String operation = args.get("operation");
         if ("till".equals(operation)) {
-            if (!level.getBlockState(pos.above()).isAir() || !(level.getBlockState(pos).is(Blocks.DIRT) || level.getBlockState(pos).is(Blocks.GRASS_BLOCK)) || !BuiltInRegistries.ITEM.getKey(actor.getMainHandItem().getItem()).getPath().endsWith("_hoe")) return Outcome.FAILURE;
+            var ground = level.getBlockState(pos);
+            if (!(ground.is(Blocks.DIRT) || ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT_PATH))) {
+                report.accept("till: " + BuiltInRegistries.BLOCK.getKey(ground.getBlock()) + " at " + pos.toShortString()
+                    + " cannot be tilled; only dirt, grass_block or dirt_path.");
+                return Outcome.FAILURE;
+            }
+            if (!level.getBlockState(pos.above()).isAir()) {
+                report.accept("till: something stands on " + pos.toShortString() + "; clear the block above first.");
+                return Outcome.FAILURE;
+            }
+            if (!holdHoe()) {
+                report.accept("till: carries no hoe; craft a wooden_hoe (2 planks, 2 sticks) or take one from storage.");
+                return Outcome.FAILURE;
+            }
             if (!level.setBlock(pos, Blocks.FARMLAND.defaultBlockState(), 3)) return Outcome.FAILURE;
             actor.getMainHandItem().hurtAndBreak(1, actor, EquipmentSlot.MAINHAND);
             return Outcome.SUCCESS;
