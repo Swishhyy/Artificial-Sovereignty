@@ -1059,6 +1059,8 @@ public final class SovereigntyGame {
         if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
         for (var area : config.world().protectedAreas())
             if (area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(), position.getX(), position.getZ(), area.radius())) return false;
+        // Its own land stays workable where another claim overlaps it.
+        if (state.claimEstablished && inClaim(state, level, position)) return true;
         for (var other : kingdoms.values()) if (other != state && !other.collapsed && other.claimEstablished && inClaim(other, level, position)) return false;
         return true;
     }
