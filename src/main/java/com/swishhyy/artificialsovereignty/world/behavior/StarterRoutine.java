@@ -16,6 +16,8 @@ public final class StarterRoutine {
 
     /** Failed steps in a row, with no success between, after which a job counts as stalled. */
     public static final int STALLED_FAILURES = 15;
+    /** Steps whose success does not count as progress when judging a stalled job. */
+    public static final java.util.Set<String> IDLE_ACTIONS = java.util.Set.of("wait", "observe", "check_condition", "send_message");
 
     private StarterRoutine() {}
 

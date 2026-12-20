@@ -857,7 +857,8 @@ public final class SovereigntyGame {
                     }
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) {
                         housing.recordSuccess(state, citizen);
-                        citizen.failStreak = 0;
+                        // Waiting or looking around between failures is not progress; only real work clears the streak.
+                        if (!com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.IDLE_ACTIONS.contains(action)) citizen.failStreak = 0;
                     } else if (result == BehaviorInterpreter.Outcome.FAILURE) {
                         citizen.failStreak++;
                         citizen.lastFailure = action + (citizen.lastReport == null ? "" : ": " + safe(citizen.lastReport, 120));
@@ -890,7 +891,7 @@ public final class SovereigntyGame {
             if (stalled != null) {
                 appendEvent(server, settings.id(), "job_stalled", com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName)
                     + " (" + citizen.uuid + ")'s job " + stalled + " failed " + com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.STALLED_FAILURES
-                    + " steps in a row without a success (last: " + citizen.lastFailure + "). It runs "
+                    + " steps with no real work done between them (waiting does not count; last: " + citizen.lastFailure + "). It runs "
                     + com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.JOB + " until you assign a job again; fix the job's cause first.");
                 state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
                 return;
