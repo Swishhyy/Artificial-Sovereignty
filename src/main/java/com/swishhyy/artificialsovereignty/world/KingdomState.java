@@ -29,6 +29,8 @@ public final class KingdomState {
     /** Game time of the last theft from the kingdom's containers (0: none) and the thief's name when a citizen saw it. */
     public long lastTheftTick;
     public String lastThief;
+    /** Retaliations per player today and where players were last seen; null until first needed. */
+    public com.swishhyy.artificialsovereignty.governance.RetaliationLog retaliation;
     public boolean successionPending;
     public int startingRecruitRemaining;
     public int startingRecruitAttempts;

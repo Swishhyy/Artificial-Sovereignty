@@ -254,6 +254,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(com.swishhyy.artificialsovereignty.governance.RetaliationSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(
             com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory));
@@ -402,6 +403,7 @@ public final class SovereigntyGame {
         var settlementSettings = com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory);
         var goalSettings = com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory);
         var memorySettings = com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory);
+        var retaliationSettings = com.swishhyy.artificialsovereignty.governance.RetaliationSettings.load(configDirectory);
         var survivalSettings = com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory);
         var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
         config = ModConfiguration.load(configDirectory);
@@ -420,6 +422,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(goalSettings);
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(memorySettings);
+        com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(retaliationSettings);
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(survivalSettings);
         ConfigurationLayers.activateExtras(extras);

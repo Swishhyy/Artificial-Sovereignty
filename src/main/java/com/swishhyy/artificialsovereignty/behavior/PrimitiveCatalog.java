@@ -179,6 +179,12 @@ public final class PrimitiveCatalog {
         add("operate", "x,y,z or remembered position of a lever, button, trapdoor, fence gate or door; operation=toggle,\n"
             + "  on, off or press (buttons). Hand-operated components only (not iron doors/trapdoors). Needs edit rights there.");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
+        add("hunt_player", "player=Name. Closes in on a player you can see (48 blocks) or walks to where your people last saw them\n"
+            + "  (past 10 min, within 64 blocks); succeeds within 2.5 blocks. Only if the server allows it and the player may be harmed.");
+        add("harm_pet", "player=Name, radius 1-16. Strikes the nearest visible tamed animal that online player owns until it dies.");
+        add("entomb", "player=Name, item=<carried block>. Walls in a visible player within 6 blocks (sides and above) with your blocks.");
+        add("seize_from_container", "player=Name (online), x,y,z or remembered container, optional item, count 1-64. Takes their goods.\n"
+            + "  Retaliations (harm_pet, entomb, seize) are each switchable by the server and limited per player per day.");
         add("store", "storage=<registered storage>, optional item=ID (only that), optional keep=ID,ID (kept back). Walks there and puts\n"
             + "  carried items in: everything except tools, weapons and armor unless item is given. Stores what fits; fails when full.");
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64, optional route=<name>. Walks to the source, takes\n"

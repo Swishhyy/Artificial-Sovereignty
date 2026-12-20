@@ -67,6 +67,11 @@ public final class PrimitiveArguments {
         add("repair_project", rule().require("project").example("{\"project\":\"wall\"}"));
         add("haul", rule().require("from").require("to").require("item").id("item", IdKind.ITEM).range("count", 1, 64)
             .example("{\"from\":\"mine_chest\",\"to\":\"project:wall\",\"item\":\"cobblestone\",\"count\":\"32\"}"));
+        add("hunt_player", rule().require("player").example("{\"player\":\"Steve\"}"));
+        add("harm_pet", rule().require("player").range("radius", 1, 16).example("{\"player\":\"Steve\",\"radius\":\"16\"}"));
+        add("entomb", rule().require("player").require("item").id("item", IdKind.ITEM).example("{\"player\":\"Steve\",\"item\":\"obsidian\"}"));
+        add("seize_from_container", rule().require("player").id("item", IdKind.ITEM).range("count", 1, 64).together(XYZ)
+            .example("{\"player\":\"Steve\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\",\"item\":\"diamond\"}"));
         add("store", rule().require("storage").id("item", IdKind.ITEM)
             .example("{\"storage\":\"granary\",\"keep\":\"wheat_seeds,bread\"}"));
         add("inventory_storage", rule().require("name").example("{\"name\":\"granary\"}"));

@@ -106,6 +106,9 @@ final class InteractionWatch {
         }
         String name = player.getName().getString();
         state.lastThief = name;
+        if (state.retaliation == null) state.retaliation = new com.swishhyy.artificialsovereignty.governance.RetaliationLog();
+        state.retaliation.saw(player.getStringUUID(), name, player.getBlockX(), player.getBlockY(), player.getBlockZ(),
+            opened.level().dimension().identifier().toString(), server.overworld().getGameTime());
         Payments.note(server, state, player, "took_items", missing + " at " + opened.pos().toShortString());
         world.event(server, opened.kingId(), "territory_activity", name + " took " + missing
             + " from a container at " + opened.pos().toShortString() + ", seen by " + witness.getName().getString());
