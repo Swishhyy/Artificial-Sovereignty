@@ -17,12 +17,20 @@ public final class SettleHandler implements DecisionHandler {
             "settle " + site.x() + "," + site.z() + " ignored: the claim is already founded at " + kingdom.centerX + "," + kingdom.centerZ);
         SettlementRecord record = kingdom.settlement;
         int radius = SettlementSettings.active().scoutRadius();
-        if (!record.withinRadius(site.x(), site.z(), radius))
-            throw new IllegalArgumentException("settle: " + site.x() + "," + site.z() + " is more than " + radius
-                + " blocks from your spawn point " + record.originX + "," + record.originZ);
-        String crowded = Separation.problem(record.originDimension, site.x(), site.z(),
-            KingFounding.otherSites(context.kingId(), context.kingdoms()), SettlementSettings.active().minKingdomSeparation());
-        if (crowded != null) throw new IllegalArgumentException("settle: too close to another kingdom (" + crowded + ")");
+        // An unusable site is noted, not rejected: the jobs and orders in the same decision still apply.
+        String problem = !record.withinRadius(site.x(), site.z(), radius)
+            ? "is more than " + radius + " blocks from your spawn point " + record.originX + "," + record.originZ : null;
+        if (problem == null) {
+            String crowded = Separation.problem(record.originDimension, site.x(), site.z(),
+                KingFounding.otherSites(context.kingId(), context.kingdoms()), SettlementSettings.active().minKingdomSeparation());
+            if (crowded != null) problem = "is too close to another kingdom (" + crowded + ")";
+        }
+        if (problem != null) {
+            String note = "settle " + site.x() + "," + site.z() + " not taken: it " + problem
+                + ". Choose a site within " + radius + " blocks of your spawn point and at least "
+                + SettlementSettings.active().minKingdomSeparation() + " blocks from other kingdoms.";
+            return () -> context.events().append(context.kingId(), "settle_failed", note);
+        }
         return () -> record.order(site.x(), site.z());
     }
 }

@@ -44,9 +44,29 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
                         boolean allowPlayerHostility, boolean allowKingWarfare,
                         boolean allowPlayerJoining) {}
 
+    /**
+     * @param reviewIntervalMinutes real minutes between a King's scheduled reviews; null in older files, which then
+     *                              keep a deliberately slower reviewIntervalDays above 1 and otherwise get the default
+     */
     public record Limits(int maxTotalVillagers, int maxVillagersPerKing,
                          int maxRequestsPerMinute, int reviewIntervalDays,
-                         int maxBehaviorStepsPerTick) {}
+                         int maxBehaviorStepsPerTick, Integer reviewIntervalMinutes) {
+        public static final int DEFAULT_REVIEW_MINUTES = 5;
+        public static final int MAX_REVIEW_MINUTES = 1440;
+        private static final long TICKS_PER_MINUTE = 1200;
+        private static final long TICKS_PER_DAY = 24000;
+
+        public Limits(int maxTotalVillagers, int maxVillagersPerKing, int maxRequestsPerMinute, int reviewIntervalDays,
+                      int maxBehaviorStepsPerTick) {
+            this(maxTotalVillagers, maxVillagersPerKing, maxRequestsPerMinute, reviewIntervalDays, maxBehaviorStepsPerTick, null);
+        }
+
+        /** Server ticks from one scheduled review to the next. */
+        public long reviewIntervalTicks() {
+            if (reviewIntervalMinutes != null) return reviewIntervalMinutes * TICKS_PER_MINUTE;
+            return reviewIntervalDays > 1 ? reviewIntervalDays * TICKS_PER_DAY : DEFAULT_REVIEW_MINUTES * TICKS_PER_MINUTE;
+        }
+    }
 
     public record King(String id, boolean enabled, String provider, String model,
                        String endpoint, String apiKeyEnvironmentVariable,
@@ -65,7 +85,7 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     public static ModConfiguration defaults() {
         return new ModConfiguration(
             new Rules(5, 1, 5, true, true, true, true, true),
-            new Limits(128, 64, 3, 1, 8),
+            new Limits(128, 64, 3, 1, 8, Limits.DEFAULT_REVIEW_MINUTES),
             List.of(new King("king_1", false, "ollama", "llama3.2",
                 "http://127.0.0.1:11434", "", List.of(), 1, 10, "succession"))
         );
@@ -156,9 +176,10 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
             field.equals("maxVillagersPerKing") ? n : limits.maxVillagersPerKing,
             field.equals("maxRequestsPerMinute") ? n : limits.maxRequestsPerMinute,
             field.equals("reviewIntervalDays") ? n : limits.reviewIntervalDays,
-            field.equals("maxBehaviorStepsPerTick") ? n : limits.maxBehaviorStepsPerTick);
+            field.equals("maxBehaviorStepsPerTick") ? n : limits.maxBehaviorStepsPerTick,
+            field.equals("reviewIntervalMinutes") ? Integer.valueOf(n) : limits.reviewIntervalMinutes);
         if (!Set.of("maxTotalVillagers","maxVillagersPerKing","maxRequestsPerMinute","reviewIntervalDays",
-            "maxBehaviorStepsPerTick").contains(field)) throw new IllegalArgumentException("Unknown limit");
+            "maxBehaviorStepsPerTick","reviewIntervalMinutes").contains(field)) throw new IllegalArgumentException("Unknown limit");
         var next = new ModConfiguration(rules, updated, kings, world);
         validate(next);
         return next;
@@ -219,7 +240,8 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         }
         if (limits.maxTotalVillagers < 1 || limits.maxTotalVillagers > 4096 || limits.maxVillagersPerKing < 1 || limits.maxVillagersPerKing > limits.maxTotalVillagers
                 || limits.maxRequestsPerMinute < 1 || limits.maxRequestsPerMinute > 60 || limits.reviewIntervalDays < 1 || limits.reviewIntervalDays > 365
-                || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128) {
+                || limits.maxBehaviorStepsPerTick < 1 || limits.maxBehaviorStepsPerTick > 128
+                || (limits.reviewIntervalMinutes != null && (limits.reviewIntervalMinutes < 1 || limits.reviewIntervalMinutes > Limits.MAX_REVIEW_MINUTES))) {
             throw new IllegalArgumentException("Invalid simulation limits");
         }
         if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256

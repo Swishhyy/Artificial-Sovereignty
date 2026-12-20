@@ -176,6 +176,8 @@ try:
 
     # 2. Dimensions: light a real obsidian frame with the King's real flint and steel.
     px, pz = kx - 6, kz - 8
+    # An idle King runs settle_in, which explores; bring it back beside the frame it must light.
+    print(command(f"tp {KING} {kx} {ky} {kz}"))
     for action in [f"fill {px} {ky} {pz} {px+3} {ky+4} {pz} minecraft:obsidian",
                    f"fill {px+1} {ky+1} {pz} {px+2} {ky+3} {pz} minecraft:air"]:
         print(command(action))
@@ -285,7 +287,7 @@ try:
     phase.update(name="malformed", decision={"objective": "should-not-apply",
         "contracts": {"post": [{"id": "bad_c", "description": "partial", "deliver": {"wheat": 1}, "reward": {"bread": 1}, "expiresDay": 100000, "maxCompletions": 1}]},
         "military": {"war": {"peace": ["rival"]}},
-        "identity": {"name": "X", "colors": {"primary": "red", "secondary": "#000000"}}})
+        "identity": {"name": "X", "colors": {"primary": "not-a-colour", "secondary": "#000000"}}})
     def rejected():
         if "malformed" not in served: command("sovereignty review")
         return failures() >= before + 1

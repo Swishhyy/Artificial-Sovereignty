@@ -39,6 +39,23 @@ public final class KingdomBanner {
         return new BannerDesign(base, List.of(new BannerDesign.Layer("border", mark), new BannerDesign.Layer("rhombus", mark)));
     }
 
+    /** A distinct primary/secondary pair of dye colours for a kingdom that named none, stable for its King id. */
+    public static String[] defaultColors(String kingId) {
+        var dyes = new java.util.ArrayList<>(new java.util.TreeMap<>(DYE_RGB).values());
+        int first = Math.floorMod(kingId.hashCode(), dyes.size());
+        int second = (first + dyes.size() / 2) % dyes.size();
+        return new String[]{String.format(java.util.Locale.ROOT, "#%06X", dyes.get(first)), String.format(java.util.Locale.ROOT, "#%06X", dyes.get(second))};
+    }
+
+    /** "#RRGGBB" for "#RRGGBB", "RRGGBB" or a dye name like "light_blue" / "light blue"; null otherwise. */
+    public static String hex(String colour) {
+        if (colour.strip().matches("#[0-9a-fA-F]{6}")) return colour.strip();
+        String text = colour.strip().toLowerCase(java.util.Locale.ROOT);
+        if (text.matches("[0-9a-f]{6}")) return "#" + text.toUpperCase(java.util.Locale.ROOT);
+        Integer rgb = DYE_RGB.get(text.replace(' ', '_'));
+        return rgb == null ? null : String.format(java.util.Locale.ROOT, "#%06X", rgb);
+    }
+
     static String nearestDye(int rgb) {
         String best = "white";
         long bestDistance = Long.MAX_VALUE;

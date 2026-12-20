@@ -51,6 +51,7 @@ public final class SettingsScopes {
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.class,
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings::defaults),
         new Scope<>("retaliation", com.swishhyy.artificialsovereignty.governance.RetaliationSettings.FILE_NAME, com.swishhyy.artificialsovereignty.governance.RetaliationSettings.class, com.swishhyy.artificialsovereignty.governance.RetaliationSettings::defaults),
+        new Scope<>("loading", com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.FILE_NAME, com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.class, com.swishhyy.artificialsovereignty.world.loading.LoadingSettings::defaults),
         new Scope<>("memory", com.swishhyy.artificialsovereignty.memory.MemorySettings.FILE_NAME,
             com.swishhyy.artificialsovereignty.memory.MemorySettings.class,
             com.swishhyy.artificialsovereignty.memory.MemorySettings::defaults),

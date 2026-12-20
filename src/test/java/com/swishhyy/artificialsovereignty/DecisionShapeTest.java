@@ -1,0 +1,62 @@
+package com.swishhyy.artificialsovereignty;
+
+import com.swishhyy.artificialsovereignty.library.StarterLibrary;
+import com.swishhyy.artificialsovereignty.llm.KingDecision;
+import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Shape slips real models made in live sessions are read the way they were meant, with a note. */
+class DecisionShapeTest {
+    @BeforeAll
+    static void library() {
+        StarterLibrary.install(Path.of("src/main/resources"));
+    }
+
+    @Test
+    void commonSlipsAreReadNotRejected() {
+        var decision = KingDecision.parse("""
+            {"adopt":["farmer","small_house"],"recruit":3,
+             "identity":{"name":"Hearthmere","colors":["blue","yellow"]}}""");
+        assertTrue(decision.getAsJsonObject("adopt").has("farmer"));
+        assertTrue(decision.getAsJsonObject("adopt").has("small_house"));
+        assertEquals(1, decision.get("recruit").getAsInt());
+        assertTrue(decision.has(KingDecision.IGNORED), decision.toString());
+    }
+
+    @Test
+    void dyeNamedColoursBecomeHex() {
+        var decision = KingDecision.parse("""
+            {"identity":{"name":"Hearthmere","colors":{"primary":"blue","secondary":"light blue"}}}""");
+        var colors = decision.getAsJsonObject("identity").getAsJsonObject("colors");
+        assertEquals("#3C44AA", colors.get("primary").getAsString());
+        assertEquals("#3AB3DA", colors.get("secondary").getAsString());
+    }
+
+    @Test
+    void longQueryListsAndCapitalNamesAreTrimmed() {
+        var decision = KingDecision.parse("""
+            {"knowledge":["a:1","a:2","a:3","a:4","a:5","a:6","a:7","a:8","a:9","a:10"],
+             "adopt":{"small_house":true}}""");
+        assertEquals(8, decision.getAsJsonArray("knowledge").size());
+        assertTrue(decision.getAsJsonObject("adopt").get("small_house").isJsonObject());
+    }
+
+    @Test
+    void libraryNamesUnderTemplatesAdoptMoveToAdopt() {
+        var decision = KingDecision.parse("""
+            {"templates":{"adopt":["field_maker"]}}""");
+        assertFalse(decision.has("templates"));
+        assertTrue(decision.getAsJsonObject("adopt").has("field_maker"));
+    }
+
+    @Test
+    void quotedWholeNumbersAreAccepted() {
+        assertDoesNotThrow(() -> KingDecision.parse("""
+            {"government":{"radius":"32"}}"""));
+        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
+            {"government":{"radius":"32 blocks"}}"""));
+    }
+}

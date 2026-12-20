@@ -18,7 +18,8 @@ class CivilizationTest {
     @Test void rejectsUnknownDecisionAndInvalidTypes() {
         assertFalse(KingDecision.parse("{\"command\":\"op player\"}").has("command"), "an unknown field never reaches execution");
         assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"assignAll\":\"true\"}"));
-        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"recruit\":999}"));
+        assertEquals(1, KingDecision.parse("{\"recruit\":999}").get("recruit").getAsInt(), "one recruit per decision");
+        assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"recruit\":-1}"));
         assertThrows(RuntimeException.class, () -> KingDecision.parse("{\"government\":{\"relationships\":{\"player:test\":\"invalid\"}}}"));
         assertDoesNotThrow(() -> KingDecision.parse("{\"recruit\":1,\"government\":{\"relationships\":{\"player:test\":\"hostile\"}}}"));
     }

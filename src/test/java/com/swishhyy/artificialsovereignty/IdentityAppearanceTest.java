@@ -45,12 +45,14 @@ class IdentityAppearanceTest {
 
     @Test void identityIsAcceptedAsADecisionField() {
         assertDoesNotThrow(() -> KingDecision.parse("{\"identity\":" + VALID + "}"));
-        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("{\"identity\":{\"name\":\"x\"}}"));
+        assertDoesNotThrow(() -> KingDecision.parse("{\"identity\":{\"name\":\"x\"}}"), "a rename keeps the current colours");
+        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("{\"identity\":{\"name\":\"x\",\"colors\":\"red\"}}"));
     }
 
     @Test void invalidIdentitiesAreRejectedWithReasons() {
         rejects("[]", "must be an object");
-        rejects("{\"colors\":{\"primary\":\"#000000\",\"secondary\":\"#ffffff\"}}", "identity.name");
+        assertNull(KingdomIdentity.parse(JsonParser.parseString("{\"colors\":{\"primary\":\"#000000\",\"secondary\":\"#ffffff\"}}")).name,
+            "a missing name keeps the current one, applied by IdentityHandler");
         rejects("{\"name\":\"" + "x".repeat(KingdomIdentity.MAX_NAME + 1) + "\",\"colors\":{\"primary\":\"#000000\",\"secondary\":\"#ffffff\"}}", "1-48");
         rejects("{\"name\":\"A\",\"colors\":{\"primary\":\"red\",\"secondary\":\"#ffffff\"}}", "#RRGGBB");
         rejects("{\"name\":\"A\",\"colors\":{\"primary\":\"#000000\"}}", "secondary");

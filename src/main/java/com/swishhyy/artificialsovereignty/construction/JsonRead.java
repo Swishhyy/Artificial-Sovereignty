@@ -44,9 +44,15 @@ public final class JsonRead {
     }
 
     public static int integer(JsonElement element, String field, int minimum, int maximum) {
-        if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber())
-            throw new IllegalArgumentException(field + " must be a whole number");
-        double value = element.getAsDouble();
+        if (element == null) throw new IllegalArgumentException(field + " is missing; it must be a whole number");
+        double value;
+        try {
+            // Models often quote numbers ("488"); the text must still be a plain number.
+            value = element.isJsonPrimitive() ? Double.parseDouble(element.getAsString().strip()) : Double.NaN;
+        } catch (NumberFormatException notNumber) {
+            value = Double.NaN;
+        }
+        if (Double.isNaN(value)) throw new IllegalArgumentException(field + " must be a whole number, got " + element);
         if (value != Math.rint(value) || value < minimum || value > maximum)
             throw new IllegalArgumentException(field + " must be a whole number " + minimum + " to " + maximum);
         return (int) value;

@@ -40,7 +40,11 @@ Each configured King is an LLM-controlled citizen (the mod's own player-shaped m
   - an optional starter library of 13 jobs and 5 buildings Kings adopt by name, editable under `config/artificial-sovereignty/library/`
   - Kings spawn with 16 banners in their kingdom's colours to mark their land with `place_banner`
   - clicking a position in the admin panel types the matching `/tp` command into your chat box
-  - a default `settle_in` routine (cut wood, replant, sleep at night) for any King or citizen without a job, so idle bodies work between reviews
+  - a default `settle_in` routine (cut wood, replant, explore when no trees are near, sleep at night) for any King or citizen without a job, so idle bodies work between reviews
+  - Kings review every 5 real minutes by default (`limits.reviewIntervalMinutes`), instead of once per game day
+  - kingdoms keep living with no player nearby: `loading.json` keeps each claim and each citizen's surroundings simulated
+  - library jobs can be named directly in `assignments`, `assign` and `kingBehavior`; `"all"` in `assignments` covers every citizen not named
+  - common decision slips (an `adopt` list, dye-named colours, `recruit` above 1, a storage name without a chest yet) are read or noted instead of rejecting the whole decision
   - jobs can head for remembered places (`travel nearest=forest`) and put goods away (`store`)
   - cooked meat, fish and other vanilla foods pay upkeep (`farming.json` `vanillaFoods`)
   - upkeep and recruitment draw on the kingdom's registered chests and barrels

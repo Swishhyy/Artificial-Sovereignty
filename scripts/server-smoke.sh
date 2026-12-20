@@ -163,7 +163,9 @@ try:
         assert restored[name]["kingUuid"] == snapshot[name]["kingUuid"]
         assert [w["uuid"] for w in restored[name]["workers"]] == [w["uuid"] for w in snapshot[name]["workers"]]
     assert restored["smoke"]["templates"] == snapshot["smoke"]["templates"]
-    assert restored["smoke"]["reports"] == snapshot["smoke"]["reports"]
+    # The claim stays loaded after the restart (loading.json), so the default settle_in routine may keep working.
+    kept = lambda reports: {job: report for job, report in reports.items() if job != "settle_in"}
+    assert kept(restored["smoke"]["reports"]) == kept(snapshot["smoke"]["reports"])
     assert restored["smoke"]["chronicle"]["days"][0]["counts"]["recruitment"] == 1
     assert restored["rival"]["offers"] == snapshot["rival"]["offers"]
     print("Offline restart passed")
