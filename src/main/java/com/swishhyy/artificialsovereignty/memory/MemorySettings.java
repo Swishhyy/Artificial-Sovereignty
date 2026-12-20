@@ -10,7 +10,7 @@ import java.nio.file.Path;
  *                          into permanent daily summaries and deleted
  */
 public record MemorySettings(Integer detailedMegabytes) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "memory.json";
+    public static final String FILE_NAME = "server/memory.json";
     static final int DEFAULT_MEGABYTES = 100;
     static final int MIN_MEGABYTES = 8;
     static final int MAX_MEGABYTES = 4096;

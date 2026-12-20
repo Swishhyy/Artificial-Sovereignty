@@ -28,7 +28,8 @@ config = {
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
 # The scenarios place Kings side by side and use their claims at once: no separation, no scouting.
-(run / "config/artificial-sovereignty/settlement.json").write_text(json.dumps({"minKingdomSeparation": 0, "scoutingDays": 0}))
+(run / "config/artificial-sovereignty/gameplay").mkdir(parents=True, exist_ok=True)
+(run / "config/artificial-sovereignty/gameplay/settlement.json").write_text(json.dumps({"minKingdomSeparation": 0, "scoutingDays": 0}))
 
 def state(action, args, nxt, retries=None):
     s = {"action": action, "arguments": args, "onSuccess": nxt, "onFailure": nxt}

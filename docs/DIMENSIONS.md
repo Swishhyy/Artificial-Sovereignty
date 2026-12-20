@@ -74,9 +74,9 @@ The King sees two new observation sections:
 
 `travel` and `explore` look for standing spots near the walker's own height when the dimension has a ceiling (the nether roof), and skip columns over the End void. `explore` also records structure blocks it sees: `fortress` (nether bricks and fences), `bastion` (gilded blackstone), `end_portal_frame`, `end_city` (purpur), `spawner` and `ruined_portal` (crying obsidian). Blazes, wither skeletons and endermen are fought with the existing combat primitives where hostility is allowed; their drops are gathered with `collect_items`. `collect_items` works outside the claim too, but never in protected areas, other kingdoms' claims or closed dimensions.
 
-### dimensions.json
+### rules/dimensions.json
 
-`config/artificial-sovereignty/dimensions.json`, reloaded with the other settings. Missing keys keep their defaults.
+`config/artificial-sovereignty/rules/dimensions.json`, reloaded with the other settings. Missing keys keep their defaults.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -91,7 +91,7 @@ Protected areas, other kingdoms' claims and the global world-edit switch still a
 ## Limits
 
 - **Chunk loading.** Villagers do not load chunks, and the mod never force-loads them. Vanilla's portal ticket keeps the arrival area loaded for only 300 ticks, the same as the mob portal cooldown. That cooldown only starts counting once the citizen steps out of the exit portal, so an unattended citizen sent straight back will usually be unloaded before it can re-enter. A citizen in an area no player keeps loaded becomes unloaded: it is neither dead nor working, and it resumes when the chunk loads again.
-- **Claims.** Claims exist only in the kingdom's home dimension. Elsewhere, citizens may only edit blocks where `dimensions.json` `foreignEdits` allows it (`none`, `near_portals` within `outpostRadius` of a known portal, or `anywhere`), and never in protected areas or another kingdom's claim. They can always walk, observe, collect items, fight where permitted and use portals.
+- **Claims.** Claims exist only in the kingdom's home dimension. Elsewhere, citizens may only edit blocks where `rules/dimensions.json` `foreignEdits` allows it (`none`, `near_portals` within `outpostRadius` of a known portal, or `anywhere`), and never in protected areas or another kingdom's claim. They can always walk, observe, collect items, fight where permitted and use portals.
 - **Travel.** Under the nether's ceiling, `travel` aims each hop at the free spot nearest the traveller's own height (within 16 blocks), not the bedrock roof. It still follows terrain at roughly one level, so use `move_to x,y,z` or `travel arrive=exact` to change levels.
 - **Threat awareness.** Dimension-specific threats (ghasts, piglins with gold rules, lava seas) get no special handling. `hostile_nearby` and `retreat` treat nether monsters like any other monster, and `travel` refuses lava at its stops.
 - **End portals.** End portals and gateways are not supported.

@@ -25,6 +25,7 @@ config = {
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
 # The scenarios place Kings side by side and use their claims at once: no separation, no scouting.
+# Written to the old flat folder on purpose: the server must move it into gameplay/ on start.
 (run / "config/artificial-sovereignty/settlement.json").write_text(json.dumps({"minKingdomSeparation": 0, "scoutingDays": 0}))
 calls = []
 class MockModel(http.server.BaseHTTPRequestHandler):
@@ -84,6 +85,9 @@ def ready():
 p,q=launch()
 try:
     ready()
+    settings = run / "config/artificial-sovereignty"
+    assert (settings / "gameplay/settlement.json").is_file() and not (settings / "settlement.json").exists(), "old flat settings file was not moved"
+    assert (settings / "server/performance.json").is_file() and not (settings / "performance.json").exists()
     # Generate a fresh region in a disposable flat world; no player/client or real API needed.
     forceload_smoke_area(command)
     deadline=time.monotonic()+90

@@ -17,7 +17,7 @@ import java.nio.file.Path;
  */
 public record WarfareSettings(Boolean friendlyFire, Boolean allowWarDestruction, Boolean allowWarPlunder,
                               Boolean allowCapture, Boolean allowTerritoryTransfer) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "warfare.json";
+    public static final String FILE_NAME = "rules/warfare.json";
 
     // shortcut: one process-wide value set by the game on load/reload, as PlayerSettings does; actions have no game access.
     private static volatile WarfareSettings active = defaults();

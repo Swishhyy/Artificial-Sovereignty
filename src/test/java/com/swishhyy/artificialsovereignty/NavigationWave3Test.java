@@ -128,6 +128,7 @@ class NavigationWave3Test {
     }
 
     @Test void navigationSettingsDefaultAndValidate(@TempDir Path directory) throws Exception {
+        Files.createDirectories(directory.resolve(NavigationSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(NavigationSettings.FILE_NAME), "{\"allowBuilding\":false}");
         var settings = NavigationSettings.load(directory);
         assertFalse(settings.allowBuilding());

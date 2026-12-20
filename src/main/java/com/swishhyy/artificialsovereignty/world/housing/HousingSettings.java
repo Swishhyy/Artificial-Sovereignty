@@ -29,7 +29,7 @@ public record HousingSettings(int roofHeight, boolean requireEnclosure, int minI
                               boolean characteristics, int actionsPerProficiencyPercent, int maxProficiencyPercent,
                               int hungerMoralePenalty, int homelessMoralePenalty,
                               boolean requireEntrance, int hazardRadius, boolean personalTraits, int lifespanDays) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "housing.json";
+    public static final String FILE_NAME = "gameplay/housing.json";
     static final int MAX_ROOF_HEIGHT = 16;
     static final int MAX_INTERIOR_AIR = 512;
     static final int DEFAULT_HAZARD_RADIUS = 2;

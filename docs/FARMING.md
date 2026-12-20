@@ -32,12 +32,12 @@ Sides are at most 32 blocks, `y` is the soil level, `crop` is the King's own not
 ## Production and food reserves
 
 - Every item that `harvest`, `harvest_plant`, `milk` or `fish` brings into a citizen's inventory, and food and animal products (eggs, wool, leather, feathers, rabbit hide) picked up with `collect_items`, are recorded per game day. Paid upkeep is recorded in bread units.
-- The `farm production` observation shows seeds carried by the King and loaded citizens, food in registered storage as last counted with `inventory_storage`, today's output, the average daily output and upkeep over the last 7 finished days, and when known food runs short at the measured rate (wheat counts a third of a bread; foods listed in `farming.json` count their value). The older `food` section with the bread runway is unchanged.
+- The `farm production` observation shows seeds carried by the King and loaded citizens, food in registered storage as last counted with `inventory_storage`, today's output, the average daily output and upkeep over the last 7 finished days, and when known food runs short at the measured rate (wheat counts a third of a bread; foods listed in `gameplay/farming.json` count their value). The older `food` section with the bread runway is unchanged.
 - Production counts what entered inventories: items crafted, traded or hauled are not production, and drops left on the ground are not counted until collected.
 
 ## Configurable food
 
-`config/artificial-sovereignty/farming.json`:
+`config/artificial-sovereignty/gameplay/farming.json`:
 
 ```json
 {"upkeepFoods": {"baked_potato": 1, "cooked_beef": 2}, "allowHunting": false}

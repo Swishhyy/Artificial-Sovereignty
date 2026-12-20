@@ -15,7 +15,7 @@ import java.nio.file.Path;
  */
 public record SettlementSettings(Integer minKingdomSeparation, Integer scoutingDays, Integer scoutRadius)
     implements SettingsFile.Validated {
-    public static final String FILE_NAME = "settlement.json";
+    public static final String FILE_NAME = "gameplay/settlement.json";
     static final int LIMIT_SEPARATION = 4096;
     static final int LIMIT_SCOUTING_DAYS = 7;
     static final int MIN_SCOUT_RADIUS = 16;

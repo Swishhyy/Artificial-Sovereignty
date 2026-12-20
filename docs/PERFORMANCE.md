@@ -1,6 +1,6 @@
 # Performance and unloaded simulation
 
-Settings live in `config/artificial-sovereignty/performance.json` (see [CONFIGURATION.md](CONFIGURATION.md#performance-performancejson)). `/sovereignty perf` reports what is measured; nothing here promises a population.
+Settings live in `config/artificial-sovereignty/server/performance.json` (see [CONFIGURATION.md](CONFIGURATION.md#performance-performancejson)). `/sovereignty perf` reports what is measured; nothing here promises a population.
 
 ## Simulation tiers
 

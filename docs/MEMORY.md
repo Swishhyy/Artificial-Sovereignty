@@ -75,7 +75,7 @@ On succession the ledger follows the existing `memory` setting: `reset` clears i
 
 ## Disk cap and daily summaries
 
-Each kingdom's short-term day files are capped by `memory.json` `detailedMegabytes` (100 MB by default). When a new day starts and the folder is over the cap, the oldest days are folded into `long-term/day-summaries.md`: one line per day with the number of events, counts per category and up to 8 notable events (anything above routine importance) kept word for word, then deleted. Summaries are never trimmed; a day is one line, so even thousands of days add only a few megabytes.
+Each kingdom's short-term day files are capped by `server/memory.json` `detailedMegabytes` (100 MB by default). When a new day starts and the folder is over the cap, the oldest days are folded into `long-term/day-summaries.md`: one line per day with the number of events, counts per category and up to 8 notable events (anything above routine importance) kept word for word, then deleted. Summaries are never trimmed; a day is one line, so even thousands of days add only a few megabytes.
 
 ## Standings
 

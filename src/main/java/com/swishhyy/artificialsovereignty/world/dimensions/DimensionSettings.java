@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 public record DimensionSettings(String foreignEdits, Integer outpostRadius, Boolean endPortalFrames,
                                 List<String> portalBlocks, List<String> netherPortalDimensions)
     implements SettingsFile.Validated {
-    public static final String FILE_NAME = "dimensions.json";
+    public static final String FILE_NAME = "rules/dimensions.json";
     public static final String NONE = "none";
     public static final String NEAR_PORTALS = "near_portals";
     public static final String ANYWHERE = "anywhere";

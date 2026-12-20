@@ -129,10 +129,12 @@ class PlayerInteractionTest {
         var settings = PlayerSettings.defaults();
         assertTrue(settings.allowTrading() && settings.allowContracts() && settings.allowDonations());
         assertEquals(PlayerSettings.DEFAULT_MAX_CONTRACTS, settings.maxContracts());
+        Files.createDirectories(directory.resolve(PlayerSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(PlayerSettings.FILE_NAME), "{\"allowContracts\":false}");
         var partial = PlayerSettings.load(directory);
         assertFalse(partial.allowContracts());
         assertTrue(partial.allowTrading(), "missing switches stay enabled");
+        Files.createDirectories(directory.resolve(PlayerSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(PlayerSettings.FILE_NAME), "{\"maxContracts\":" + (PlayerSettings.LIMIT_MAX_CONTRACTS + 1) + "}");
         assertThrows(IllegalStateException.class, () -> PlayerSettings.load(directory));
     }

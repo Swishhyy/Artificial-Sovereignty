@@ -129,7 +129,7 @@ Accords are binding agreements. The proposer keeps them. Their effects apply the
 
 - `peace`: ends both kingdoms' declarations and hostile stances toward each other, and frees the prisoners each holds from the other.
 - `cede`: the giving party (`proposer` or `partner`) hands over a square of half-width 4–32 at x,z. It must lie wholly inside that party's claim in its home dimension, must not include its claim center, and each kingdom may hold at most 8 transferred areas. The area leaves the giver's claim and joins the receiver's. Edit rights, claim lookups and observations follow it. Needs `allowTerritoryTransfer`, which is on by default.
-- `merge`: that party's kingdom folds into the other (see [GOVERNMENT.md](GOVERNMENT.md#mergers)). Needs `succession.json` `allowMergers`.
+- `merge`: that party's kingdom folds into the other (see [GOVERNMENT.md](GOVERNMENT.md#mergers)). Needs `rules/succession.json` `allowMergers`.
 - `terms` are free text both Kings read. Nothing enforces them.
 - Proposing needs the same envoy rule as declarations. A kingdom has at most 4 open proposals and keeps 8 accords. Effects are re-checked at acceptance; if they no longer hold, the acceptance is rejected with the reason. If an earlier order in the same decision changed a kingdom, the accord is marked `failed` with the reason instead.
 
@@ -137,9 +137,9 @@ Accords are binding agreements. The proposer keeps them. Their effects apply the
 
 `besiege` keeps a siege record in the attacker's military state. Every besieger that held its position in the last 2 minutes (2400 ticks) counts toward it. With none left the siege lapses, and a new one is announced the next time someone besieges. Both Kings see active sieges. Occupation of the seat is announced once and ends as soon as a besieger on the seat sees a defender. A siege or occupation changes nothing by itself. Kings act on it with accords (cession, merger), surrender or peace.
 
-## warfare.json
+## rules/warfare.json
 
-`config/artificial-sovereignty/warfare.json` is created with defaults, loaded at start and by `/sovereignty reload`. Missing fields take their defaults.
+`config/artificial-sovereignty/rules/warfare.json` is created with defaults, loaded at start and by `/sovereignty reload`. Missing fields take their defaults.
 
 | Field | Default | Meaning |
 |---|---|---|

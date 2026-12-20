@@ -130,6 +130,7 @@ class PerformanceTest {
     }
 
     @Test void settingsDefaultMissingFieldsAndRejectBadOrdering(@TempDir Path directory) throws Exception {
+        Files.createDirectories(directory.resolve(PerformanceSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(PerformanceSettings.FILE_NAME), "{\"citizenUpdatesPerTick\":4}");
         var loaded = PerformanceSettings.load(directory);
         assertEquals(4, loaded.citizenUpdatesPerTick());

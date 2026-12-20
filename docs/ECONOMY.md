@@ -143,7 +143,7 @@ A bed is valid when:
 - no other King or citizen of any kingdom owns it (when `requireDedicatedBed` is on);
 - with `requireSafeBed` on: both halves stand on solid blocks, the block above each half is empty, nobody is sleeping in it (only when choosing a bed), there is no lava, fire, soul fire, cactus or magma block within 2 blocks (`hazardRadius`) of either half, and it is reachable. The hazard list is narrower than the one `travel` avoids, so a campfire can light a bedroom. A bed inside the claim with clear headroom and support counts as reachable. A bed outside the claim needs a vanilla path from the King. It is only judged while the King is idle (not walking), in the same dimension and within 32 blocks (Manhattan distance), so the probe never redirects the King.
 
-Optional extra rules in `config/artificial-sovereignty/housing.json` (all off by default):
+Optional extra rules in `config/artificial-sovereignty/gameplay/housing.json` (all off by default):
 
 - `roofHeight` (0–16): a solid block within this many blocks above each half.
 - `requireEnclosure`: the space above each half cannot see the sky.

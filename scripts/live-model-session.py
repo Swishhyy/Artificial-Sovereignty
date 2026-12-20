@@ -52,7 +52,8 @@ config = {"rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLig
                      "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 4},
           "kings": kings}
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config, indent=2))
-(run / "config/artificial-sovereignty/settlement.json").write_text(
+(run / "config/artificial-sovereignty/gameplay").mkdir(parents=True, exist_ok=True)
+(run / "config/artificial-sovereignty/gameplay/settlement.json").write_text(
     json.dumps({"minKingdomSeparation": options.kingdom_separation}, indent=2))
 
 def command(text):

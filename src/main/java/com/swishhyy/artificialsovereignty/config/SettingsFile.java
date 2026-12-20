@@ -46,12 +46,31 @@ public final class SettingsFile {
     /** True when the running world replaces {@code fileName} with its own copy. */
     public static boolean worldOverrides(String fileName) {
         Path world = worldDirectory;
+        if (world != null) moveIntoFolder(world, fileName);
         return world != null && Files.isRegularFile(world.resolve(fileName));
     }
 
     /** The file a load or save of {@code fileName} uses: the world's copy when present, else the global one. */
     public static Path source(Path directory, String fileName) {
+        moveIntoFolder(directory, fileName);
         return worldOverrides(fileName) ? worldDirectory.resolve(fileName) : directory.resolve(fileName);
+    }
+
+    /**
+     * Older versions kept every file in one folder; a file now kept in a subfolder (for example
+     * {@code server/memory.json}) is moved there from the flat folder the first time it is read. Nothing is overwritten.
+     */
+    static void moveIntoFolder(Path directory, String fileName) {
+        Path file = directory.resolve(fileName);
+        Path flat = directory.resolve(file.getFileName().toString());
+        if (flat.equals(file) || Files.exists(file) || !Files.isRegularFile(flat)) return;
+        try {
+            Files.createDirectories(file.getParent());
+            Files.move(flat, file);
+            com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.info("Moved {} to {}", flat, file);
+        } catch (IOException moveFailed) {
+            com.swishhyy.artificialsovereignty.ArtificialSovereignty.LOGGER.warn("Could not move {} into {}: {}", flat, file.getParent(), moveFailed.toString());
+        }
     }
 
     public static <T extends Validated> T load(Path directory, String fileName, Class<T> type, Supplier<T> defaults) {

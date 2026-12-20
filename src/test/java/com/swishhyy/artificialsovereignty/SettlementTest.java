@@ -120,6 +120,7 @@ class SettlementTest {
         assertEquals(256, defaults.minKingdomSeparation());
         assertEquals(1, defaults.scoutingDays());
         assertEquals(128, defaults.scoutRadius());
+        Files.createDirectories(directory.resolve(SettlementSettings.FILE_NAME).getParent());
         Files.writeString(directory.resolve(SettlementSettings.FILE_NAME), "{\"scoutingDays\":0}");
         var loaded = SettlementSettings.load(directory);
         assertEquals(0, loaded.scoutingDays());

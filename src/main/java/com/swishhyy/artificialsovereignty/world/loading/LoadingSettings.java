@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * @param bodyChunks  chunks kept simulated around each loaded King and citizen, like a small player view
  */
 public record LoadingSettings(Integer claimChunks, Integer bodyChunks) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "loading.json";
+    public static final String FILE_NAME = "server/loading.json";
     static final int MAX_CLAIM_CHUNKS = 8;
     static final int MAX_BODY_CHUNKS = 4;
 

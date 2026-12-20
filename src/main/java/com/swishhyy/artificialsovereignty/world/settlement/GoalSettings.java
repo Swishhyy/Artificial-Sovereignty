@@ -13,7 +13,7 @@ import java.util.Map;
  * @param perKing goals for particular Kings, by King id; a blank entry gives that King no goal
  */
 public record GoalSettings(String goal, Map<String, String> perKing) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "goals.json";
+    public static final String FILE_NAME = "gameplay/goals.json";
     public static final String DEFAULT_GOAL = "Grow your kingdom to as many citizens as you can feed and house.";
     static final int MAX_GOAL_CHARS = 300;
 

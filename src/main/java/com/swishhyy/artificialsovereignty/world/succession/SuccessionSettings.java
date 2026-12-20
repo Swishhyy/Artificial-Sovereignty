@@ -23,7 +23,7 @@ public record SuccessionSettings(String mode, String memory, Boolean inheritGove
                                  int maxPendingTicks, List<String> successorModels, String instability,
                                  List<String> reservedSlots, Boolean allowSecession, Boolean allowMergers,
                                  Boolean refoundCollapsed) implements SettingsFile.Validated {
-    public static final String FILE_NAME = "succession.json";
+    public static final String FILE_NAME = "rules/succession.json";
     public static final String MEMORY_RESET = "reset";
     public static final String MEMORY_INHERIT_FACTS = "inherit_facts";
     public static final String INSTABILITY_OFF = "off";
