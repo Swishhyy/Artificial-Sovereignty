@@ -842,7 +842,10 @@ public final class SovereigntyGame {
                     BehaviorInterpreter.Outcome result;
                     citizen.lastReport = null;
                     try {
-                        result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
+                        if (citizen.progressTick >= citizen.actionTicks) citizen.progressTick = 0; // a new step, or one that restarted its own count
+                        boolean exhausted = citizen.actionTicks - citizen.progressTick > MAX_ACTION_ATTEMPTS;
+                        if (exhausted) citizen.lastReport = action + " gave up after " + MAX_ACTION_ATTEMPTS + " tries without finishing or getting closer.";
+                        result = exhausted ? BehaviorInterpreter.Outcome.FAILURE
                             : com.swishhyy.artificialsovereignty.world.behavior.ActionStep.run(state, citizen, villager, action, args,
                                 server.getTickCount(), server.overworld().getGameTime() / 24000L,
                                 citizen == state.kingBehavior ? step
@@ -964,6 +967,9 @@ public final class SovereigntyGame {
     private static String dimension(ServerLevel level) {
         return level.dimension().identifier().toString();
     }
+
+    /** Tries one step gets before it fails; walking that gets closer starts the count again. */
+    private static final int MAX_ACTION_ATTEMPTS = 130;
 
     /** The action the King or citizen with this UUID is running, or null. */
     private static String citizenWork(KingdomState state, String uuid) {

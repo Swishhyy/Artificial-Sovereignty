@@ -71,6 +71,15 @@ public final class GatheringSupport {
 
     /** SUCCESS when within range, RUNNING while walking, FAILURE if unreachable or too far. */
     public static Outcome approach(ActionContext context, BlockPos pos, double range) {
+        var citizen = context.citizen();
+        double distance = Math.sqrt(context.actor().distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
+        if (citizen.walkTarget != pos.asLong()) {
+            citizen.walkTarget = pos.asLong();
+            citizen.walkClosest = distance;
+        } else if (distance < citizen.walkClosest - 1) {
+            citizen.walkClosest = distance;
+            citizen.progressTick = citizen.actionTicks; // still closing in: not stuck
+        }
         if (!loaded(context.level(), pos) || !near(context, pos, MAX_TRAVEL)) {
             context.report().accept("Cannot walk to " + pos.toShortString() + ": it is " + (loaded(context.level(), pos)
                 ? "too far away; use travel to get closer first" : "not loaded") + ".");

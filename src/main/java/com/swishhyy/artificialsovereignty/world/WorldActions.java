@@ -135,9 +135,30 @@ final class WorldActions {
         return actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= distance * distance;
     }
 
+    /** Longest single walk; farther targets are approached in hops of {@value #HOP} blocks over loaded ground. */
+    private static final int MAX_WALK = 64;
+    private static final int HOP = 40;
+
     private Outcome navigate(BlockPos pos, double range) {
-        if (!loaded(pos) || !near(pos, 64)) {
-            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (loaded(pos) ? "more than 64 blocks away; use travel for long trips" : "not loaded") + ".");
+        double distance = Math.sqrt(actor.distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5));
+        if (citizen.walkTarget != pos.asLong()) {
+            citizen.walkTarget = pos.asLong();
+            citizen.walkClosest = distance;
+        } else if (distance < citizen.walkClosest - 1) {
+            citizen.walkClosest = distance;
+            citizen.progressTick = citizen.actionTicks; // still closing in: not stuck
+        }
+        if (!loaded(pos)) {
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is not loaded.");
+            return Outcome.FAILURE;
+        }
+        if (!near(pos, MAX_WALK)) {
+            // Like a player walking home from afar: head toward it one stretch at a time.
+            double dx = pos.getX() - actor.getX(), dz = pos.getZ() - actor.getZ(), length = Math.hypot(dx, dz);
+            int x = (int) Math.floor(actor.getX() + dx / length * HOP), z = (int) Math.floor(actor.getZ() + dz / length * HOP);
+            BlockPos hop = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+            if (loaded(hop) && actor.getNavigation().moveTo(hop.getX() + .5, hop.getY(), hop.getZ() + .5, 0.9)) return Outcome.RUNNING;
+            report.accept("Cannot walk to " + pos.toShortString() + ": it is " + (int) length + " blocks away and no path leads that way; use travel.");
             return Outcome.FAILURE;
         }
         if (near(pos, range)) return Outcome.SUCCESS;
@@ -609,6 +630,8 @@ final class WorldActions {
         if (approach != Outcome.SUCCESS) return approach;
         String operation = args.get("operation");
         if ("till".equals(operation)) {
+            // Pointing at the grass or flower on top of the soil means the soil under it, as for a player.
+            if (level.getBlockState(pos).canBeReplaced() && !level.getBlockState(pos).isAir() && mayEdit.test(pos.below())) pos = pos.below();
             var ground = level.getBlockState(pos);
             if (!(ground.is(Blocks.DIRT) || ground.is(Blocks.GRASS_BLOCK) || ground.is(Blocks.DIRT_PATH))) {
                 report.accept("till: " + BuiltInRegistries.BLOCK.getKey(ground.getBlock()) + " at " + pos.toShortString()
