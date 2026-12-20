@@ -76,6 +76,8 @@ public final class PlayerDesk {
         lastSpoke.values().removeIf(tick -> now - tick > (long) PlayerSettings.MAX_CHAT_COOLDOWN_SECONDS * TICKS_PER_SECOND);
         lastSpoke.put(player.getUUID(), now);
         state.relations().players().conversations.add(player.getUUID().toString(), player.getName().getString(), host.day(server), "you", text);
+        com.swishhyy.artificialsovereignty.notify.DiscordFeed.playerSpoke(player.getName().getString(),
+            com.swishhyy.artificialsovereignty.world.SovereigntyGame.discordLabel(id, state), host.day(server), text);
         return true;
     }
 

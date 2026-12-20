@@ -254,6 +254,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(com.swishhyy.artificialsovereignty.memory.MemorySettings.load(configDirectory));
+        activateDiscord();
         com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.activate(com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(com.swishhyy.artificialsovereignty.governance.RetaliationSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
@@ -424,6 +425,7 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
         com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(goalSettings);
         com.swishhyy.artificialsovereignty.memory.MemorySettings.activate(memorySettings);
+        activateDiscord();
         com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.activate(loadingSettings);
         com.swishhyy.artificialsovereignty.governance.RetaliationSettings.activate(retaliationSettings);
         com.swishhyy.artificialsovereignty.library.StarterLibrary.install(configDirectory);
@@ -1718,8 +1720,25 @@ public final class SovereigntyGame {
             state.eventMemory().record(day, category, summary);
         }
         dirty.mark(id);
+        com.swishhyy.artificialsovereignty.notify.DiscordFeed.event(discordLabel(id, state), day, category, summary);
         if (stateFile == null) return;
         journals.append(stateFile.getParent().resolve(EventJournal.DIRECTORY), id, day, category, summary);
+    }
+
+    /** "Realm (king_1)" so the administrator sees both the chosen name and the config id. */
+    public static String discordLabel(String id, KingdomState state) {
+        String name = state == null ? null : com.swishhyy.artificialsovereignty.identity.RealmNames.of(state.identity, state.government.name);
+        return name == null ? id : name + " (" + id + ")";
+    }
+
+    /** The Discord feed is optional: a bad discord.json is reported and leaves the feed off, never the mod. */
+    private void activateDiscord() {
+        try {
+            com.swishhyy.artificialsovereignty.notify.DiscordFeed.activate(com.swishhyy.artificialsovereignty.notify.DiscordSettings.load(configDirectory));
+        } catch (RuntimeException invalid) {
+            ArtificialSovereignty.LOGGER.error("discord.json is not usable, so nothing is posted to Discord: {}", invalid.getMessage());
+            com.swishhyy.artificialsovereignty.notify.DiscordFeed.activate(com.swishhyy.artificialsovereignty.notify.DiscordSettings.defaults());
+        }
     }
 
     /** Snapshots on the server thread; the file is written by the background writer. */
