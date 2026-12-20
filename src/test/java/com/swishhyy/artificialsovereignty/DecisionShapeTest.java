@@ -51,4 +51,12 @@ class DecisionShapeTest {
         assertFalse(decision.has("templates"));
         assertTrue(decision.getAsJsonObject("adopt").has("field_maker"));
     }
+
+    @Test
+    void quotedWholeNumbersAreAccepted() {
+        assertDoesNotThrow(() -> KingDecision.parse("""
+            {"government":{"radius":"32"}}"""));
+        assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
+            {"government":{"radius":"32 blocks"}}"""));
+    }
 }
