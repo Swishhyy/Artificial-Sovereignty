@@ -664,7 +664,6 @@ public final class SovereigntyGame {
                 });
                 com.swishhyy.artificialsovereignty.world.livestock.LivestockCensus.run(server, state, king);
             }
-            if (housing.due(server.getTickCount())) checkHousing(server, settings.id(), state, king);
             com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.kingLoaded(state, king, day, server.getTickCount(),
                 () -> recruit(server, settings.id()), (category, summary) -> appendEvent(server, settings.id(), category, summary));
             if (state.startingRecruitRemaining > 0 && state.startingRecruitAttempts > 0) {
@@ -1387,10 +1386,6 @@ public final class SovereigntyGame {
             + "; activity by day: " + state.chronicle.recent(1200)
             + "; recent events: " + state.eventMemory().digest(com.swishhyy.artificialsovereignty.memory.KingdomMemory.DIGEST_CHARACTERS) + "; knowledge reference: " + safe(state.knowledgeNotes, 5000)
             + "; government: " + safe(state.government.observation(), 3000) + "; memberships: " + state.members
-            + "; generation: " + state.generation + "; other kingdoms: " + kingdoms.entrySet().stream().filter(e -> e.getValue().claimEstablished).map(e -> e.getKey() + " at " + e.getValue().centerX + "," + e.getValue().centerZ + " (" + e.getValue().kingDimension + ")").toList()
-            + "; standing offers: " + safe(kingdoms.entrySet().stream().filter(e -> !e.getValue().collapsed)
-                .map(e -> e.getKey() + "=" + e.getValue().offers).toList().toString(), 3000)
-            + "; government: " + safe(GSON.toJson(state.government), 3000) + "; memberships: " + state.members
             + "; generation: " + state.generation + "; other kingdoms you know of: " + com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.others(id, state, kingdoms)
             + "; their standing offers: " + safe(com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.offers(id, state, kingdoms), 3000)
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox

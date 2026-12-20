@@ -34,7 +34,7 @@ if run.exists():
 (run / "eula.txt").write_text("eula=true\n")
 rcon_port, password = options.port + 1, "sovereignty-local-experiment"
 (run / "server.properties").write_text(
-    f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={options.port}\nenable-rcon=true\n"
+    f"online-mode=false\npause-when-empty-seconds=0\nserver-ip=127.0.0.1\nserver-port={options.port}\nenable-rcon=true\n"
     f"rcon.port={rcon_port}\nrcon.password={password}\nview-distance=4\nsimulation-distance=4\n")
 kings = [{"id": f"king_{i + 1}", "enabled": True, "provider": options.provider, "model": options.model,
           "endpoint": options.endpoint, "apiKeyEnvironmentVariable": "", "cliCommand": [],
@@ -79,6 +79,7 @@ try:
     end = time.monotonic() + options.minutes * 60
     while time.monotonic() < end:
         note(command("sovereignty status"))
+        note(command("sovereignty perf")[:600])
         for king in kings:
             note(command(f"sovereignty inspect {king['id']}")[:3000])
         time.sleep(options.snapshot_seconds)
