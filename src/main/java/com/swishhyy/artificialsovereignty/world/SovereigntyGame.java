@@ -283,6 +283,7 @@ public final class SovereigntyGame {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(game::onStarted);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            if (game.stateFile != null) game.writeMemorySnapshots(); // queued before the flush, so the files match the final save
             game.journals.flush();
             if (game.stateFile != null) {
                 game.dirty.markAll();
