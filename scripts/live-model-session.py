@@ -18,6 +18,8 @@ parser.add_argument("--minutes", type=float, default=20)
 parser.add_argument("--model", default="qwen3:8b")
 parser.add_argument("--provider", default="ollama")
 parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+parser.add_argument("--cli-command", default="",
+                    help='with --provider cli: the argument vector as a JSON list, e.g. \'["node", "codex.js", "exec", "-"]\'')
 parser.add_argument("--kings", type=int, default=2)
 parser.add_argument("--run-dir", default="live-run")
 parser.add_argument("--port", type=int, default=25585)
@@ -37,7 +39,7 @@ rcon_port, password = options.port + 1, "sovereignty-local-experiment"
     f"online-mode=false\npause-when-empty-seconds=0\nserver-ip=127.0.0.1\nserver-port={options.port}\nenable-rcon=true\n"
     f"rcon.port={rcon_port}\nrcon.password={password}\nview-distance=4\nsimulation-distance=4\n")
 kings = [{"id": f"king_{i + 1}", "enabled": True, "provider": options.provider, "model": options.model,
-          "endpoint": options.endpoint, "apiKeyEnvironmentVariable": "", "cliCommand": [],
+          "endpoint": options.endpoint, "apiKeyEnvironmentVariable": "", "cliCommand": json.loads(options.cli_command) if options.cli_command else [],
           "startingVillagers": 2, "startingBread": 20, "deathPolicy": "succession",
           "startingItems": {"wooden_axe": 1, "wooden_pickaxe": 1, "wheat_seeds": 8}, "starterBeds": 2}
          for i in range(options.kings)]
@@ -78,9 +80,14 @@ try:
     note(f"Started {options.kings} Kings on {options.provider}/{options.model} for {options.minutes} minutes")
     end = time.monotonic() + options.minutes * 60
     extra_areas = 0
+    released = False
     while time.monotonic() < end:
         status = command("sovereignty status")
         note(status)
+        # Once every King stands, drop the harness's areas: the mod's own loading.json must keep kingdoms alive.
+        if not released and "not spawned" not in status:
+            released = True
+            note(command("forceload remove all"))
         # Like a player exploring: if a King has found no land yet (e.g. the areas are ocean), load somewhere new.
         if "not spawned" in status and extra_areas < 12:
             extra_areas += 1
