@@ -48,7 +48,7 @@ public final class PrimitiveCatalog {
             + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
             + "  (clockwise) and mirror=none/x/z turn positions and facings. Optional scale=1-3, params=\"name=value,...\" and\n"
             + "  substitute=\"item=item,...\" expand parameterised/composed blueprints. One physical block per step; no creative resources.");
-        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; bread (and server-listed upkeep foods) also ends hunger.");
+        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; any food that pays upkeep (bread, cooked and raw meat, baked potatoes and others the server lists) also ends hunger.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");

@@ -69,10 +69,10 @@ public final class FarmProductionSection {
         text.append("; food in registered storage").append(oldest[0] == Long.MAX_VALUE ? " (none counted yet; use inventory_storage)"
             : " as counted since day " + oldest[0] + " [" + list(stored) + "]");
         text.append("; output ").append(ledger.render(today));
-        text.append("; ").append(FoodForecast.describe(UpkeepPlan.worth(accepted, settings.upkeepFoods()), need,
+        text.append("; ").append(FoodForecast.describe(UpkeepPlan.worth(accepted, settings.foodValues()), need,
             FoodForecast.dailyOutput(ledger.totals(today), days, settings), today));
-        if (!settings.upkeepFoods().isEmpty()) text.append("; upkeep also accepts ").append(settings.upkeepFoods().entrySet().stream()
-            .map(entry -> entry.getKey().replace("minecraft:", "") + "=" + entry.getValue()).collect(Collectors.joining(", "))).append(" bread units each");
+        if (!settings.foodValues().isEmpty()) text.append("; upkeep also accepts (bread units each) ").append(settings.foodValues().entrySet().stream()
+            .map(entry -> entry.getKey().replace("minecraft:", "") + "=" + entry.getValue()).collect(Collectors.joining(", ")));
         return text.toString();
     }
 

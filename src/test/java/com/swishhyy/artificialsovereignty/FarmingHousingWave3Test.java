@@ -50,7 +50,11 @@ class FarmingHousingWave3Test {
         FarmingSettings defaults = FarmingSettings.defaults();
         assertFalse(defaults.allowHunting());
         assertEquals(1, defaults.breadValue(BREAD));
-        assertEquals(0, defaults.breadValue(POTATO));
+        assertEquals(1, defaults.breadValue(POTATO), "vanilla foods count by default");
+        assertEquals(2, defaults.breadValue("minecraft:cooked_beef"));
+        assertEquals(1, defaults.breadValue("minecraft:beef"), "raw meat is worth less than cooked");
+        assertEquals(0, defaults.breadValue("minecraft:rotten_flesh"));
+        assertEquals(0, new FarmingSettings(Map.of(), false, false).breadValue(POTATO), "vanillaFoods=false keeps bread only");
         FarmingSettings custom = new FarmingSettings(Map.of("baked_potato", 1), null);
         assertEquals(1, custom.breadValue(POTATO), "bare IDs get the minecraft namespace");
         assertFalse(custom.allowHunting());
