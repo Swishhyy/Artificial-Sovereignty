@@ -333,8 +333,16 @@ public final class KingDecision {
     }
 
     private static boolean isWhole(JsonElement element) {
-        return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isNumber()
-            && element.getAsDouble() == Math.rint(element.getAsDouble()) && Math.abs(element.getAsDouble()) <= Integer.MAX_VALUE;
+        if (element == null || !element.isJsonPrimitive() || element.getAsJsonPrimitive().isBoolean()) return false;
+        // Quoted numbers must be plain digits, so the later getAsInt() reads them too.
+        if (element.getAsJsonPrimitive().isString() && !element.getAsString().strip().matches("-?\\d{1,10}")) return false;
+        double value;
+        try {
+            value = Double.parseDouble(element.getAsString().strip()); // models often quote numbers: "32"
+        } catch (NumberFormatException notNumber) {
+            return false;
+        }
+        return value == Math.rint(value) && Math.abs(value) <= Integer.MAX_VALUE;
     }
 
     private static JsonObject object(JsonObject parent, String field, String example) {
