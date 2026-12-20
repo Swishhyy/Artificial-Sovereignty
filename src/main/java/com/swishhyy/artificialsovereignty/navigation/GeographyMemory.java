@@ -120,6 +120,37 @@ public final class GeographyMemory {
         return gone.size();
     }
 
+    /**
+     * The closest fresh remembered feature for "kind" or "kind:detail" (e.g. forest, water, ore:iron) in the
+     * dimension, by horizontal distance from x,z; null if none is known. Danger zones are never a destination.
+     */
+    public Feature nearest(String query, String dimension, int x, int z, long today) {
+        String[] parts = query.strip().toLowerCase(java.util.Locale.ROOT).split(":", 2);
+        FeatureKind kind;
+        try {
+            kind = FeatureKind.valueOf(parts[0].toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException unknown) {
+            throw new IllegalArgumentException("nearest must be one of " + NEAREST_KINDS + ", optionally :detail (e.g. ore:iron)");
+        }
+        if (!NEAREST_KINDS.contains(parts[0])) throw new IllegalArgumentException("nearest must be one of " + NEAREST_KINDS);
+        Feature best = null;
+        long bestDistance = Long.MAX_VALUE;
+        for (Feature feature : features()) {
+            if (feature.kind != kind || !dimension.equals(feature.dimension) || isStale(feature.lastSeenDay, today)) continue;
+            if (parts.length > 1 && (feature.detail == null || !feature.detail.contains(parts[1]))) continue;
+            long dx = feature.x - x, dz = feature.z - z, distance = dx * dx + dz * dz;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = feature;
+            }
+        }
+        return best;
+    }
+
+    /** Feature kinds a worker may be sent to with travel nearest=KIND. */
+    public static final Set<String> NEAREST_KINDS = Set.of("forest", "water", "ore", "farmland", "settlement", "cave",
+        "structure", "extraction");
+
     public static boolean isStale(long observedDay, long today) {
         return today - observedDay > STALE_AFTER_DAYS;
     }

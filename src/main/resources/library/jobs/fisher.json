@@ -18,7 +18,7 @@
         "radius": "16"
       },
       "onSuccess": "go",
-      "onFailure": "rest"
+      "onFailure": "seek"
     },
     "go": {
       "action": "move_to",
@@ -68,6 +68,15 @@
       "arguments": {},
       "onSuccess": "night",
       "onFailure": "night",
+      "cooldownTicks": 1200
+    },
+    "seek": {
+      "action": "travel",
+      "arguments": {
+        "nearest": "water"
+      },
+      "onSuccess": "water",
+      "onFailure": "rest",
       "cooldownTicks": 1200
     }
   },

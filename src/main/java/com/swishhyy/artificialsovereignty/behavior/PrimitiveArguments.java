@@ -45,7 +45,7 @@ public final class PrimitiveArguments {
         add("wait", rule().range("ticks", 20, 2400).example("{\"ticks\":\"100\"}"));
         add("set_var", rule().require("name").require("value|add").range("add", -Blackboard.MAX_ADD, Blackboard.MAX_ADD)
             .choice("scope", "self", "department", "kingdom").example("{\"name\":\"loads\",\"add\":\"1\"} or {\"name\":\"site\",\"value\":\"north\",\"scope\":\"kingdom\"}"));
-        add("travel", rule().require("x|place").together("x,z").example("{\"x\":\"200\",\"z\":\"-40\"} or {\"place\":\"granary\"}"));
+        add("travel", rule().require("x|place|nearest|route|places").together("x,z").example("{\"x\":\"200\",\"z\":\"-40\"} or {\"place\":\"granary\"}"));
         add("explore", rule().range("distance", 16, 256).example("{\"direction\":\"north\",\"distance\":\"64\"}"));
         add("retreat", rule().range("radius", 4, 32).example("{\"radius\":\"16\"}"));
         add("fell_tree", rule().range("radius", 1, 16).choice("replant", "true", "false").together(XYZ).example("{\"replant\":\"true\"}"));

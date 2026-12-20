@@ -19,7 +19,7 @@
         "clear_leaves": "true"
       },
       "onSuccess": "pick",
-      "onFailure": "store"
+      "onFailure": "seek"
     },
     "pick": {
       "action": "collect_items",
@@ -49,6 +49,15 @@
       "arguments": {},
       "onSuccess": "night",
       "onFailure": "night",
+      "cooldownTicks": 1200
+    },
+    "seek": {
+      "action": "travel",
+      "arguments": {
+        "nearest": "forest"
+      },
+      "onSuccess": "fell",
+      "onFailure": "store",
       "cooldownTicks": 1200
     }
   },

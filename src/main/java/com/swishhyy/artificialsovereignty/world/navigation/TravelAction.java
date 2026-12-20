@@ -96,11 +96,22 @@ public final class TravelAction implements WorldAction {
             if (exact) throw new IllegalArgumentException("arrive=exact needs a single destination (x,y,z or place)");
             return new Target(arguments.containsKey("route") ? TravelRoute.parse(arguments.get("route")) : placeStops(context, arguments.get("places")), null);
         }
+        if (arguments.containsKey("nearest")) {
+            if (exact) throw new IllegalArgumentException("arrive=exact needs x,y,z or place, not nearest");
+            var feature = GeographyMemory.of(context.kingdom()).nearest(arguments.get("nearest"), Terrain.dimension(context.level()),
+                context.actor().getBlockX(), context.actor().getBlockZ(), context.server().overworld().getGameTime() / 24000L);
+            if (feature == null) {
+                context.report().accept("travel nearest=" + arguments.get("nearest") + ": the kingdom remembers no such place in this"
+                    + " dimension; explore or scout first.");
+                throw new IllegalArgumentException("No remembered " + arguments.get("nearest"));
+            }
+            return new Target(List.of(new Point(feature.x, feature.z)), null);
+        }
         if (arguments.containsKey("place")) {
             Place place = place(context, arguments.get("place"));
             return new Target(List.of(new Point(place.x(), place.z())), exact ? place.y() : null);
         }
-        if (!arguments.containsKey("x") || !arguments.containsKey("z")) throw new IllegalArgumentException("travel needs x,z, place, route or places");
+        if (!arguments.containsKey("x") || !arguments.containsKey("z")) throw new IllegalArgumentException("travel needs x,z, place, nearest, route or places");
         if (exact && !arguments.containsKey("y")) throw new IllegalArgumentException("arrive=exact needs y");
         Point column = new Point(Integer.parseInt(arguments.get("x")), Integer.parseInt(arguments.get("z")));
         return new Target(List.of(column), exact ? Integer.parseInt(arguments.get("y")) : null);
