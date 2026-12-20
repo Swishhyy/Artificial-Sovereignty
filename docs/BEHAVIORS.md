@@ -353,6 +353,25 @@ Up to 32 of the sender's own sightings of those kinds, freshest first, are copie
 Self-protection is behavior the King writes: for example an interrupt on `hurt_recently` or `health_below` that runs `retreat`, `eat`, `treat` or `travel` to a remembered shelter, without a strategic request per hit. The only involuntary reflexes are in [SETTLEMENT.md](SETTLEMENT.md#survival-reflexes-survivaljson): stepping out of lava or fire and eating carried food when badly hurt.
 
 `retreat` treats monsters, and any creature the kingdom may attack under server rules and diplomacy, as threats. It goes to the citizen's bed, or else the claim center, when that is loaded, safe, within 48 blocks and away from the threat. Otherwise it uses vanilla's flee-position search. It fails after 60 attempts if it cannot get clear.
+## Starter library (optional)
+
+The mod ships ready-made jobs and buildings a King may adopt instead of writing its own:
+
+- Jobs: `farmer`, `field_maker`, `woodcutter`, `miner`, `scout`, `herder`, `hunter`, `shepherd`, `fisher`, `hauler`,
+  `guard`, `get_home`. Most end with the `store` action and sleep at night.
+- Buildings: `small_house`, `storage_shed`, `animal_pen`, `farm_plot`, `wall_section`.
+
+`{"adopt":{"farmer":{"crop":"carrots","storage":"granary"},"small_house":{"as":"stone_house","wall":"cobblestone"}}}`
+copies entries into the kingdom with the King's values for their parameters; `as` renames the copy. Copies are
+validated like the King's own designs, storage values must name a registered storage (or one registered in the same
+decision), and hunting jobs need hunting allowed. The King sees a one-line catalog while it has few jobs of its
+own and can query `library:NAME` for the full design. Nothing is adopted or assigned automatically. Admins edit the
+library under `config/artificial-sovereignty/library/` (see [CONFIGURATION.md](CONFIGURATION.md)).
+
+`store storage=<name>` (optional `item`, `keep=ID,ID`) walks to a registered storage and puts carried items in,
+keeping tools, weapons and armor. `travel nearest=forest` (or `water`, `ore:iron`, `cave`, `farmland`, `structure`,
+`settlement`, `extraction`) walks to the closest place the kingdom's explorers have actually seen.
+
 ## Gathering, farming and livestock
 
 - `fell_tree` walks to the base of a tree and fells up to 64 connected logs of the same block (8 blocks sideways, 32 up), farthest first and the base last. Each log takes as long as survival breaking with the held tool (hardness and tool speed, one attempt per second) and wears the tool. Real drops go into the inventory and overflow falls at the actor. Logs must touch natural (non-persistent) leaves or wart blocks, so log buildings are refused. The actor works from the base and does not climb, which is a simplification for tall trees. With `clear_leaves=true` it then breaks up to 128 of the tree's natural leaves (within 6 blocks of its logs, the same range vanilla leaves survive in), one paced block per step, for their real loot: saplings, sticks and apples. With `replant=true` it plants the matching sapling from inventory on the base block; the action fails if no sapling is carried or the ground is unsuitable. Crimson and warped stems are felled but not replanted. One sapling does not regrow 2x2 trees such as dark oak. Trees with more than 64 logs are felled only up to the 64 nearest the base, leaving the rest standing. Without coordinates the nearest log is used even if it belongs to a building or a bare stump, in which case the action fails; pass x,y,z or a remembered log to choose the tree.

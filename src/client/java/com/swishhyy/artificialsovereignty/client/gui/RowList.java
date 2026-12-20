@@ -22,6 +22,8 @@ public final class RowList {
     private static final int SCROLLBAR_COLOR = 0x80FFFFFF;
     private static final int TOOLTIP_WIDTH = 240;
     private static final String INDENT = "  ";
+    private static final int BACKDROP_COLOR = 0xC0101010;
+    private static final int STRIPE_COLOR = 0x18FFFFFF;
 
     private record Line(String text, int row, int color) {}
 
@@ -70,13 +72,14 @@ public final class RowList {
             String importance = row.fields().getOrDefault("importance", "");
             String event = row.fields().getOrDefault("event", "");
             int color = MessageTone.of(row.title(), importance).argb();
-            boolean first = true;
-            for (FormattedText part : font.splitIgnoringLanguage(Component.literal("D" + day + " " + row.title() + ": " + event), wrapWidth)) {
+            String label = com.swishhyy.artificialsovereignty.world.admin.JournalText.label(row.title());
+            String brief = com.swishhyy.artificialsovereignty.world.admin.JournalText.brief(event);
+            lines.add(new Line("Day " + day + "  " + label, index, color));
+            for (FormattedText part : font.splitIgnoringLanguage(Component.literal(brief), wrapWidth)) {
                 String text = part.getString(Integer.MAX_VALUE); // the argument is a length limit; wrapping already bounded it
-                lines.add(new Line(first ? text : INDENT + text, index, color));
-                first = false;
+                lines.add(new Line(INDENT + text, index, FIELD_COLOR));
             }
-            details.add(row.title() + " (day " + day + ", " + importance + ")\n" + event);
+            details.add(label + " (day " + day + (importance.isEmpty() ? "" : ", " + importance) + ", " + row.title() + ")\n" + event);
             ids.add(row.id());
         }
         scrollBy(0);
@@ -120,8 +123,12 @@ public final class RowList {
 
     public void extract(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {
         int textWidth = textWidth();
+        // A dark backing so text never sits directly on the blurred world, and a stripe on every other entry.
+        graphics.fill(x - 4, y - 3, x + width + 2, y + height + 1, BACKDROP_COLOR);
         for (int i = 0; i < visibleLines() && scroll + i < lines.size(); i++) {
             Line line = lines.get(scroll + i);
+            if (line.row() >= 0 && line.row() % 2 == 1)
+                graphics.fill(x - 4, y + i * LINE_HEIGHT - 1, x + width + 2, y + (i + 1) * LINE_HEIGHT - 1, STRIPE_COLOR);
             graphics.text(font, font.plainSubstrByWidth(line.text(), textWidth), x, y + i * LINE_HEIGHT, line.color());
         }
         Line hovered = lineAt(mouseX, mouseY);

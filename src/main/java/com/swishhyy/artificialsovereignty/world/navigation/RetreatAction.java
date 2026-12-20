@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Comparator;
 import java.util.Map;
 
@@ -29,7 +29,7 @@ public final class RetreatAction implements WorldAction {
     public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int radius = arguments.containsKey("radius") ? Integer.parseInt(arguments.get("radius")) : DEFAULT_RADIUS;
         if (radius < MIN_RADIUS || radius > MAX_RADIUS) throw new IllegalArgumentException("radius must be " + MIN_RADIUS + "-" + MAX_RADIUS);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         LivingEntity threat = context.level().getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(radius),
                 e -> e != actor && e.isAlive() && (e instanceof Enemy || context.mayAttack().test(e)))
             .stream().filter(e -> actor.distanceTo(e) <= radius).min(Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);

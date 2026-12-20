@@ -6,7 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -28,7 +28,7 @@ public final class ExpeditionObservation {
         StringBuilder text = new StringBuilder();
         String home = context.kingdom().kingDimension;
         for (CitizenState citizen : context.kingdom().workers) {
-            Villager villager = loaded(context, citizen.uuid);
+            Citizen villager = loaded(context, citizen.uuid);
             if (villager == null || !(villager.level() instanceof ServerLevel level)) continue;
             String dimension = Portals.dimension(level);
             if (dimension.equals(home)) continue;
@@ -42,28 +42,28 @@ public final class ExpeditionObservation {
     }
 
     /** Lava and nearby creatures by type, hostile ones marked; e.g. ", lava within 4, 1 ghast (hostile), 3 piglin". */
-    static String hazards(ServerLevel level, Villager villager) {
+    static String hazards(ServerLevel level, Citizen villager) {
         StringBuilder text = new StringBuilder();
         if (DimensionConditions.lavaNearby(level, villager, LAVA_RADIUS)) text.append(", lava within ").append(LAVA_RADIUS);
         Map<String, Integer> counts = new TreeMap<>();
         for (LivingEntity creature : level.getEntitiesOfClass(LivingEntity.class, villager.getBoundingBox().inflate(HAZARD_RADIUS),
-                candidate -> candidate != villager && candidate.isAlive() && !(candidate instanceof Villager) && villager.hasLineOfSight(candidate)))
+                candidate -> candidate != villager && candidate.isAlive() && !(candidate instanceof Citizen) && villager.hasLineOfSight(candidate)))
             counts.merge(BuiltInRegistries.ENTITY_TYPE.getKey(creature.getType()).getPath() + (creature instanceof Enemy ? " (hostile)" : ""),
                 1, Integer::sum);
         counts.forEach((name, count) -> text.append(", ").append(count).append(' ').append(name));
         return text.toString();
     }
 
-    private static int carried(Villager villager) {
+    private static int carried(Citizen villager) {
         int total = 0;
         for (int slot = 0; slot < villager.getInventory().getContainerSize(); slot++) total += villager.getInventory().getItem(slot).getCount();
         return total;
     }
 
-    private static Villager loaded(ObservationContext context, String uuid) {
+    private static Citizen loaded(ObservationContext context, String uuid) {
         UUID id = UUID.fromString(uuid);
         for (ServerLevel level : context.server().getAllLevels())
-            if (level.getEntity(id) instanceof Villager villager) return villager;
+            if (level.getEntity(id) instanceof Citizen villager) return villager;
         return null;
     }
 }

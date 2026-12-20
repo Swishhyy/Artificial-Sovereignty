@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.TemplateLifecycle;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +23,7 @@ public final class ActionStep {
 
     private ActionStep() {}
 
-    public static Outcome run(KingdomState kingdom, CitizenState citizen, Villager actor, String action,
+    public static Outcome run(KingdomState kingdom, CitizenState citizen, Citizen actor, String action,
                               Map<String, String> arguments, long tick, long day, Supplier<Outcome> perform) {
         String holder = actor.getStringUUID();
         String template = citizen.template;
@@ -46,7 +46,7 @@ public final class ActionStep {
     }
 
     /** Counts of every carried, held and worn item, by full item ID. */
-    public static Map<String, Integer> carried(Villager actor) {
+    public static Map<String, Integer> carried(Citizen actor) {
         Map<String, Integer> counts = new HashMap<>();
         var inventory = actor.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) add(counts, inventory.getItem(slot));

@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.military.Alert;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -20,7 +20,7 @@ public final class RequestReinforcementAction implements WorldAction {
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int radius = GuardAction.bounded(arguments, "radius", DEFAULT_RADIUS, MIN_RADIUS, MAX_RADIUS);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         int threats = context.level().getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(radius),
             entity -> entity != actor && entity.isAlive() && actor.distanceTo(entity) <= radius && actor.hasLineOfSight(entity)
                 && context.mayAttack().test(entity)).size();

@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.StructureTags;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,7 +27,7 @@ public final class ThrowEyeAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
         ServerLevel level = context.level();
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         EyeBearings bearings = context.kingdom().eyeBearings();
         if (bearings.coolingDown(level.getGameTime())) {
             context.report().accept("throw_eye: the kingdom threw an eye less than " + EyeBearings.THROW_COOLDOWN_TICKS / 20 + " seconds ago.");

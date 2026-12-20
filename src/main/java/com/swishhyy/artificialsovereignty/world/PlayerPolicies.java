@@ -10,7 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /** Concrete player membership, trade, donations and fines; civic commands and law enforcement are delegated to the civic authority. */
 final class PlayerPolicies {
@@ -35,7 +35,7 @@ final class PlayerPolicies {
         game.civic().daily(server, id, state);
     }
 
-    private static boolean nearKing(ServerPlayer player, Villager king, double distanceSqr) {
+    private static boolean nearKing(ServerPlayer player, Citizen king, double distanceSqr) {
         return king != null && king.level() == player.level() && player.distanceToSqr(king) <= distanceSqr;
     }
 
@@ -67,7 +67,7 @@ final class PlayerPolicies {
         if (text.startsWith("trade ")) {
             String key = text.substring(6).trim();
             Barter offer = state.offers.get(key);
-            Villager seller = game.kingEntity(server, state);
+            Citizen seller = game.kingEntity(server, state);
             if (offer == null || !nearKing(player, seller, NEAR_KING_DISTANCE_SQR) || player.isSpectator()
                 || state.government.hostileToPlayer(name, uuid)) {
                 player.sendSystemMessage(Component.literal("Check the offer ID and approach a friendly King."));
@@ -146,7 +146,7 @@ final class PlayerPolicies {
             return true;
         }
         if (text.startsWith("deliver ") || text.startsWith("donate ")) {
-            Villager king = game.kingEntity(server, state);
+            Citizen king = game.kingEntity(server, state);
             boolean reachable = nearKing(player, king, NEAR_KING_DISTANCE_SQR) && !player.isSpectator();
             boolean deliver = text.startsWith("deliver ");
             PlayerCounter.Outcome outcome = deliver

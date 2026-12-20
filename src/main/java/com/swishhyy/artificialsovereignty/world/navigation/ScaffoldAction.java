@@ -4,7 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.BlockItem;
 import java.util.Map;
 
@@ -18,7 +18,7 @@ public final class ScaffoldAction implements WorldAction {
         TemporaryBlocks.requireBuildingAllowed();
         int height = NavigationArguments.bounded(arguments, "height", 1, 1, NavigationSettings.active().maxScaffoldHeight());
         BlockItem item = TemporaryBlocks.buildingItem(arguments.get("item"));
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (context.actionTicks() == 1) {
             if (PhysicalInventory.count(actor.getInventory(), item) < height)
                 throw new IllegalArgumentException("scaffold needs " + height + " " + arguments.get("item") + " in inventory");

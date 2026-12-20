@@ -9,7 +9,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -157,7 +157,7 @@ final class CivicCommands {
         KingdomState target = world.kingdoms().get(destination);
         if (target == null || target.collapsed || destination.equals(id) || message.isEmpty()) return "No such King to address.";
         if (world.config().world().communication().equals("messenger")) {
-            Villager recipient = world.king(server, target);
+            Citizen recipient = world.king(server, target);
             if (!Payments.nearKing(player, recipient, Payments.NEAR_KING_DISTANCE_SQR)) return "Deliver the message in person: approach King " + destination + ".";
         }
         if (target.inbox.size() >= MAX_INBOX) return "King " + destination + " has too much unread correspondence.";

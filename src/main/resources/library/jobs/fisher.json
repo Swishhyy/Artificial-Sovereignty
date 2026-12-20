@@ -1,0 +1,97 @@
+{
+  "summary": "Fishes beside the nearest water with a carried rod and stores the catch.",
+  "id": "fisher",
+  "initialState": "rod",
+  "states": {
+    "rod": {
+      "action": "equip",
+      "arguments": {
+        "item": "fishing_rod"
+      },
+      "onSuccess": "water",
+      "onFailure": "water"
+    },
+    "water": {
+      "action": "find_block",
+      "arguments": {
+        "block": "water",
+        "radius": "16"
+      },
+      "onSuccess": "go",
+      "onFailure": "seek"
+    },
+    "go": {
+      "action": "move_to",
+      "arguments": {
+        "target": "block"
+      },
+      "onSuccess": "cast",
+      "onFailure": "rest"
+    },
+    "cast": {
+      "action": "fish",
+      "arguments": {},
+      "onSuccess": "cast2",
+      "onFailure": "store"
+    },
+    "cast2": {
+      "action": "fish",
+      "arguments": {},
+      "onSuccess": "cast3",
+      "onFailure": "store"
+    },
+    "cast3": {
+      "action": "fish",
+      "arguments": {},
+      "onSuccess": "store",
+      "onFailure": "store"
+    },
+    "store": {
+      "action": "store",
+      "arguments": {
+        "storage": "${storage}",
+        "keep": "${keep}"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "200"
+      },
+      "onSuccess": "rod",
+      "onFailure": "rod"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    },
+    "seek": {
+      "action": "travel",
+      "arguments": {
+        "nearest": "water"
+      },
+      "onSuccess": "water",
+      "onFailure": "rest",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "storage": "larder",
+    "keep": "fishing_rod,bread"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

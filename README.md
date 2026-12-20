@@ -1,6 +1,6 @@
 # Artificial Sovereignty
 
-Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each King is a physical villager controlled by a separate configured LLM. The King invents its own objectives, government, occupations, relationships and reusable worker state machines. Routine actions are deterministic Java, not LLM calls.
+Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each King is a physical citizen (the mod's own player-shaped mob) controlled by a separate configured LLM. The King invents its own objectives, government, occupations, relationships and reusable worker state machines. Routine actions are deterministic Java, not LLM calls.
 
 > **Experimental:** This is an early civilization runtime, not a completed Minecraft-playing intelligence. Use disposable worlds and back up your saves. World edits and combat have real effects.
 
@@ -20,7 +20,7 @@ For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md
 - Strategic reviews, event-triggered decisions, rolling request limits, failure backoff, and offline deterministic citizen behavior.
 - Persistent King-authored behavior and building templates, behavior performance reports, individual citizen assignments, titles and delegation.
 - Local observations; physical movement, mining, collecting, planting, harvesting, barter, smelting, crafting, building, transferring, equipping, eating, sleeping and combat.
-- Real bread costs and inventory accounting; recruitment requires available safe, illuminated housing by default. Upkeep and starvation apply to embodied villagers.
+- Real bread costs and inventory accounting; recruitment requires available safe, illuminated housing by default. Upkeep and starvation apply to embodied citizens.
 - Independent government, claims, local laws, membership records, diplomatic messages and hostile/peaceful relationships subject to administrator protections.
 - King death and succession with new personal memory/government, or permanent collapse.
 - Bundled royal texture and deterministic procedurally generated citizen textures.

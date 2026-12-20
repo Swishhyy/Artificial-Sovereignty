@@ -4,7 +4,7 @@ import com.swishhyy.artificialsovereignty.governance.Polity;
 import com.swishhyy.artificialsovereignty.world.CitizenState;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Citizens who do not work this step: detained citizens walk (never teleport) to the prison and wait
@@ -15,7 +15,7 @@ final class CitizenCustody {
 
     private CitizenCustody() {}
 
-    static boolean hold(MinecraftServer server, KingdomState state, CitizenState citizen, Villager villager) {
+    static boolean hold(MinecraftServer server, KingdomState state, CitizenState citizen, Citizen villager) {
         long day = CivicWorld.day(server);
         if (state.civic().justice.citizenDetained(citizen.uuid, day)) {
             walkToPrison(state.government.polity().prison, villager);
@@ -28,7 +28,7 @@ final class CitizenCustody {
         return false;
     }
 
-    private static void walkToPrison(Polity.Prison prison, Villager villager) {
+    private static void walkToPrison(Polity.Prison prison, Citizen villager) {
         if (prison == null) {
             villager.getNavigation().stop();
             return;

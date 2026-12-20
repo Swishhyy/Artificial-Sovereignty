@@ -35,6 +35,10 @@ class MixinConfigTest {
             if (json.has(section)) json.getAsJsonArray(section).forEach(entry -> listed.add(entry.getAsString()));
         assertEquals(new HashSet<>(listed).size(), listed.size(), config + " lists a mixin twice: " + listed);
         Path directory = sources.resolve(mixinPackage.replace('.', '/'));
+        if (!Files.exists(directory)) {
+            assertTrue(listed.isEmpty(), config + " lists mixins but " + directory + " does not exist");
+            return;
+        }
         Set<String> present = new HashSet<>();
         try (Stream<Path> files = Files.walk(directory)) {
             files.filter(file -> file.toString().endsWith(".java")).forEach(file ->

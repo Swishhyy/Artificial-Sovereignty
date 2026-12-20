@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import java.util.Map;
 
@@ -26,7 +26,7 @@ public final class MountAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> arguments) {
         Vehicles.requireAllowed();
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (actor.getVehicle() != null) return Outcome.SUCCESS;
         Entity vehicle;
         if (arguments.containsKey("item")) {

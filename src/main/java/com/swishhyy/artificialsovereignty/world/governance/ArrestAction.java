@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Comparator;
 import java.util.Map;
 
@@ -29,7 +29,7 @@ public final class ArrestAction implements WorldAction {
             context.report().accept("arrest: no wanted, exiled or accused player in sight within " + radius + " blocks.");
             return Outcome.FAILURE;
         }
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (actor.distanceToSqr(target) > ARREST_REACH_SQR)
             return actor.getNavigation().moveTo(target, APPROACH_SPEED) ? Outcome.RUNNING : Outcome.FAILURE;
         actor.getNavigation().stop();
@@ -49,7 +49,7 @@ public final class ArrestAction implements WorldAction {
 
     /** Nearest visible survival player in the claim who is arrestable (or, for escorts, already under arrest). */
     static ServerPlayer nearestSuspect(ActionContext context, String name, int radius, boolean arrested) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         long day = CivicWorld.day(context.server());
         var justice = context.kingdom().civic().justice;
         return context.level().players().stream()

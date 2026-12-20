@@ -1,0 +1,17 @@
+buildings/animal_pen.json
+buildings/farm_plot.json
+buildings/small_house.json
+buildings/storage_shed.json
+buildings/wall_section.json
+jobs/farmer.json
+jobs/field_maker.json
+jobs/fisher.json
+jobs/get_home.json
+jobs/guard.json
+jobs/hauler.json
+jobs/herder.json
+jobs/hunter.json
+jobs/miner.json
+jobs/scout.json
+jobs/shepherd.json
+jobs/woodcutter.json

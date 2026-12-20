@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.military.Squad;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +28,7 @@ public final class FollowLeaderAction implements WorldAction {
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
         int distance = GuardAction.bounded(arguments, "distance", DEFAULT_DISTANCE, MIN_DISTANCE, MAX_DISTANCE);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         String self = actor.getUUID().toString();
         Military military = context.kingdom().military();
         String squadName = military.squadOf(self);

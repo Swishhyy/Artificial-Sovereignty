@@ -1,94 +1,71 @@
 package com.swishhyy.artificialsovereignty.client.skin;
 
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Random;
+import java.util.UUID;
 import javax.imageio.ImageIO;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.identity.AppearanceRole;
-import com.swishhyy.artificialsovereignty.identity.ArmorColors;
-import com.swishhyy.artificialsovereignty.identity.Outfit;
 import com.swishhyy.artificialsovereignty.identity.BoundedLru;
 import com.swishhyy.artificialsovereignty.identity.Palette;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.Base64TextureProvider2d;
 import net.minecraft.resources.Identifier;
-import java.util.Random;
-import java.util.UUID;
 
 /**
- * Stable per-UUID procedural pixel art tinted with kingdom colors, with officer, soldier and royal
- * variants, held in a bounded client-only GPU texture cache. Call only on the client thread.
+ * Citizen skins: the armoured base skin (player layout) recoloured per kingdom and per citizen, held in a bounded
+ * client-only GPU texture cache. The plating takes the kingdom's primary colour, the eyes and chest light its
+ * secondary colour, and the red and blue accents a per-citizen hue so individuals differ. Kings wear a gold crown.
+ * Worn armor and held items are drawn by the renderer's own layers. Call only on the client thread.
  */
 public final class CitizenAppearance {
-    /**
-     * One generated skin per tracked citizen the client knows about, so the visible population fits and
-     * textures are not rebuilt every frame. A citizen switching between armed and unarmed, or changing
-     * armor, uses another key; the least recently drawn skins are released first.
-     */
-    // shortcut: fixed at the appearance book's size (about 16 MB of 64x64 RGBA); make it adaptive if more than ~1000 managed villagers are ever in view.
+    // shortcut: fixed at the appearance book's size (about 16 MB of 64x64 RGBA); make it adaptive if more than ~1000 managed citizens are ever in view.
     private static final int CACHE_LIMIT = AppearanceBook.ENTRY_LIMIT;
-    /** How strongly the kingdom's primary color pulls each citizen's own cloth color. */
-    private static final double KINGDOM_WEIGHT = 0.65;
+    public static final Identifier BASE = ArtificialSovereignty.id("textures/entity/citizen.png");
     private static final int OPAQUE = 0xff000000;
-    private static final int GOLD = 0xffd9a93a;
-    private static final int RUBY = 0xffa3243b;
-    private static final int STEEL = 0xff8d949c;
-    private static final int LEATHER = 0xff4a3426;
-    private static final int STRAW = 0xffd8c06a;
-    private static final int MINER_CAP = 0xff7a6a4a;
-    private static final int SEA_BLUE = 0xff3c5a80;
-    private static final int CHECK_RED = 0xff8b2e2e;
-    private static final int CHECK_DARK = 0xff2a1f1f;
-    private static final int DUST = 0xffb8a27a;
-    public static final Identifier ROYAL = ArtificialSovereignty.id("textures/entity/king.png");
+    private static final int GOLD = 0xffe0b23c;
+    private static final int GOLD_SHADOW = 0xffa07a22;
+    private static final int STEEL_RED = 0xff8a2e2e;
+    /** Typical brightness of the base plating, so tinted plating keeps its light and shade. */
+    private static final float PLATING_BRIGHTNESS = 0.62F;
     private static final BoundedLru<Skin, Identifier> CACHE = new BoundedLru<>(CACHE_LIMIT, (skin, id) -> {
-        if (!id.equals(ROYAL)) Minecraft.getInstance().getTextureManager().release(id);
+        if (!id.equals(BASE)) Minecraft.getInstance().getTextureManager().release(id);
     });
-
-    /** Worn armor colors per slot, ArmorColors.NONE where empty. */
-    public record Armor(int head, int chest, int legs, int feet) {
-        public static final Armor NONE = new Armor(ArmorColors.NONE, ArmorColors.NONE, ArmorColors.NONE, ArmorColors.NONE);
-
-        String path() {
-            return Integer.toHexString(head) + "_" + Integer.toHexString(chest) + "_" + Integer.toHexString(legs) + "_" + Integer.toHexString(feet);
-        }
-    }
+    private static BufferedImage base;
 
     /** What a texture depends on. Royal skins ignore the citizen so every King of one kingdom shares one texture. */
-    public record Skin(UUID citizen, AppearanceRole role, int primary, int secondary, Outfit outfit, Armor armor) {
-        public static Skin of(UUID citizen, AppearanceRole role, int primary, int secondary, Outfit outfit, Armor armor) {
-            boolean royal = role == AppearanceRole.ROYAL;
-            return new Skin(royal ? null : citizen, role, primary, secondary, royal ? Outfit.PLAIN : outfit, armor);
+    public record Skin(UUID citizen, AppearanceRole role, int primary, int secondary) {
+        public static Skin of(UUID citizen, AppearanceRole role, int primary, int secondary) {
+            return new Skin(role == AppearanceRole.ROYAL ? null : citizen, role, primary, secondary);
         }
 
         String path() {
-            String colors = Integer.toHexString(primary) + "_" + Integer.toHexString(secondary);
-            String role = role().name().toLowerCase(Locale.ROOT);
-            return "generated/" + role + "_" + (citizen == null ? "" : citizen + "_") + colors + "_"
-                + outfit.name().toLowerCase(Locale.ROOT) + "_" + armor.path();
+            return "generated/" + role.name().toLowerCase(Locale.ROOT) + "_" + (citizen == null ? "" : citizen + "_")
+                + Integer.toHexString(primary) + "_" + Integer.toHexString(secondary);
         }
     }
 
     private CitizenAppearance() {}
 
     public static Identifier texture(Skin skin) {
-        if (skin.role() == AppearanceRole.ROYAL && skin.primary() == Palette.NO_COLOR && skin.armor().equals(Armor.NONE)) return ROYAL;
         Identifier existing = CACHE.get(skin);
         if (existing != null) return existing;
         Identifier id = ArtificialSovereignty.id(skin.path());
         try {
-            BufferedImage image = skin.role() == AppearanceRole.ROYAL ? crowned(skin) : citizen(skin);
+            BufferedImage image = paint(skin);
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             ImageIO.write(image, "PNG", bytes);
             Minecraft.getInstance().getTextureManager().registerProvider(id,
                 new Base64TextureProvider2d(Base64.getEncoder().encodeToString(bytes.toByteArray())));
         } catch (IOException exception) {
-            ArtificialSovereignty.LOGGER.warn("Could not generate citizen skin {}; using the royal texture", id, exception);
-            id = ROYAL;
+            ArtificialSovereignty.LOGGER.warn("Could not generate citizen skin {}; using the base skin", id, exception);
+            id = BASE;
         }
         CACHE.put(skin, id);
         return id;
@@ -97,166 +74,87 @@ public final class CitizenAppearance {
     /** Releases every generated texture; used on disconnect and resource reload. */
     public static void clear() {
         CACHE.clear();
+        base = null;
     }
 
-    private static BufferedImage citizen(Skin skin) {
-        UUID uuid = skin.citizen();
-        Random random = new Random(uuid.getMostSignificantBits() ^ uuid.getLeastSignificantBits());
-        int[] complexions = {0xffc78e69, 0xffe2b68b, 0xff9e654d, 0xff794e3c, 0xffb17f5f};
-        int[] cloth = {0xff3b646b, 0xff735071, 0xff5e7046, 0xff945847, 0xff8b7449, 0xff485878, 0xff6c625a};
-        int complexion = complexions[random.nextInt(complexions.length)];
-        int robe = Palette.clothing(cloth[random.nextInt(cloth.length)], skin.primary(), KINGDOM_WEIGHT);
-        int hair = 0xff372921 + random.nextInt(0x18100a);
-        int trim = skin.secondary() == Palette.NO_COLOR ? Palette.shade(robe, 32) : OPAQUE | skin.secondary();
-        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
-        // Villager model uses a 64×64 UV atlas. Fill each UV island, then add face and garment details.
-        rect(image, 0, 0, 32, 20, complexion, random);
-        rect(image, 24, 0, 32, 8, Palette.shade(complexion, -14), random);
-        rect(image, 0, 0, 24, 5, hair, random);
-        rect(image, 0, 20, 64, 64, robe, random);
-        rect(image, 0, 37, 64, 40, trim, random);
-        rect(image, 0, 54, 64, 64, 0xff42372e, random);
-        rect(image, 8, 12, 10, 14, 0xfff3e5ce, random);
-        rect(image, 14, 12, 16, 14, 0xfff3e5ce, random);
-        image.setRGB(9, 13, 0xff40554d);
-        image.setRGB(14, 13, 0xff40554d);
-        rect(image, 8, 10, 16, 11, hair, random);
-        for (int y = 24; y < 37; y += 3) image.setRGB(27, y, trim);
-        if (skin.role() != AppearanceRole.SOLDIER) outfit(image, skin.outfit(), trim, random);
-        int badge = skin.primary() == Palette.NO_COLOR ? GOLD : OPAQUE | skin.primary();
-        switch (skin.role()) {
-            case OFFICER -> {
-                officer(image, trim, random);
-                insignia(image, 5, 1, GOLD, badge, random);
-            }
-            case SOLDIER -> {
-                soldier(image, skin.primary() == Palette.NO_COLOR ? robe : OPAQUE | skin.primary(), trim, random);
-                insignia(image, 2, 2, trim, GOLD, random);
-            }
-            default -> { }
-        }
-        armor(image, skin.armor(), random);
+    private static BufferedImage paint(Skin skin) throws IOException {
+        BufferedImage source = base();
+        BufferedImage image = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        long seed = skin.citizen() == null ? skin.primary() : skin.citizen().getMostSignificantBits() ^ skin.citizen().getLeastSignificantBits();
+        float accentShift = new Random(seed).nextFloat();
+        for (int y = 0; y < image.getHeight(); y++)
+            for (int x = 0; x < image.getWidth(); x++)
+                image.setRGB(x, y, recolor(source.getRGB(x, y), x, y, skin, accentShift));
+        if (skin.role() == AppearanceRole.ROYAL) crown(image, skin);
         return image;
     }
 
-    /** Work clothes read from the citizen's title; soldiers keep their tabard instead. */
-    private static void outfit(BufferedImage image, Outfit outfit, int trim, Random random) {
-        switch (outfit) {
-            case FARMER -> {
-                hat(image, STRAW, random);
-                for (int y = 0; y < 12; y++) { front(image, 1, y, LEATHER, random); front(image, 6, y, LEATHER, random); }
-            }
-            case SMITH -> { for (int y = 3; y < 18; y++) for (int x = 1; x < 7; x++) front(image, x, y, LEATHER, random); }
-            case MINER -> {
-                hat(image, MINER_CAP, random);
-                image.setRGB(11, 8, GOLD);
-                image.setRGB(12, 8, GOLD);
-            }
-            case WOODCUTTER -> { for (int y = 0; y < 10; y++) for (int x = 0; x < 8; x++) front(image, x, y, (x / 2 + y / 2) % 2 == 0 ? CHECK_RED : CHECK_DARK, random); }
-            case FISHER -> hat(image, SEA_BLUE, random);
-            case BUILDER -> {
-                hat(image, DUST, random);
-                for (int x = 0; x < 8; x++) front(image, x, 9, LEATHER, random);
-                front(image, 2, 10, STEEL, random);
-                front(image, 5, 10, STEEL, random);
-            }
-            case SCHOLAR -> { for (int y = 0; y < 18; y++) { front(image, 3, y, trim, random); front(image, 4, y, trim, random); } }
-            case MERCHANT -> {
-                for (int step = 0; step < 8; step++) front(image, 7 - step, step + 1, LEATHER, random);
-                for (int y = 9; y < 12; y++) for (int x = 0; x < 3; x++) front(image, x, y, LEATHER, random);
-            }
-            case PLAIN -> { }
-        }
+    static int recolor(int argb, int x, int y, Skin skin, float accentShift) {
+        if ((argb >>> 24) == 0) return argb;
+        float[] hsb = Color.RGBtoHSB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, null);
+        float hue = hsb[0] * 360, saturation = hsb[1], brightness = hsb[2];
+        int alpha = argb & OPAQUE;
+        boolean eye = brightness > 0.9F && saturation < 0.1F && isFace(x, y);
+        if (eye) return skin.secondary() == Palette.NO_COLOR ? argb : alpha | scaled(skin.secondary(), 1.25F);
+        boolean plating = saturation < 0.3F && hue >= 30 && hue <= 75 && brightness >= 0.35F;
+        if (plating) return skin.primary() == Palette.NO_COLOR ? argb : alpha | scaled(skin.primary(), brightness / PLATING_BRIGHTNESS);
+        boolean light = saturation > 0.5F && hue >= 100 && hue <= 140;
+        if (light) return skin.secondary() == Palette.NO_COLOR ? argb : alpha | skin.secondary();
+        boolean accent = saturation > 0.4F && (hue <= 15 || hue >= 340 || hue >= 190 && hue <= 230);
+        if (!accent) return argb;
+        return switch (skin.role()) {
+            case ROYAL, OFFICER -> alpha | scaled(GOLD, brightness / 0.8F);
+            case SOLDIER -> alpha | scaled(STEEL_RED, brightness / 0.6F);
+            default -> alpha | (Color.HSBtoRGB((hsb[0] + accentShift) % 1F, saturation, brightness) & 0xffffff);
+        };
     }
 
-    /** A cap over the crown of the head and the top row of every side. */
-    private static void hat(BufferedImage image, int color, Random random) {
-        rect(image, 8, 0, 16, 8, color, random);
-        rect(image, 0, 8, 32, 9, Palette.shade(color, -16), random);
-    }
-
-    /** A small badge in the kingdom's colors: a 3x2 field with a contrasting top-centre pixel. */
-    private static void insignia(BufferedImage image, int x, int y, int field, int mark, Random random) {
-        for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 3; dx++) front(image, x + dx, y + dy, field, random);
-        front(image, x + 1, y, mark, random);
+    /** The front of the head and of the helmet layer, where the eyes are. */
+    private static boolean isFace(int x, int y) {
+        return y >= 8 && y < 16 && (x >= 8 && x < 16 || x >= 40 && x < 48);
     }
 
     /**
-     * Worn armor painted onto the skin: the villager model has no armor layer, so this is how a player sees it.
-     * Helmet over the head top, chestplate over the upper front, leggings over the lower robe, boots over the feet.
+     * A gold crown on the helmet layer: points along the top row of each side, a band below set with gems in the
+     * kingdom's colours, and a gold rim round the top.
      */
-    private static void armor(BufferedImage image, Armor armor, Random random) {
-        if (armor.head() != ArmorColors.NONE) {
-            rect(image, 8, 0, 16, 8, armor.head(), random);
-            rect(image, 0, 8, 32, 10, Palette.shade(armor.head(), -18), random);
-        }
-        if (armor.chest() != ArmorColors.NONE) {
-            for (int y = 0; y < 10; y++) for (int x = 0; x < 8; x++) front(image, x, y, armor.chest(), random);
-        }
-        if (armor.legs() != ArmorColors.NONE) for (int y = 10; y < 17; y++) for (int x = 0; x < 8; x++) front(image, x, y, armor.legs(), random);
-        if (armor.feet() != ArmorColors.NONE) rect(image, 0, 58, 64, 64, armor.feet(), random);
-    }
-
-    /** A collar and diagonal sash in the secondary color. */
-    private static void officer(BufferedImage image, int trim, Random random) {
-        for (int x = 0; x < 8; x++) front(image, x, 0, trim, random);
-        for (int step = 0; step < 8; step++) {
-            front(image, step, step + 1, trim, random);
-            if (step < 7) front(image, step + 1, step + 1, trim, random);
-        }
-    }
-
-    /** A steel helmet, a tabard in the primary color edged with the secondary, and a leather belt. */
-    private static void soldier(BufferedImage image, int tabard, int trim, Random random) {
-        rect(image, 8, 0, 16, 8, STEEL, random);
-        rect(image, 0, 8, 32, 11, Palette.shade(STEEL, -18), random);
-        for (int y = 0; y < 12; y++) for (int x = 2; x < 6; x++)
-            front(image, x, y, x == 2 || x == 5 ? trim : tabard, random);
-        for (int x = 0; x < 8; x++) front(image, x, 8, LEATHER, random);
-    }
-
-    /** The existing royal texture with a crown in the kingdom's primary color and a secondary-colored gem. */
-    private static BufferedImage crowned(Skin skin) throws IOException {
-        BufferedImage image;
-        try (InputStream stream = Minecraft.getInstance().getResourceManager().open(ROYAL)) {
-            BufferedImage source = ImageIO.read(stream);
-            if (source == null) throw new IOException("Unreadable " + ROYAL);
-            image = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            image.getGraphics().drawImage(source, 0, 0, null);
-        }
-        if (skin.primary() != Palette.NO_COLOR) crown(image, skin);
-        // A worn helmet is left off so the crown stays visible; the rest of the King's armor is painted.
-        Armor body = new Armor(ArmorColors.NONE, skin.armor().chest(), skin.armor().legs(), skin.armor().feet());
-        armor(image, body, new Random(skin.primary()));
-        return image;
-    }
-
-    /** A crown in the kingdom's primary color with a secondary-colored gem. */
     private static void crown(BufferedImage image, Skin skin) {
-        int crown = OPAQUE | skin.primary();
-        int gem = skin.secondary() == Palette.NO_COLOR ? RUBY : OPAQUE | skin.secondary();
-        if (crown == gem) gem = GOLD;
-        Random random = new Random(skin.primary());
-        // Paint the head and its slightly larger hat layer, so the crown shows whether or not the hat is drawn.
-        for (int origin : new int[] {0, 32}) {
-            for (int x = origin; x < origin + 32; x++) {
-                if (x % 2 == 0) image.setRGB(x, 8, Palette.shade(crown, random.nextInt(11) - 5));
-                image.setRGB(x, 9, Palette.shade(crown, random.nextInt(11) - 5));
-            }
-            image.setRGB(origin + 11, 9, gem);
-            image.setRGB(origin + 12, 9, gem);
+        int primary = skin.primary() == Palette.NO_COLOR ? 0xffa3243b : OPAQUE | skin.primary();
+        int secondary = skin.secondary() == Palette.NO_COLOR ? 0xff2f8f4e : OPAQUE | skin.secondary();
+        int[] gems = {secondary, primary, secondary, primary};
+        for (int x = 32; x < 64; x++) {
+            image.setRGB(x, 8, x % 2 == 0 ? GOLD : 0);
+            image.setRGB(x, 9, GOLD);
+            image.setRGB(x, 10, GOLD_SHADOW);
+        }
+        for (int side = 0; side < 4; side++) {
+            int x = 32 + side * 8 + 3;
+            image.setRGB(x, 9, gems[side]);
+            image.setRGB(x + 1, 9, gems[side]);
+        }
+        for (int i = 0; i < 8; i++) {
+            image.setRGB(40 + i, 0, GOLD);
+            image.setRGB(40 + i, 7, GOLD);
+            image.setRGB(40, i, GOLD);
+            image.setRGB(47, i, GOLD);
         }
     }
 
-    /** One pixel at (x, y) of both the body's and the jacket's front faces, which overlap on the model. */
-    private static void front(BufferedImage image, int x, int y, int color, Random random) {
-        int shaded = Palette.shade(color, random.nextInt(7) - 3);
-        if (y < 12) image.setRGB(22 + x, 26 + y, shaded);
-        image.setRGB(6 + x, 44 + y, shaded);
+    private static BufferedImage base() throws IOException {
+        if (base != null) return base;
+        try (InputStream stream = Minecraft.getInstance().getResourceManager().open(BASE)) {
+            BufferedImage read = ImageIO.read(stream);
+            if (read == null) throw new IOException("Unreadable " + BASE);
+            base = read;
+            return base;
+        }
     }
 
-    private static void rect(BufferedImage image, int x0, int y0, int x1, int y1, int color, Random random) {
-        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
-            image.setRGB(x, y, Palette.shade(color, random.nextInt(11) - 5));
+    /** The colour scaled by a brightness factor, each channel clamped. */
+    private static int scaled(int rgb, float factor) {
+        int r = Math.min(255, Math.round(((rgb >> 16) & 255) * factor));
+        int g = Math.min(255, Math.round(((rgb >> 8) & 255) * factor));
+        int b = Math.min(255, Math.round((rgb & 255) * factor));
+        return r << 16 | g << 8 | b;
     }
 }

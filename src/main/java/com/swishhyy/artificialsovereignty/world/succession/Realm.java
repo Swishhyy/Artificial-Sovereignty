@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.io.IOException;
 import java.util.Map;
 
@@ -24,7 +24,7 @@ public interface Realm {
     String kingdomOf(String uuid);
 
     /** The loaded villager, or null when not loaded (never evidence of death). */
-    Villager loaded(MinecraftServer server, String uuid);
+    Citizen loaded(MinecraftServer server, String uuid);
 
     /** True when world edits are off or the position is in an administrator protected area. */
     boolean editRefused(ServerLevel level, BlockPos pos);

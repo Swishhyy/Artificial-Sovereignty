@@ -116,6 +116,15 @@ try:
         for probe in ["~1 ~ ~-2 oak_door[open=true]", "~1 ~ ~-2 oak_door", "~-1 ~ ~-2 carrots", "~-1 ~-1 ~-2 farmland"]:
             print(probe, command("execute at "+king+" if block "+probe+" run sovereignty status")[:20])
         raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
+    # A kingdom villager from an older save becomes a citizen with the same UUID and inventory.
+    command("execute at "+king+' run summon minecraft:villager ~3 ~ ~3 {Tags:["artificial_sovereignty_worker","as_legacy"],UUID:[I;1,2,3,4],Inventory:[{id:"minecraft:bread",count:3}]}')
+    time.sleep(3)
+    old=command("execute if entity @e[type=minecraft:villager,tag=as_legacy] run sovereignty status")
+    new=command("data get entity @e[type=artificial-sovereignty:citizen,tag=as_legacy,limit=1] Inventory")
+    uuid=command("data get entity @e[type=artificial-sovereignty:citizen,tag=as_legacy,limit=1] UUID")
+    if "king=" in old or "bread" not in new or "1, 2, 3, 4" not in uuid:
+        raise RuntimeError("Villager conversion failed: "+old+" | "+new+" | "+uuid)
+    print("Villager conversion passed")
     debug=command("sovereignty debug")
     reports=list((run/"world/data/as-debug").glob("report-*.txt"))
     if "Debug report written" not in debug or not reports or "== Events for" not in reports[0].read_text(encoding="utf-8"):

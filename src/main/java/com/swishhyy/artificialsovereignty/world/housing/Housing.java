@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.world.gathering.Cell;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.pathfinder.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,7 +35,7 @@ public final class Housing {
         boolean mayHouse(ServerLevel level, BlockPos pos);
 
         /** The loaded villager, or null when unloaded (never evidence of death). */
-        Villager loaded(String uuid);
+        Citizen loaded(String uuid);
 
         void event(String category, String summary);
     }
@@ -80,7 +80,7 @@ public final class Housing {
      * The slow housing check for one kingdom: release beds that definitely fail the rules (one event
      * each), try to rehouse a few homeless loaded citizens nearby, and refresh the census.
      */
-    public void check(MinecraftServer server, KingdomState state, ModConfiguration.Rules rules, Villager king,
+    public void check(MinecraftServer server, KingdomState state, ModConfiguration.Rules rules, Citizen king,
                       Iterable<KingdomState> kingdoms, KingdomAccess access) {
         long day = day(server);
         HousingRecord record = state.housing();
@@ -100,7 +100,7 @@ public final class Housing {
         int attempts = 0;
         for (CitizenState worker : state.workers) {
             if (worker.bed != null || attempts >= MAX_REHOUSING_ATTEMPTS) continue;
-            Villager villager = access.loaded(worker.uuid);
+            Citizen villager = access.loaded(worker.uuid);
             if (villager == null || !villager.isAlive()) continue;
             attempts++;
             ServerLevel level = (ServerLevel) villager.level();
@@ -126,7 +126,7 @@ public final class Housing {
         if (!settings.personalTraits() && settings.lifespanDays() == 0) return;
         boolean newDay = record.traitsDay >= 0 && record.traitsDay < day;
         record.traitsDay = day;
-        List<Villager> aged = new ArrayList<>();
+        List<Citizen> aged = new ArrayList<>();
         for (CitizenState worker : state.workers) {
             CitizenTraits.initialise(worker, day, settings.personalTraits());
             if (newDay && settings.personalTraits()) {
@@ -134,11 +134,11 @@ public final class Housing {
                 if (worker.hungerDays > 0) CitizenTraits.remember(worker, day, "went hungry");
             }
             if (!CitizenTraits.oldAgeReached(worker, day, settings.lifespanDays())) continue;
-            Villager villager = access.loaded(worker.uuid);
+            Citizen villager = access.loaded(worker.uuid);
             if (villager != null && villager.isAlive()) aged.add(villager);
         }
         // Killing removes the citizen from the kingdom (death event), so it happens after the iteration.
-        for (Villager villager : aged) {
+        for (Citizen villager : aged) {
             access.event("natural_death", villager.getStringUUID() + " died of old age");
             villager.kill((ServerLevel) villager.level());
         }
@@ -163,7 +163,7 @@ public final class Housing {
     }
 
     private static BedProblem recheck(MinecraftServer server, CitizenState worker, BedRequirements requirements,
-                                      Villager king, KingdomAccess access) {
+                                      Citizen king, KingdomAccess access) {
         if (worker.bedDimension == null) return BedProblem.UNLOADED;
         ServerLevel level = null;
         for (ServerLevel candidate : server.getAllLevels()) if (dimension(candidate).equals(worker.bedDimension)) level = candidate;

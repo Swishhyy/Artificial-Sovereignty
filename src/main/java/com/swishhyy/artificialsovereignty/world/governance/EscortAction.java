@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.governance.Polity;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -32,7 +32,7 @@ public final class EscortAction implements WorldAction {
             context.report().accept("escort_prisoner: no arrested player within " + SEARCH_RADIUS + " blocks.");
             return Outcome.FAILURE;
         }
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         boolean escortInside = prison.contains(dimension, actor.getBlockX(), actor.getBlockY(), actor.getBlockZ());
         boolean prisonerInside = prison.contains(dimension, prisoner.getBlockX(), prisoner.getBlockY(), prisoner.getBlockZ());
         if (escortInside && prisonerInside) {

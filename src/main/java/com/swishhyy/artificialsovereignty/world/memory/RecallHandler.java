@@ -11,30 +11,36 @@ import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import net.minecraft.world.level.storage.LevelResource;
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
-/** Applies "recall": searches only this King's memory and journal tail, delivered in the next review. */
+/**
+ * Applies "recall": searches only this King's memory, detailed journal and daily summaries. The disk search runs
+ * on a background thread; the answer is handed back to the server thread for the next review.
+ */
 public final class RecallHandler implements DecisionHandler {
-    /** Journal bytes read per recall, from the end of the file. */
-    private static final int MAX_JOURNAL_BYTES = 256 * 1024;
     private static final int REVIEW_DELAY_TICKS = 200;
 
     @Override public Runnable prepare(DecisionContext context, JsonElement value) {
         RecallQuery query = RecallQuery.parse(value);
         KingdomState kingdom = context.kingdom();
+        var server = context.server();
         EventJournal journal = new EventJournal(
-            context.server().getWorldPath(LevelResource.ROOT).resolve("data").resolve(EventJournal.DIRECTORY), context.kingId());
+            server.getWorldPath(LevelResource.ROOT).resolve("data").resolve(EventJournal.DIRECTORY), context.kingId());
         return () -> {
-            EventJournal.Tail tail;
-            String failure = "";
-            try {
-                tail = journal.tail(MAX_JOURNAL_BYTES);
-            } catch (IOException exception) {
-                ArtificialSovereignty.LOGGER.warn("Cannot read King {} journal for recall", context.kingId(), exception);
-                tail = new EventJournal.Tail(List.of(), 0, false);
-                failure = "journal unreadable; only memory was searched\n";
-            }
-            kingdom.eventMemory().setRecallNote(failure + Recall.answer(query, kingdom.eventMemory(), tail));
-            kingdom.nextReviewTick = Math.min(kingdom.nextReviewTick, context.tick() + REVIEW_DELAY_TICKS);
+            java.time.Instant floor = kingdom.eventMemory().historyFloor();
+            CompletableFuture.supplyAsync(() -> {
+                try {
+                    return journal.search(query, floor);
+                } catch (IOException exception) {
+                    ArtificialSovereignty.LOGGER.warn("Cannot read King {} journal for recall", context.kingId(), exception);
+                    return null;
+                }
+            }).thenAccept(found -> server.execute(() -> {
+                String failure = found == null ? "journal unreadable; only memory was searched\n" : "";
+                EventJournal.Tail journalMatches = found == null ? new EventJournal.Tail(List.of(), 0, false) : found;
+                kingdom.eventMemory().setRecallNote(failure + Recall.answer(query, kingdom.eventMemory(), journalMatches));
+                kingdom.nextReviewTick = Math.min(kingdom.nextReviewTick, server.getTickCount() + REVIEW_DELAY_TICKS);
+            }));
         };
     }
 }

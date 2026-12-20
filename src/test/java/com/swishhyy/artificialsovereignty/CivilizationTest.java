@@ -180,4 +180,17 @@ class CivilizationTest {
             {"behavior":{"id":"x","initialState":"a","states":{"a":{"action":"settle","onSuccess":"STOP","onFailure":"STOP"}}}}"""));
         assertTrue(error.getMessage().contains("is a decision field"), error.getMessage());
     }
+
+    @Test
+    void decisionFieldsInsideAJobAndAJobInsideKingBehaviorAreMoved() {
+        var nested = KingDecision.parse("""
+            {"behavior":{"id":"chop","initialState":"look","titles":{"u":"Head"},
+              "states":{"look":{"action":"observe","arguments":{},"onSuccess":"STOP","onFailure":"STOP"}}}}""");
+        assertTrue(nested.has("titles") && !nested.getAsJsonObject("behavior").has("titles"));
+        var royal = KingDecision.parse("""
+            {"kingBehavior":{"id":"survey","initialState":"look",
+              "states":{"look":{"action":"observe","arguments":{},"onSuccess":"STOP","onFailure":"STOP"}}}}""");
+        assertEquals("survey", royal.get("kingBehavior").getAsString());
+        assertEquals("survey", royal.getAsJsonObject("behavior").get("id").getAsString());
+    }
 }

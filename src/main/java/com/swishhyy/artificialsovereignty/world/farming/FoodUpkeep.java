@@ -17,7 +17,7 @@ public final class FoodUpkeep {
     /** Takes food worth {@code breadUnits} from the inventory, or nothing and false when it cannot. */
     public static boolean pay(Container inventory, int breadUnits) {
         FarmingSettings settings = FarmingSettings.active();
-        Map<String, Integer> plan = UpkeepPlan.choose(acceptedFood(inventory, settings), breadUnits, settings.upkeepFoods());
+        Map<String, Integer> plan = UpkeepPlan.choose(acceptedFood(inventory, settings), breadUnits, settings.foodValues());
         if (plan == null) return false;
         plan.forEach((id, count) -> PhysicalInventory.take(inventory, BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)), count));
         return true;

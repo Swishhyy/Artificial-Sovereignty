@@ -3,8 +3,8 @@
   "package": "com.swishhyy.artificialsovereignty.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "ControlledVillagerMixin",
     "ExperienceOrbAccessor",
+    "MobTargetsAccessor",
     "FurnaceRecipesUsedAccessor",
     "CitizenBlockChangeMixin",
     "CitizenBlockScanMixin",

@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Comparator;
 import java.util.Map;
 
@@ -28,7 +28,7 @@ public final class PursueAction implements WorldAction {
         String name = arguments.get("name");
         if (name == null || name.isBlank()) throw new IllegalArgumentException("pursue needs name (e.g. Zombie or a player name)");
         int range = NavigationArguments.bounded(arguments, "range", DEFAULT_RANGE, MIN_RANGE, MAX_RANGE);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         NavigationRecord record = NavigationRecord.of(context.citizen());
         if (context.actionTicks() == 1 || record.pursuit == null) {
             LivingEntity quarry = sighted(context, name, range);
@@ -61,7 +61,7 @@ public final class PursueAction implements WorldAction {
     }
 
     private static LivingEntity sighted(ActionContext context, String name, int range) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         return context.level().getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(range),
                 e -> e != actor && e.isAlive() && actor.distanceTo(e) <= range && name.equals(e.getName().getString())
                     && context.mayAttack().test(e) && actor.hasLineOfSight(e))

@@ -6,7 +6,17 @@ public final class Palette {
     public static final int NO_COLOR = -1;
     private static final int OPAQUE = 0xff000000;
 
+    /** Strong, well separated colour pairs; a kingdom without chosen colours gets one from its id. */
+    private static final int[][] FACTION_DEFAULTS = {
+        {0x2f5fb3, 0xe8c547}, {0xb3302f, 0xf2e6c9}, {0x2f8f4e, 0xd9a93a}, {0x7a3fa3, 0xe0e0e0},
+        {0xd9822b, 0x2b3a55}, {0x2a9d9d, 0xf2d0a4}, {0x404040, 0xd94a4a}, {0xc94f8c, 0x2f2f2f}};
+
     private Palette() {}
+
+    /** This kingdom's default primary (index 0) or secondary (index 1) colour, stable for its id. */
+    public static int factionDefault(String kingId, int index) {
+        return FACTION_DEFAULTS[Math.floorMod(kingId.hashCode(), FACTION_DEFAULTS.length)][index];
+    }
 
     /** "#RRGGBB" to 0xRRGGBB. */
     public static int parseHex(String hex) {

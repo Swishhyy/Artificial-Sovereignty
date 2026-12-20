@@ -1,12 +1,12 @@
-# Artificial Sovereignty 1.0.0 — release notes
+# Artificial Sovereignty 0.1.0.0 — release notes
 
 Fabric mod for Minecraft 26.4 (Java 25, Fabric Loader 0.20.1+, Fabric API 0.169.4+26.4). Mod Menu 22 is optional. MIT licence.
 
-Install `artificial-sovereignty-1.0.0.jar`, not the `-sources` JAR. Setup, providers and Ollama on Windows are covered in [INSTALLATION.md](INSTALLATION.md).
+Install `artificial-sovereignty-0.1.0.0.jar`, not the `-sources` JAR. Setup, providers and Ollama on Windows are covered in [INSTALLATION.md](INSTALLATION.md).
 
 ## What it does
 
-Each configured King is an LLM-controlled villager living under survival rules. The King observes its surroundings and decides its own name, aims, government, laws and relationships. Citizens run deterministic state machines that the King writes; no model call is made per citizen, per block or per tick. Minecraft supplies the physical world and its consequences.
+Each configured King is an LLM-controlled citizen (the mod's own player-shaped mob) living under survival rules. The King observes its surroundings and decides its own name, aims, government, laws and relationships. Citizens run deterministic state machines that the King writes; no model call is made per citizen, per block or per tick. Minecraft supplies the physical world and its consequences.
 
 ## Implemented
 
@@ -36,6 +36,16 @@ Each configured King is an LLM-controlled villager living under survival rules. 
   - civilization identity and colors
   - procedurally generated citizen skins plus a royal skin
 - **Persistence and performance:** versioned saves with rotating backups and corruption recovery. Simulation tiers by distance, per-tick work budgets, and `/sovereignty perf`.
+- **Kingdom life (0.1.0.0):**
+  - an optional starter library of 12 jobs and 5 buildings Kings adopt by name, editable under `config/artificial-sovereignty/library/`
+  - jobs can head for remembered places (`travel nearest=forest`) and put goods away (`store`)
+  - cooked meat, fish and other vanilla foods pay upkeep (`farming.json` `vanillaFoods`)
+  - upkeep and recruitment draw on the kingdom's registered chests and barrels
+  - theft is pinned on a player only when a citizen saw it; a `theft` condition lets jobs react without a model call
+  - optional retaliation actions (`hunt_player`, `harm_pet`, `entomb`, `seize_from_container`), each switchable in `retaliation.json`, limited per player per day
+  - memory: a 100 MB detailed journal per kingdom, permanent daily summaries, full-history `recall`, and permanent `standings` (enemies, partners, debts)
+  - sneak-right-click a citizen to see its inventory (read-only)
+  - stalled Kings are asked less often, to save tokens
 - **Administration:**
   - `/sovereignty` operator commands and admin panel
   - `/kingdom` for players

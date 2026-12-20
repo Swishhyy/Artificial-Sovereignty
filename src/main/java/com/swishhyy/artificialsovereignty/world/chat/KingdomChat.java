@@ -14,27 +14,37 @@ import net.minecraft.server.level.ServerPlayer;
  * proclamations are also kept in the panel Journal. Model and player text is only ever inserted as literal text.
  */
 public final class KingdomChat {
+    /** How chat names a kingdom's King and realm; ids until a world is loaded. */
+    public record Names(String king, String realm) {}
+    /** What a King may say in one message; shown whole rather than cut to the notice length. */
+    private static final int MAX_SPEECH_CHARS = 500;
+    private static java.util.function.Function<String, Names> names = id -> new Names(id, id);
+
     private KingdomChat() {}
+
+    public static void names(java.util.function.Function<String, Names> lookup) { names = lookup; }
+
+    public static Names namesOf(String kingId) { return names.apply(kingId); }
 
     /** What a King said, as {@code [king] speech}. */
     public static Component kingSays(String kingId, String speech) {
-        return tag(kingId, kingId).append(body(speech, MessageTone.SPEECH));
+        return tag(kingId, namesOf(kingId).king()).append(body(speech, MessageTone.SPEECH, MAX_SPEECH_CHARS));
     }
 
     /** A citizen's message, as {@code [king citizen] text}. */
     public static Component citizenSays(String kingId, String message) {
-        return tag(kingId, kingId + " citizen").append(body(message, MessageTone.ROUTINE));
+        return tag(kingId, namesOf(kingId).realm() + " citizen").append(body(message, MessageTone.ROUTINE, ChatText.MAX_CHAT_CHARS));
     }
 
     /** A King's proclamation to every player. */
     public static Component proclamation(String kingId, String text) {
-        return tag(kingId, kingId).append(Component.literal("Proclamation: ").withColor(MessageTone.NOTABLE.rgb()))
-            .append(body(text, MessageTone.SPEECH));
+        return tag(kingId, namesOf(kingId).king()).append(Component.literal("Proclamation: ").withColor(MessageTone.NOTABLE.rgb()))
+            .append(body(text, MessageTone.SPEECH, MAX_SPEECH_CHARS));
     }
 
     /** A kingdom notice in the given tone; {@code detail}, when not blank, is shown on hover. */
     public static Component notice(String kingId, MessageTone tone, String text, String detail) {
-        MutableComponent line = tag(kingId, kingId).append(body(text, tone));
+        MutableComponent line = tag(kingId, namesOf(kingId).realm()).append(body(text, tone, ChatText.MAX_CHAT_CHARS));
         return detail == null || detail.isBlank() ? line
             : line.append(Component.literal(" [details]").withColor(MessageTone.ROUTINE.rgb()))
                 .withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(Component.literal(detail))));
@@ -48,9 +58,9 @@ public final class KingdomChat {
         return Component.literal("[" + label + "] ").withColor(ChatText.kingColor(kingId));
     }
 
-    private static MutableComponent body(String text, MessageTone tone) {
-        MutableComponent body = Component.literal(ChatText.compact(text, ChatText.MAX_CHAT_CHARS)).withColor(tone.rgb());
-        if (!ChatText.isCut(text, ChatText.MAX_CHAT_CHARS)) return body;
+    private static MutableComponent body(String text, MessageTone tone, int limit) {
+        MutableComponent body = Component.literal(ChatText.compact(text, limit)).withColor(tone.rgb());
+        if (!ChatText.isCut(text, limit)) return body;
         Component full = Component.literal(text);
         return body.withStyle(style -> style.withHoverEvent(new HoverEvent.ShowText(full)));
     }

@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 /**
@@ -44,7 +44,7 @@ public final class ReputationWatch {
                 noteLimited(server, id, killer, "assisted", "killed " + BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).getPath(), day);
             return;
         }
-        String enemyKingdom = victim instanceof Villager villager ? host.kingdomOf(villager) : null;
+        String enemyKingdom = victim instanceof Citizen villager ? host.kingdomOf(villager) : null;
         for (String id : nearby) {
             KingdomState state = host.standing(id);
             boolean enemy = enemyKingdom != null && state.military != null && state.military.wars.containsKey(enemyKingdom)
@@ -114,7 +114,7 @@ public final class ReputationWatch {
             KingdomState state = host.standing(id);
             if (state != null && host.inClaim(state, level, victim.blockPosition())) kingdoms.add(id);
         }
-        for (Villager villager : level.getEntitiesOfClass(Villager.class, victim.getBoundingBox().inflate(NEARBY_RADIUS), Villager::isAlive)) {
+        for (Citizen villager : level.getEntitiesOfClass(Citizen.class, victim.getBoundingBox().inflate(NEARBY_RADIUS), Citizen::isAlive)) {
             String id = host.kingdomOf(villager);
             if (id != null) kingdoms.add(id);
         }

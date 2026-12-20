@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -28,7 +28,7 @@ final class CitizenRemains {
     }
 
     /** Empties the villager's inventory and remaining equipment into a list held by the returned remains. */
-    static CitizenRemains takeFrom(ServerLevel level, Villager villager) {
+    static CitizenRemains takeFrom(ServerLevel level, Citizen villager) {
         List<ItemStack> stacks = new ArrayList<>(villager.getInventory().removeAllItems());
         for (EquipmentSlot slot : EquipmentSlot.VALUES) {
             ItemStack worn = villager.getItemBySlot(slot);

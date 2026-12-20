@@ -82,7 +82,7 @@ final class Portals {
     }
 
     /** First inventory stack of the item, or EMPTY; the stack itself, so shrinking it spends the real item. */
-    static net.minecraft.world.item.ItemStack carried(net.minecraft.world.entity.npc.villager.Villager actor, net.minecraft.world.item.Item item) {
+    static net.minecraft.world.item.ItemStack carried(com.swishhyy.artificialsovereignty.entity.Citizen actor, net.minecraft.world.item.Item item) {
         var inventory = actor.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++)
             if (inventory.getItem(slot).is(item)) return inventory.getItem(slot);

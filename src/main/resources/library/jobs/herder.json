@@ -1,0 +1,61 @@
+{
+  "summary": "Breeds an animal species with the breeding food it carries, waiting out the five-minute cooldown.",
+  "id": "herder",
+  "initialState": "breed",
+  "states": {
+    "breed": {
+      "action": "breed",
+      "arguments": {
+        "species": "${species}",
+        "radius": "16"
+      },
+      "onSuccess": "rest",
+      "onFailure": "find"
+    },
+    "find": {
+      "action": "find_entity",
+      "arguments": {
+        "species": "${species}",
+        "radius": "32"
+      },
+      "onSuccess": "go",
+      "onFailure": "rest"
+    },
+    "go": {
+      "action": "move_to",
+      "arguments": {
+        "target": "block"
+      },
+      "onSuccess": "breed",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "2400"
+      },
+      "onSuccess": "breed",
+      "onFailure": "breed"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "species": "cow"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

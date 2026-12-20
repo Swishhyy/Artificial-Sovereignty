@@ -43,7 +43,21 @@ Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the
 
 ## Farming (`farming.json`)
 
-`upkeepFoods` (empty) maps item IDs to how many bread units one item pays (1–8, at most 32 items), for example `{"baked_potato":1,"cooked_beef":2}`. Daily upkeep then takes bread first and listed foods after it, cheapest first; empty keeps the bread-only economy. Recruitment still costs bread. `allowHunting` (false) enables the `hunt` primitive. Re-read by `/sovereignty reload`. See [FARMING.md](FARMING.md).
+`vanillaFoods` (true) lets vanilla foods pay upkeep by hunger value: cooked beef, cooked porkchop and pumpkin pie are 2 bread units; other cooked meat and fish, baked potatoes, apples, carrots, golden carrots and raw beef, porkchop, mutton or rabbit are 1. Foods that can poison, that leave a bowl or bottle, or that restore 2 hunger or less are left out. Set it to `false` for the old bread-only economy. `upkeepFoods` (empty) overrides single items (1–8 units, at most 32 items), for example `{"cooked_cod":2}`. Daily upkeep takes the cheapest accepted food first. Recruitment still costs bread. `allowHunting` (false) enables the `hunt` primitive. Re-read by `/sovereignty reload`. See [FARMING.md](FARMING.md).
+
+Upkeep is paid from the citizen's own inventory, then from the King's if the citizen stands beside it, then from one loaded registered storage of the kingdom in the same dimension (storages registered with category `food` first; treasuries never pay). Recruitment's bread comes from the King or one such storage. Withdrawals are ledgered, so they are never reported as theft.
+
+## Memory (`memory.json`)
+
+`detailedMegabytes` (100, 8–4096) caps each kingdom's detailed event journal on disk. When it is full, the oldest days are folded into permanent one-line daily summaries (counts per kind of event plus the notable events word for word) before the detail is deleted. `recall` searches the summaries and all the remaining detail. See [MEMORY.md](MEMORY.md).
+
+## Retaliation (`retaliation.json`)
+
+`huntPlayer`, `seizeFromContainer`, `harmPet` and `entomb` (all true) switch the four retaliation actions on or off one by one. `maxPerPlayerPerDay` (1, 0–20) is how many completed retaliations (a pet killed, a player walled in, a container seized) one kingdom may carry out against one player per game day. `respawnGraceSeconds` (60) leaves a freshly respawned player alone. Nothing is ever done to an offline player. The server's `allowPlayerHostility`, protected areas, other kingdoms' claims and creative or spectator mode always win. See [GOVERNMENT.md](GOVERNMENT.md).
+
+## Starter library (`library/`)
+
+Ready-made jobs (`library/jobs/*.json`) and buildings (`library/buildings/*.json`) that a King may adopt by name with `"adopt"`. The mod copies its 12 jobs and 5 buildings there on first start and never overwrites a file that exists, so you can edit, delete or add entries; a file that fails validation is skipped and logged. Job files are ordinary behavior templates plus a `summary` line; building files are ordinary blueprints plus a `summary`. Nothing in the library is assigned automatically. See [BEHAVIORS.md](BEHAVIORS.md).
 
 ## Economy (`economy.json`)
 
@@ -67,6 +81,10 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 - `allowBuilding` (true): lets citizens place `bridge` and `scaffold` blocks from their own inventory. Placement still needs the kingdom's normal edit rights (`allowWorldEdits`, own claim, outside protected areas).
 - `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
 - `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
+
+## Goals (`goals.json`)
+
+Every King is told a goal on each review, and decides for itself how to pursue it. The default `goal` is "Grow your kingdom to as many citizens as you can feed and house." Set `goal` to `""` to give no goal and let each King choose its own. `perKing` sets a goal for particular Kings by ID, for example `{"goal":"","perKing":{"king_1":"Build the largest kingdom you can."}}`; a blank entry gives that King no goal. Each goal is at most 300 characters. Re-read by `/sovereignty reload`.
 
 ## Settlement (`settlement.json`) and survival (`survival.json`)
 
@@ -145,4 +163,4 @@ Each override replaces single-value fields of `succession.json` or `players.json
 
 Back up your config and use a fresh world. With Ollama running locally and `llama3.2` installed, copy [two-kings.json](../config-examples/two-kings.json) to `config/artificial-sovereignty/config.json` before launching. The example enables both rulers and sends each its own requests to the same local model. Change either model to another one you have installed to compare them.
 
-Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They choose their own goals. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations. With the default `settlement.json` the second King appears only at least 256 blocks from the first (walk that far, or lower `minKingdomSeparation`), and each King scouts for up to one in-game day before founding its claim; set `scoutingDays` to 0 for claims at the spawn points. See [SETTLEMENT.md](SETTLEMENT.md).
+Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They pursue the default goal in `goals.json` in their own way; blank it to let them choose their own. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations. With the default `settlement.json` the second King appears only at least 256 blocks from the first (walk that far, or lower `minKingdomSeparation`), and each King scouts for up to one in-game day before founding its claim; set `scoutingDays` to 0 for claims at the spawn points. See [SETTLEMENT.md](SETTLEMENT.md).

@@ -45,7 +45,7 @@ public final class PrimitiveArguments {
         add("wait", rule().range("ticks", 20, 2400).example("{\"ticks\":\"100\"}"));
         add("set_var", rule().require("name").require("value|add").range("add", -Blackboard.MAX_ADD, Blackboard.MAX_ADD)
             .choice("scope", "self", "department", "kingdom").example("{\"name\":\"loads\",\"add\":\"1\"} or {\"name\":\"site\",\"value\":\"north\",\"scope\":\"kingdom\"}"));
-        add("travel", rule().require("x|place").together("x,z").example("{\"x\":\"200\",\"z\":\"-40\"} or {\"place\":\"granary\"}"));
+        add("travel", rule().require("x|place|nearest|route|places").together("x,z").example("{\"x\":\"200\",\"z\":\"-40\"} or {\"place\":\"granary\"}"));
         add("explore", rule().range("distance", 16, 256).example("{\"direction\":\"north\",\"distance\":\"64\"}"));
         add("retreat", rule().range("radius", 4, 32).example("{\"radius\":\"16\"}"));
         add("fell_tree", rule().range("radius", 1, 16).choice("replant", "true", "false").together(XYZ).example("{\"replant\":\"true\"}"));
@@ -67,6 +67,13 @@ public final class PrimitiveArguments {
         add("repair_project", rule().require("project").example("{\"project\":\"wall\"}"));
         add("haul", rule().require("from").require("to").require("item").id("item", IdKind.ITEM).range("count", 1, 64)
             .example("{\"from\":\"mine_chest\",\"to\":\"project:wall\",\"item\":\"cobblestone\",\"count\":\"32\"}"));
+        add("hunt_player", rule().require("player").example("{\"player\":\"Steve\"}"));
+        add("harm_pet", rule().require("player").range("radius", 1, 16).example("{\"player\":\"Steve\",\"radius\":\"16\"}"));
+        add("entomb", rule().require("player").require("item").id("item", IdKind.ITEM).example("{\"player\":\"Steve\",\"item\":\"obsidian\"}"));
+        add("seize_from_container", rule().require("player").id("item", IdKind.ITEM).range("count", 1, 64).together(XYZ)
+            .example("{\"player\":\"Steve\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\",\"item\":\"diamond\"}"));
+        add("store", rule().require("storage").id("item", IdKind.ITEM)
+            .example("{\"storage\":\"granary\",\"keep\":\"wheat_seeds,bread\"}"));
         add("inventory_storage", rule().require("name").example("{\"name\":\"granary\"}"));
         add("light_portal", rule().together(XYZ).example("{} after find_block obsidian"));
         add("use_portal", rule().range("radius", 1, 16).together(XYZ).example("{\"radius\":\"8\"}"));

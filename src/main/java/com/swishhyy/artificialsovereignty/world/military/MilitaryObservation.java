@@ -11,7 +11,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ArrowItem;
 import java.util.ArrayList;
 import java.util.List;
@@ -127,7 +127,7 @@ public final class MilitaryObservation {
     }
 
     private static String equipment(MinecraftServer server, String uuid) {
-        Villager villager = loaded(server, uuid);
+        Citizen villager = loaded(server, uuid);
         if (villager == null || !villager.isAlive()) return "unknown (not loaded)";
         int arrows = 0;
         var inventory = villager.getInventory();
@@ -139,7 +139,7 @@ public final class MilitaryObservation {
             + ", hp " + (int) villager.getHealth() + "/" + (int) villager.getMaxHealth() + ammunition;
     }
 
-    private static Villager loaded(MinecraftServer server, String rawUuid) {
+    private static Citizen loaded(MinecraftServer server, String rawUuid) {
         UUID uuid;
         try {
             uuid = UUID.fromString(rawUuid);
@@ -147,7 +147,7 @@ public final class MilitaryObservation {
             return null;
         }
         for (ServerLevel level : server.getAllLevels())
-            if (level.getEntity(uuid) instanceof Villager villager) return villager;
+            if (level.getEntity(uuid) instanceof Citizen villager) return villager;
         return null;
     }
 }

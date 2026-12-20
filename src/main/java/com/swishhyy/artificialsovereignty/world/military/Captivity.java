@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import com.swishhyy.artificialsovereignty.world.succession.Realm;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * A prisoner walks beside its captor instead of running its own template. It goes free as soon as its
@@ -23,10 +23,10 @@ public final class Captivity {
     private Captivity() {}
 
     /** True while the citizen is held this step; frees it (in both kingdoms' records) when it is no longer held. */
-    public static boolean held(MinecraftServer server, CitizenState citizen, Villager villager) {
+    public static boolean held(MinecraftServer server, CitizenState citizen, Citizen villager) {
         if (citizen.captor == null) return false;
         Realm realm = SovereigntyGame.realm();
-        Villager captor = realm == null ? null : realm.loaded(server, citizen.captor);
+        Citizen captor = realm == null ? null : realm.loaded(server, citizen.captor);
         if (captor != null && captor.isAlive() && captor.level() == villager.level() && captor.distanceTo(villager) <= ESCAPE_DISTANCE) {
             if (villager.distanceToSqr(captor) > KEEP_CLOSE_SQR) villager.getNavigation().moveTo(captor, LED_SPEED);
             else villager.getNavigation().stop();

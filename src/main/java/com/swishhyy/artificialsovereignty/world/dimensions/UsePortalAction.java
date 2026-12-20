@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -52,7 +52,7 @@ public final class UsePortalAction implements WorldAction {
             Portals.forget(context, portal);
             return fail(context, "use_portal: the portal at " + portal.toShortString() + " is gone or unloaded.");
         }
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         // Standing in a portal while on cooldown restarts the cooldown, so wait beside it instead.
         if (actor.isOnPortalCooldown()) {
             if (Portals.isPortal(level, actor.blockPosition())) stepOut(actor, level);
@@ -101,7 +101,7 @@ public final class UsePortalAction implements WorldAction {
     }
 
     /** Walks to the first open spot two blocks away that is not itself portal. */
-    private static void stepOut(Villager actor, ServerLevel level) {
+    private static void stepOut(Citizen actor, ServerLevel level) {
         for (Direction direction : Direction.Plane.HORIZONTAL) {
             BlockPos spot = actor.blockPosition().relative(direction, STEP_OUT);
             if (GatheringSupport.loaded(level, spot) && !Portals.isPortal(level, spot)

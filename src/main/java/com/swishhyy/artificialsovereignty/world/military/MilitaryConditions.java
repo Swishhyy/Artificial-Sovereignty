@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.military.Squad;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.SovereigntyGame;
 import com.swishhyy.artificialsovereignty.world.succession.Realm;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /**
@@ -19,7 +19,7 @@ public final class MilitaryConditions {
 
     private MilitaryConditions() {}
 
-    public static boolean test(String condition, Villager actor, Map<String, String> arguments) {
+    public static boolean test(String condition, Citizen actor, Map<String, String> arguments) {
         Realm realm = SovereigntyGame.realm();
         String uuid = actor.getUUID().toString();
         String kingId = realm == null ? null : realm.kingdomOf(uuid);

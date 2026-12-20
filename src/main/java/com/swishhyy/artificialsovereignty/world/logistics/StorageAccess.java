@@ -131,6 +131,18 @@ public final class StorageAccess {
     }
 
     /** Re-counts after a citizen's own transfer and adds it to the storage's in/out ledger and the recent transfers. */
+    /** Ledgers a transfer_items move when the chest at pos is one of the kingdom's registered storages. */
+    public static void noteChestTransfer(ActionContext context, BlockPos pos, Item item, int delta) {
+        ServerLevel level = context.level();
+        String dimension = com.swishhyy.artificialsovereignty.world.construction.Sites.dimension(level);
+        for (var entry : registry(context).sites.entrySet()) {
+            if (!entry.getValue().dimension.equals(dimension) || !sameContainer(level, pos(entry.getValue()), pos)) continue;
+            Container container = containerAt(level, pos);
+            if (container != null) recordTransfer(context, entry.getKey(), container, item, delta);
+            return;
+        }
+    }
+
     static void recordTransfer(ActionContext context, String name, Container container, Item item, int delta) {
         String who = context.citizen() == context.kingdom().kingBehavior ? "King" : "citizen " + context.citizen().uuid.substring(0, SHORT_ID);
         String line = who + (delta > 0 ? " put " + delta + " " + key(item) + " into " : " took " + -delta + " " + key(item) + " from ") + name;

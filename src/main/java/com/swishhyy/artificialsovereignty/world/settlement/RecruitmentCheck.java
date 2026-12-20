@@ -29,7 +29,7 @@ public final class RecruitmentCheck {
         if (facts.founded() && facts.bedRequired() && !facts.bedFound())
             blockers.add("no free, valid bed near you inside your claim (see housing)");
         if (facts.breadCarried() < facts.breadNeeded())
-            blockers.add("you carry " + facts.breadCarried() + " bread and recruiting one citizen uses " + facts.breadNeeded());
+            blockers.add("you carry or store (in one loaded storage at most) " + facts.breadCarried() + " bread and recruiting one citizen uses " + facts.breadNeeded());
         return String.join("; ", blockers);
     }
 

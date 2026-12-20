@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * The server's side of typed treaties and contact between Kings: daily term checks, attacks between
@@ -170,11 +170,11 @@ public final class DiplomacyWatch {
         List<String> ids = host.kingdoms().keySet().stream().filter(id -> host.standing(id) != null).sorted().toList();
         for (int i = 0; i < ids.size(); i++) {
             KingdomState first = host.kingdoms().get(ids.get(i));
-            Villager firstKing = host.king(server, first);
+            Citizen firstKing = host.king(server, first);
             if (firstKing == null) continue;
             for (int j = i + 1; j < ids.size(); j++) {
                 KingdomState second = host.kingdoms().get(ids.get(j));
-                Villager secondKing = host.king(server, second);
+                Citizen secondKing = host.king(server, second);
                 if (secondKing == null || secondKing.level() != firstKing.level() || firstKing.distanceToSqr(secondKing) > MEETING_DISTANCE_SQR
                     || !today.add(ids.get(i) + "|" + ids.get(j) + "|meeting")) continue;
                 BlockPos at = firstKing.blockPosition();

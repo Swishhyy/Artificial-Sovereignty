@@ -1,0 +1,40 @@
+{
+  "summary": "Stays near the King by day and sleeps in its bed at night; keeps an unassigned citizen safe.",
+  "id": "get_home",
+  "initialState": "home",
+  "states": {
+    "home": {
+      "action": "move_to",
+      "arguments": {
+        "target": "king"
+      },
+      "onSuccess": "idle",
+      "onFailure": "idle"
+    },
+    "idle": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "home",
+      "onFailure": "home"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

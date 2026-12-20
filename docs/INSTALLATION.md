@@ -42,3 +42,7 @@ Kingdom state is saved in `<world>/data/artificial-sovereignty.json`, with up to
 ## What is sent to providers
 
 Each strategic review sends the King's system prompt and its observation: the King's own inventory, citizens, reports, memory, laws, nearby blocks, messages addressed to it and players' chat messages addressed to it (with player names). Nothing else from your computer is sent. Remote providers may log and bill these requests; see [PROVIDERS.md](PROVIDERS.md) for costs, limits and privacy. Ollama keeps everything on your machine.
+
+## Every player needs the mod
+
+Kings and citizens are the mod's own mob (`artificial-sovereignty:citizen`), so every client that joins a server running the mod must have the same mod JAR and Fabric API installed; a vanilla client cannot connect. Worlds saved by earlier versions, where Kings and citizens were vanilla villagers, are converted automatically the first time each one loads: same UUID, name, tags, health, inventory and equipment.

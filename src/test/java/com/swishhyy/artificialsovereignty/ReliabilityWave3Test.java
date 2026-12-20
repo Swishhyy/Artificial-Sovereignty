@@ -179,16 +179,24 @@ class ReliabilityWave3Test {
     }
 
     @Test void journalRotatesAndRecallStillReadsAcrossTheRotation(@TempDir Path directory) throws Exception {
-        var journal = new EventJournal(directory, "king_1", 2_000);
+        var journal = new EventJournal(directory, "king_1", 2_000, 8_000);
         for (int i = 0; i < 200; i++) journal.append(EventJournal.line(java.time.Instant.EPOCH, "king_1", i, "c", "event " + i));
         assertTrue(Files.exists(directory.resolve("king_1.1.jsonl")));
         assertTrue(Files.exists(directory.resolve("king_1.3.jsonl")));
-        assertFalse(Files.exists(directory.resolve("king_1.4.jsonl")), "only three rotated segments are kept");
+        assertFalse(Files.exists(directory.resolve("king_1.4.jsonl")), "an 8 000-byte cap keeps three rotated segments");
+        assertTrue(Files.exists(directory.resolve("king_1.days.jsonl")), "dropped segments become daily summaries");
+        // Day 0 aged out of the detailed journal but is still found through its summary; a recent day in detail.
+        var oldDay = journal.search(com.swishhyy.artificialsovereignty.memory.RecallQuery.parse(
+            com.google.gson.JsonParser.parseString("{\"query\":\"event\",\"toDay\":0}")), null);
+        assertEquals("day_summary", oldDay.events().getFirst().category(), oldDay.toString());
+        var recent = journal.search(com.swishhyy.artificialsovereignty.memory.RecallQuery.parse(
+            com.google.gson.JsonParser.parseString("{\"query\":\"event 199\"}")), null);
+        assertEquals(1, recent.events().size(), recent.toString());
         assertTrue(Files.size(directory.resolve("king_1.jsonl")) <= 2_200);
 
         // Just after a rotation the current file is tiny; the tail fills up from the newest rotated segment.
         var rotated = directory.resolve("fresh");
-        var fresh = new EventJournal(rotated, "king_1", 2_000);
+        var fresh = new EventJournal(rotated, "king_1", 2_000, 8_000);
         for (int i = 0; i < 30; i++) fresh.append(EventJournal.line(java.time.Instant.EPOCH, "king_1", i, "c", "event " + i));
         var tail = new EventJournal(rotated, "king_1").tail(1_500);
         assertTrue(tail.events().size() > 5, tail.toString());

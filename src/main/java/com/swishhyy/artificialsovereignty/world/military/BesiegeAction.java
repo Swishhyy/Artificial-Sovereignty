@@ -9,7 +9,7 @@ import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.succession.Realm;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.phys.Vec3;
 import java.util.Map;
 
@@ -33,7 +33,7 @@ public final class BesiegeAction implements WorldAction {
         BlockPos spot = new BlockPos(Integer.parseInt(arguments.get("x")), Integer.parseInt(arguments.get("y")), Integer.parseInt(arguments.get("z")));
         String enemy = WarZone.enemyClaim(context, spot, false);
         Station.requireNear(context, spot, "the siege position");
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (actor.blockPosition().distSqr(spot) <= Station.TOLERANCE_SQR) hold(context, enemy);
         return Station.hold(context, spot, Vec3.atCenterOf(spot), radius, watch, "Besieger");
     }
@@ -51,7 +51,7 @@ public final class BesiegeAction implements WorldAction {
         }
         siege.hold(context.citizen().uuid, now);
         KingdomState enemy = realm.kingdoms().get(enemyId);
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         boolean onSeat = enemy != null && Math.abs(actor.getBlockX() - enemy.centerX) <= SEAT_RADIUS && Math.abs(actor.getBlockZ() - enemy.centerZ) <= SEAT_RADIUS;
         if (!onSeat) return;
         boolean defended = !context.level().getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(Engagement.SIGHT_RANGE),

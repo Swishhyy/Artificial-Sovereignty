@@ -140,6 +140,7 @@ final class SovereigntyScreen extends Screen {
             case JOURNAL -> {
                 y = kingSelector(y, view);
                 journalFilters(y, view);
+                if (!AdminPanelState.journalMoreFilters()) return y + ROW;
                 journalRange(y + ROW);
                 return y + 2 * ROW;
             }
@@ -170,21 +171,28 @@ final class SovereigntyScreen extends Screen {
         categories.add("");
         if (view != null) categories.addAll(view.categories());
         int categoryWidth = Math.min(MAX_CATEGORY_WIDTH, contentWidth / 3);
-        int boxWidth = contentWidth - categoryWidth - APPLY_WIDTH - 2 * GAP;
+        int boxWidth = contentWidth - categoryWidth - 2 * APPLY_WIDTH - 3 * GAP;
         EditBox text = new EditBox(font, left, y, boxWidth, BUTTON_HEIGHT, Component.literal("Filter text"));
         text.setMaxLength(com.swishhyy.artificialsovereignty.network.AdminRequest.MAX_TEXT_CHARS);
         text.setValue(AdminPanelState.journalText());
-        text.setHint(Component.literal("Filter text"));
+        text.setHint(Component.literal("Search events"));
         text.setResponder(AdminPanelState::journalText);
         addRenderableWidget(text);
         String category = AdminPanelState.journalCategory();
-        Button cycle = Button.builder(Component.literal(category.isEmpty() ? "All categories" : category), b -> {
+        Button cycle = Button.builder(Component.literal(category.isEmpty() ? "All events"
+                : com.swishhyy.artificialsovereignty.world.admin.JournalText.label(category)), b -> {
             int index = Math.max(0, categories.indexOf(AdminPanelState.journalCategory()));
             AdminPanelState.journalCategory(categories.get((index + 1) % categories.size()));
             page(0);
         }).bounds(left + boxWidth + GAP, y, categoryWidth, BUTTON_HEIGHT).build();
-        cycle.setTooltip(Tooltip.create(Component.literal("Category: " + (category.isEmpty() ? "all" : category))));
+        cycle.setTooltip(Tooltip.create(Component.literal("Click to show one kind of event: " + (category.isEmpty() ? "all" : category))));
         addRenderableWidget(cycle);
+        Button more = Button.builder(Component.literal(AdminPanelState.journalMoreFilters() ? "Less" : "More"), b -> {
+            AdminPanelState.toggleJournalMoreFilters();
+            rebuildWidgets();
+        }).bounds(left + contentWidth - 2 * APPLY_WIDTH - GAP, y, APPLY_WIDTH, BUTTON_HEIGHT).build();
+        more.setTooltip(Tooltip.create(Component.literal("Importance, day range and citizen filters")));
+        addRenderableWidget(more);
         addRenderableWidget(Button.builder(Component.literal("Apply"), b -> page(0))
             .bounds(left + contentWidth - APPLY_WIDTH, y, APPLY_WIDTH, BUTTON_HEIGHT).build());
     }

@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -16,7 +16,7 @@ import java.util.function.Predicate;
  * Permission checks are supplied by the game so primitives cannot bypass claims or hostility rules.
  */
 public record ActionContext(MinecraftServer server, ModConfiguration.King settings, KingdomState kingdom,
-                            CitizenState citizen, Villager actor, Villager king,
+                            CitizenState citizen, Citizen actor, Citizen king,
                             Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack,
                             Consumer<String> report) {
     public ServerLevel level() {

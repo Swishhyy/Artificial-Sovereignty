@@ -27,6 +27,9 @@ Any player can use it; it needs no operator permission.
 
 ## Talking to citizens and the King
 
+- **Sneak-right-click a citizen** (or the King) to see what it carries, wears and holds. The window shows
+  copies and ignores clicks, so nothing can be taken through it.
+
 - **Right-click a citizen** (or the King) to hear a fixed, factual answer: its title, what it is doing
   (its task or current action), its department, the kingdom's laws, your membership and office, and the
   King's stance towards you. Officers (department leaders) also report their department's size, quota,
@@ -133,6 +136,9 @@ joining and leaving, taxes, law violations, fines, pardons, and also:
 - `assisted`: you killed a monster inside its claim or within 16 blocks of its citizens;
 - `fought_alongside`: you killed a citizen of a kingdom it is at war with, or a player it is hostile to, near its people;
 - `stole`: you, not being a member, broke one of its registered storage containers while it still held items;
+- `took_items`: you took items out of one of its containers and one of its people (within 16 blocks, with line of
+  sight) saw you. If nobody saw it, the kingdom only learns what went missing and which players were nearby;
+  it may still guess, and guess wrong.
 - `contract_fulfilled`, `agreement` and `betrayed` (you broke an agreement).
 
 `assisted` and `fought_alongside` are recorded at most once a minute per kingdom.

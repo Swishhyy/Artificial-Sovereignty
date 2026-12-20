@@ -1,0 +1,61 @@
+{
+  "summary": "Hunts adults of an animal species (if the server allows hunting), picks up the drops and stores them.",
+  "id": "hunter",
+  "initialState": "hunt",
+  "states": {
+    "hunt": {
+      "action": "hunt",
+      "arguments": {
+        "species": "${species}",
+        "radius": "16"
+      },
+      "onSuccess": "pick",
+      "onFailure": "store"
+    },
+    "pick": {
+      "action": "collect_items",
+      "arguments": {},
+      "onSuccess": "hunt",
+      "onFailure": "hunt"
+    },
+    "store": {
+      "action": "store",
+      "arguments": {
+        "storage": "${storage}",
+        "keep": "${keep}"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "2400"
+      },
+      "onSuccess": "hunt",
+      "onFailure": "hunt"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "species": "cow",
+    "storage": "larder",
+    "keep": "bread"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

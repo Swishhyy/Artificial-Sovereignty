@@ -6,7 +6,7 @@ import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /** Small shared rules for dealing with one player: messages, ledger facts, stance writes and name lookup. */
 public final class PlayerContact {
@@ -27,7 +27,7 @@ public final class PlayerContact {
         state.civic().reputation.record(player.getUUID().toString(), player.getName().getString(), day, kind, detail);
     }
 
-    public static boolean nearKing(ServerPlayer player, Villager king) {
+    public static boolean nearKing(ServerPlayer player, Citizen king) {
         return king != null && king.level() == player.level() && player.distanceToSqr(king) <= NEAR_KING_DISTANCE_SQR && !player.isSpectator();
     }
 

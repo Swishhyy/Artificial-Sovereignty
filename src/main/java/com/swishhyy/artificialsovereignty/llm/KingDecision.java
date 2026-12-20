@@ -8,6 +8,7 @@ import com.google.gson.JsonSyntaxException;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.governance.Government;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -58,8 +59,17 @@ public final class KingDecision {
                 decision.remove(key);
                 ignored.add(key.length() > 40 ? key.substring(0, 40) : key);
             }
+        if (decision.has("identity") && decision.get("identity").isJsonObject()) tidyIdentity(decision.getAsJsonObject("identity"), ignored);
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) DecisionFields.get(entry.getKey()).validate(entry.getValue());
+        // A whole job written into kingBehavior (which names a job) is published as the behavior the King then runs.
+        if (decision.has("kingBehavior") && decision.get("kingBehavior").isJsonObject() && !decision.has("behavior")
+            && decision.getAsJsonObject("kingBehavior").has("id") && decision.getAsJsonObject("kingBehavior").get("id").isJsonPrimitive()) {
+            JsonObject job = decision.remove("kingBehavior").getAsJsonObject();
+            decision.addProperty("kingBehavior", job.get("id").getAsString());
+            decision.add("behavior", job);
+            ignored.add("kingBehavior (job moved to behavior)");
+        }
         if (decision.has("behavior") && decision.get("behavior").isJsonObject()) tidyBehavior(decision, ignored);
         if (!ignored.isEmpty()) decision.add(IGNORED, ignored);
         TEXT_LIMITS.forEach((field, limit) -> {
@@ -171,6 +181,40 @@ public final class KingDecision {
     }
 
     // Small models put states beside "states" and assignAll inside the job; both have one clear meaning, so move them.
+    private static final List<String> OPTIONAL_IDENTITY = List.of("emblem", "citizenNaming", "settlementNames", "banner", "districts", "customs");
+
+    /**
+     * Drops identity details that do not parse, one at a time, so a bad emblem or custom does not sink the
+     * name, colors and the rest of the decision. A bad name or colors still rejects the decision.
+     */
+    private static void tidyIdentity(JsonObject identity, com.google.gson.JsonArray dropped) {
+        if (!identity.has("name") || !identity.has("colors")) return;
+        JsonObject base = new JsonObject();
+        base.add("name", identity.get("name"));
+        base.add("colors", identity.get("colors"));
+        if (!parses(base)) return; // a bad name or colors is the King's to fix
+        for (String key : OPTIONAL_IDENTITY) {
+            if (!identity.has(key)) continue;
+            JsonObject probe = base.deepCopy();
+            probe.add(key, identity.get(key));
+            try {
+                com.swishhyy.artificialsovereignty.identity.KingdomIdentity.parse(probe);
+            } catch (IllegalArgumentException invalid) {
+                identity.remove(key);
+                dropped.add("identity." + key + " (dropped: " + invalid.getMessage() + ")");
+            }
+        }
+    }
+
+    private static boolean parses(JsonObject identity) {
+        try {
+            com.swishhyy.artificialsovereignty.identity.KingdomIdentity.parse(identity);
+            return true;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
     private static void tidyBehavior(JsonObject decision, com.google.gson.JsonArray moved) {
         JsonObject behavior = decision.getAsJsonObject("behavior");
         for (String key : new java.util.ArrayList<>(behavior.keySet())) {
@@ -182,9 +226,9 @@ public final class KingDecision {
                 if (states.has(key)) continue;
                 states.add(key, behavior.remove(key));
                 moved.add("behavior." + key + " (moved into states)");
-            } else if (key.equals("assignAll") && !decision.has("assignAll")) {
-                decision.add("assignAll", behavior.remove(key));
-                moved.add("behavior.assignAll (moved to the top level)");
+            } else if (isField(key) && !key.equals("behavior") && !decision.has(key)) {
+                decision.add(key, behavior.remove(key));
+                moved.add("behavior." + key + " (moved to the top level)");
             }
         }
     }

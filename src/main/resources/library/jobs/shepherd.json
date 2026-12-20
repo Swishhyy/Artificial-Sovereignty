@@ -1,0 +1,67 @@
+{
+  "summary": "Shears sheep with carried shears, collects the wool and stores it.",
+  "id": "shepherd",
+  "initialState": "tool",
+  "states": {
+    "tool": {
+      "action": "select_tool",
+      "arguments": {
+        "block": "white_wool"
+      },
+      "onSuccess": "shear",
+      "onFailure": "rest"
+    },
+    "shear": {
+      "action": "shear",
+      "arguments": {
+        "radius": "16"
+      },
+      "onSuccess": "pick",
+      "onFailure": "store"
+    },
+    "pick": {
+      "action": "collect_items",
+      "arguments": {},
+      "onSuccess": "shear",
+      "onFailure": "shear"
+    },
+    "store": {
+      "action": "store",
+      "arguments": {
+        "storage": "${storage}",
+        "keep": "${keep}"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "2400"
+      },
+      "onSuccess": "tool",
+      "onFailure": "tool"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "storage": "wool_chest",
+    "keep": "bread"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.farming.Livestock;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,17 +21,17 @@ import java.util.UUID;
 public final class LivestockCensus {
     private LivestockCensus() {}
 
-    public static void run(MinecraftServer server, KingdomState kingdom, Villager king) {
-        List<Villager> watchers = new ArrayList<>();
+    public static void run(MinecraftServer server, KingdomState kingdom, Citizen king) {
+        List<Citizen> watchers = new ArrayList<>();
         if (king != null) watchers.add(king);
         for (CitizenState worker : kingdom.workers) {
-            Villager villager = FoodSection.loadedVillager(server, worker.uuid);
+            Citizen villager = FoodSection.loadedVillager(server, worker.uuid);
             if (villager != null && villager.isAlive()) watchers.add(villager);
         }
         if (watchers.isEmpty()) return;
         Set<UUID> counted = new HashSet<>();
         Map<String, FarmingRecord.Herd> herds = new TreeMap<>();
-        for (Villager watcher : watchers)
+        for (Citizen watcher : watchers)
             for (Animal animal : watcher.level().getEntitiesOfClass(Animal.class, watcher.getBoundingBox().inflate(Livestock.MAX_RADIUS),
                     animal -> animal.isAlive() && watcher.hasLineOfSight(animal))) {
                 if (!counted.add(animal.getUUID())) continue;

@@ -118,13 +118,18 @@ class IdentityAppearanceTest {
         assertThrows(IllegalArgumentException.class, () -> new BoundedLru<String, Integer>(0, (k, v) -> {}));
     }
 
-    @Test void nameTagsUseIdentityNameAndKeepPrefixes() {
-        assertEquals("AS King Edmund [king_a] #2", NameTags.king("king_a", null, 2, "Edmund"));
+    @Test void nameTagsUseIdentityNameAndReadPlainly() {
+        assertEquals("King Edmund of king_a", NameTags.king("king_a", null, 2, "Edmund"));
         KingdomIdentity identity = parse(VALID);
-        assertEquals("AS King Edmund [Ashen Vale] #2", NameTags.king("king_a", identity, 2, "Edmund"));
+        assertEquals("King Edmund of Ashen Vale", NameTags.king("king_a", identity, 2, "Edmund"));
+        assertEquals("King Ashen Vale", NameTags.king("king_a", identity, 1, "Ashen Vale"), "no repeated realm when it is his name");
+        assertTrue(NameTags.isKing(NameTags.MARK + NameTags.king("king_a", null, 1, "Edmund")));
+        assertNotEquals(com.swishhyy.artificialsovereignty.identity.Palette.factionDefault("king_1", 0),
+            com.swishhyy.artificialsovereignty.identity.Palette.factionDefault("king_2", 0), "default faction colours differ");
         String uuid = "01234567-89ab-cdef-0123-456789abcdef";
         String generated = com.swishhyy.artificialsovereignty.identity.PersonalNames.generated(uuid);
-        assertEquals("AS Smith " + generated + " [Ashen Vale]", NameTags.citizen("king_a", identity, "Smith", uuid, null));
+        assertEquals(generated + ", Smith of Ashen Vale", NameTags.citizen("king_a", identity, "Smith", uuid, null));
+        assertEquals(generated + " of Ashen Vale", NameTags.citizen("king_a", identity, "Citizen", uuid, null));
         assertFalse(NameTags.citizen("king_a", null, "Citizen", uuid, null).contains("01234567"), "tags show names, not UUIDs");
     }
 }

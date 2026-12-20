@@ -55,6 +55,8 @@ public final class ConditionCatalog {
         add("time_between", rule().range("from", 0, 23999).range("to", 0, 23999)
             .example("{\"condition\":\"time_between\",\"from\":\"12000\",\"to\":\"23999\"}"));
         add("alarm", rule().example("{\"condition\":\"alarm\"}"));
+        add("theft", rule().range("minutes", 1, 60).choice("seen", "true", "false")
+            .example("{\"condition\":\"theft\",\"minutes\":\"5\",\"seen\":\"true\"} (something was taken from your containers; seen: a citizen saw who)"));
         add("tool_durability_below", rule().range("percent", 1, 100).example("{\"condition\":\"tool_durability_below\",\"percent\":\"10\"}"));
         add("dark", rule().range("light", 1, 15).example("{\"condition\":\"dark\",\"light\":\"8\"}"));
         add("block_tag", rule().require("tag").together("x,y,z")

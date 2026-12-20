@@ -2,7 +2,7 @@ package com.swishhyy.artificialsovereignty.world.knowledge;
 
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.crafting.RegistryIds;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -11,7 +11,7 @@ final class KingdomStock {
     private KingdomStock() {}
 
     /** Full item IDs to counts; an unloaded King contributes nothing rather than a guess. */
-    static Map<String, Integer> of(KingdomState kingdom, Villager king) {
+    static Map<String, Integer> of(KingdomState kingdom, Citizen king) {
         Map<String, Integer> stock = new TreeMap<>();
         if (king != null && king.isAlive()) {
             var inventory = king.getInventory();

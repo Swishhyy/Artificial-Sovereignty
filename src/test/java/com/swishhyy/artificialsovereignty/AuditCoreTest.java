@@ -29,6 +29,9 @@ class AuditCoreTest {
         assertEquals(10_000 + ReviewPacing.PULL_IN_DELAY_TICKS, ReviewPacing.afterRoutineOutcome(scheduled, 10_000, lastRequest));
         // Never pushes an earlier scheduled review out.
         assertEquals(1_200, ReviewPacing.afterRoutineOutcome(1_200, 1_100, lastRequest));
+        // Reviews that changed nothing double the spacing, up to sixteen times.
+        assertEquals(lastRequest + 4 * ReviewPacing.ROUTINE_SPACING_TICKS, ReviewPacing.afterRoutineOutcome(100_000, 1_100, lastRequest, 2));
+        assertEquals(lastRequest + 16 * ReviewPacing.ROUTINE_SPACING_TICKS, ReviewPacing.afterRoutineOutcome(100_000, 1_100, lastRequest, 9));
     }
 
     @Test

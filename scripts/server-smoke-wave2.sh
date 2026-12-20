@@ -168,8 +168,8 @@ try:
           "colors": {"primary": "#aa3311", "secondary": "#ffd700"}, "emblem": "oak",
           "settlementNames": {"home": "Old Hearth"}}}, "wave2-identity")
     def renamed():
-        return ("[Ashen Vale] #1" in command("data get entity " + KING + " CustomName")
-                and "[Ashen Vale]" in command("data get entity " + WORKER + " CustomName"))
+        return ("of Ashen Vale" in command("data get entity " + KING + " CustomName")
+                and "of Ashen Vale" in command("data get entity " + WORKER + " CustomName"))
     settle(20, renamed)
     check("identity: King and citizen name tags carry the adopted name", renamed(),
           command("data get entity " + KING + " CustomName") + command("data get entity " + WORKER + " CustomName"))
@@ -235,6 +235,22 @@ try:
     carried = "minecraft:cobblestone=" in command("sovereignty inspect smoke").split("King inventory: ")[1].split("\n")[0]
     check("logistics: haul moved exactly 8 cobblestone between the real chests", src == 12 and dst == 8 and not carried,
           f"src={src} dst={dst} hauler still carries={carried}")
+    # store: take 4 back out of dst by hand, then put them into src with the store primitive.
+    stash = {"id": "stash", "initialState": "take", "states": {
+        "take": {"action": "transfer_items", "arguments": {"item": "cobblestone", "count": "4", "target": "chest", "direction": "take",
+                 "x": str(dx_), "y": str(sy), "z": str(dz_)}, "onSuccess": "put", "onFailure": "STOP", "maxRetries": 3},
+        "put": {"action": "store", "arguments": {"storage": "src", "item": "cobblestone"}, "onSuccess": "STOP", "onFailure": "STOP", "maxRetries": 3}}}
+    serve("stash", {"objective": "wave2-stash", "behavior": stash, "kingBehavior": "stash"}, "wave2-stash")
+    settle(120, lambda: "King behavior: stash state=stopped" in command("sovereignty inspect smoke"), 2)
+    src, dst = chest_count(sx, sy, sz, "cobblestone"), chest_count(dx_, sy, dz_, "cobblestone")
+    check("logistics: store put the carried cobblestone into the named storage", src == 16 and dst == 4, f"src={src} dst={dst}")
+    # A starter library job is adopted by name with the King's values and becomes its own template.
+    before = failures()
+    serve("adopt", {"objective": "wave2-adopt", "adopt": {"hauler": {"as": "smoke_hauler", "from": "src", "to": "dst"}}}, "wave2-adopt")
+    check("library: adopting a starter job is accepted", failures() == before)
+    command("save-all flush")
+    settle(20, lambda: "smoke_hauler" in saved_live().get("smoke", {}).get("templates", {}), 1)
+    check("library: the adopted job is the kingdom's own template", "smoke_hauler" in saved_live().get("smoke", {}).get("templates", {}))
 
     # 5. Players: a contract is posted and visible through the player-facing /kingdom command.
     serve("contract", {"objective": "wave2-contract", "contracts": {"post": [{"id": "smoke_c", "description": "smoke",
@@ -315,7 +331,7 @@ try:
           and mid["government"]["relationships"].get("king:rival") == "hostile", military)
     sites = ((mid.get("construction") or {}).get("storage") or {}).get("sites", {})
     check("logistics: saved storage counts match the real chests", set(sites) == {"src", "dst"}
-          and 12 in sites["src"].get("counts", {}).values() and 8 in sites["dst"].get("counts", {}).values(), sites)
+          and 16 in sites["src"].get("counts", {}).values() and 4 in sites["dst"].get("counts", {}).values(), sites)
     board = ((mid.get("contracts") or {}).get("contracts") or {})
     check("players: saved contract", "smoke_c" in board and "bad_c" not in board and board["smoke_c"].get("completions") == 0, board)
     memory = mid.get("eventMemory") or {}

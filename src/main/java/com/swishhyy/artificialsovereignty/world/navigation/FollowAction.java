@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionRegistry;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Comparator;
 import java.util.Map;
 
@@ -40,7 +40,7 @@ public final class FollowAction implements WorldAction {
         int distance = NavigationArguments.bounded(arguments, "distance", DEFAULT_DISTANCE, MIN_DISTANCE, MAX_DISTANCE);
         int steps = NavigationArguments.bounded(arguments, "steps", DEFAULT_STEPS, MIN_STEPS, MAX_STEPS);
         int radius = escort ? NavigationArguments.bounded(arguments, "radius", DEFAULT_RADIUS, MIN_RADIUS, MAX_RADIUS) : 0;
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         Entity leader = FollowTargets.resolve(context, arguments.get("target"));
         if (leader == null) {
             actor.getNavigation().stop();
@@ -68,7 +68,7 @@ public final class FollowAction implements WorldAction {
 
     /** Nearest permitted, living hostile within radius of the escorted entity that the escort can see. */
     private static LivingEntity threatNear(ActionContext context, Entity leader, int radius) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         return context.level().getEntitiesOfClass(LivingEntity.class, leader.getBoundingBox().inflate(radius),
                 e -> e != actor && e != leader && e.isAlive() && e.distanceTo(leader) <= radius
                     && context.mayAttack().test(e) && actor.hasLineOfSight(e))

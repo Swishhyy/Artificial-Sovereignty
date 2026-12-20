@@ -41,8 +41,7 @@ public final class CitizenSpeech {
     }
 
     public static String king(String kingId, KingdomState state, String playerName, String playerUuid) {
-        return "King " + kingId + " of " + kingdomName(kingId, state) + " (sovereign #" + state.generation + "): speak to me with \"@"
-            + kingId + " <words>\"; petitions with \"@" + kingId + " propose|apply|petition ...\". " + common(kingId, state, playerName, playerUuid);
+        return "Talk to me with \"@" + kingId + " <words>\". " + common(kingId, state, playerName, playerUuid);
     }
 
     private static String common(String kingId, KingdomState state, String playerName, String playerUuid) {
@@ -60,7 +59,7 @@ public final class CitizenSpeech {
             .findFirst().orElse(null);
     }
 
-    private static String kingdomName(String kingId, KingdomState state) {
+    public static String kingdomName(String kingId, KingdomState state) {
         if (state.identity != null && state.identity.name != null) return state.identity.name;
         return state.government.name.isBlank() ? kingId : state.government.name;
     }

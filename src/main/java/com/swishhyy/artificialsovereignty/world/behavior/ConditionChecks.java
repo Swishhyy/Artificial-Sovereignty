@@ -10,7 +10,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import java.util.Map;
 import java.util.Set;
@@ -113,8 +113,8 @@ public final class ConditionChecks {
 
     private static long citizensNearby(ActionContext context, int radius) {
         KingdomState kingdom = context.kingdom();
-        Villager actor = context.actor();
-        return context.level().getEntitiesOfClass(Villager.class, actor.getBoundingBox().inflate(radius),
+        Citizen actor = context.actor();
+        return context.level().getEntitiesOfClass(Citizen.class, actor.getBoundingBox().inflate(radius),
             other -> other != actor && other.isAlive() && (other.getStringUUID().equals(kingdom.kingUuid)
                 || kingdom.workers.stream().anyMatch(worker -> other.getStringUUID().equals(worker.uuid)))).size();
     }

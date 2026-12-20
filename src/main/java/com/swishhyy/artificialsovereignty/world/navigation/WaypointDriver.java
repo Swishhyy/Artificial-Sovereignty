@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.navigation.WaypointPlanner;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Advances a journey by one attempt using short vanilla pathfinding hops inside active chunks. Hops
@@ -25,7 +25,7 @@ final class WaypointDriver {
     private WaypointDriver() {}
 
     static Step advance(ActionContext context, Journey journey) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         ServerLevel level = context.level();
         Point here = Terrain.column(actor.blockPosition());
         Point goal = journey.goal();

@@ -54,9 +54,17 @@ On succession the ledger follows the existing `memory` setting: `reset` clears i
 
 - `query` (required, at most 100 characters) is plain text, never a pattern. It is matched case-insensitively, and every word must appear in the category or summary. `""` matches everything.
 - `category` must match `[a-z0-9_]{1,40}`. `fromDay` and `toDay` are whole simulation days with `fromDay <= toDay`. `limit` ranges from 1 to 20 and defaults to 10.
-- The King's own memory and the last 256 KiB of its own journal are searched. The same event in both is shown once. Results are sorted by day and the newest `limit` are kept. The note says when older journal lines were not searched and how many lines were unreadable.
+- The King's own memory, the permanent daily summaries and the whole detailed journal still on disk are searched, on a background thread. The same event in both is shown once. Results are sorted by day and the newest `limit` are kept. Days older than the detail show as `day_summary` events.
 - Journal lines written before this feature have no `day`. They show as `day ?` and never match a day filter.
 - The answer arrives in the next review, which is pulled forward to at most 200 ticks away. Unknown keys or out-of-range values reject the whole decision with a reason.
+
+## Disk cap and daily summaries
+
+Each kingdom's detailed journal (`world/data/as-events/<king>.jsonl` plus rotated segments) is capped by `memory.json` `detailedMegabytes` (100 MB by default). When a rotation pushes a segment past the cap, its events are folded into `<king>.days.jsonl`: one line per day with the number of events, counts per category and up to 8 notable events (anything above routine importance) kept word for word. Summaries are never trimmed; a day is one or two lines, so even thousands of days add only a few megabytes.
+
+## Standings
+
+The King keeps its own permanent record of players and kingdoms with the `standings` decision field: a status (`enemy`, `rival`, `neutral`, `friend`, `ally`, `trade_partner`, `vassal`, `overlord`, or `forget` to delete), a one-line note, and debts both ways (`owesUs`, `weOwe`: item to count). Players must be ones the kingdom has observed, kingdoms must exist. At most 64 entries; they are shown every review in "your standings", enemies and rivals first, and never expire. Debts are not filled in automatically from fines or contracts; the King records what it chooses.
 
 ## Succession
 
@@ -64,7 +72,7 @@ On succession the ledger follows the existing `memory` setting: `reset` clears i
 
 ## Limits
 
-- Recall cannot reach events older than the last 256 KiB of the journal unless they are still in the long-term log.
+- Detail older than the disk cap survives only as its day's summary: counts and notable events, not routine lines.
 - Two identical events (same day, category and summary) are shown once in recall.
 - The legacy `history` string field is no longer written or shown. Older saves keep their last value until the field is removed.
 - The knowledge ledger and automatic retrieval are bounded by count and characters but not by game relevance: an old answer can survive if it is re-asked.

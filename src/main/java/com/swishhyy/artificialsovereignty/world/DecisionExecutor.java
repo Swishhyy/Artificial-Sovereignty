@@ -19,7 +19,7 @@ import com.swishhyy.artificialsovereignty.world.integrity.KingdomSnapshot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import static com.swishhyy.artificialsovereignty.world.SovereigntyGame.safe;
 
 /** Applies validated strategic output on the server thread. */
@@ -30,6 +30,9 @@ final class DecisionExecutor {
     /** A King repeating the same public line within this many ticks (five minutes) is kept out of chat. */
     private static final long REPEATED_SPEECH_TICKS = 6000;
     private final RepeatGate repeatedSpeech = new RepeatGate(REPEATED_SPEECH_TICKS);
+    /** Least gap between a King's unprompted chat announcements; the rest are kept in the journal only. */
+    private static final long ANNOUNCEMENT_GAP_TICKS = 2400;
+    private final java.util.Map<String, Long> lastAnnouncement = new java.util.HashMap<>();
 
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
@@ -81,6 +84,15 @@ final class DecisionExecutor {
                 var notes = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes();
                 for (var query : response.getAsJsonArray("knowledge")) {
                     String term = query.getAsString();
+                    if (term.startsWith("library:")) {
+                        var library = com.swishhyy.artificialsovereignty.library.StarterLibrary.active();
+                        String id = term.substring("library:".length());
+                        Object design = library.jobs().containsKey(id) ? library.jobs().get(id).machine()
+                            : library.buildings().containsKey(id) ? library.buildings().get(id).blueprint() : null;
+                        notes.add(term, term + "=" + (design == null ? "no such entry; jobs " + library.jobs().keySet()
+                            + ", buildings " + library.buildings().keySet() : GSON.toJson(design)));
+                        continue;
+                    }
                     if (term.startsWith("template:") || term.startsWith("blueprint:")) {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
@@ -169,7 +181,11 @@ final class DecisionExecutor {
                     if (replyTo != null) {
                         replyTo.sendSystemMessage(line);
                         game.interactions.recordReply(settings.id(), replyTo, speech);
-                    } else if (repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) KingdomChat.broadcast(server, line);
+                    } else if (server.getTickCount() - lastAnnouncement.getOrDefault(settings.id(), Long.MIN_VALUE / 2) >= ANNOUNCEMENT_GAP_TICKS
+                        && repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) {
+                        lastAnnouncement.put(settings.id(), (long) server.getTickCount());
+                        KingdomChat.broadcast(server, line);
+                    }
                 }
             });
             Correspondence.acknowledge(state.inbox, sentInbox);
@@ -205,6 +221,14 @@ final class DecisionExecutor {
             String template = response.get("kingBehavior").getAsString();
             if (state.templates.containsKey(template)) state.kingBehavior.assign(template);
             else skipped(server, settings, "kingBehavior", template);
+        } else if (state.workers.isEmpty() && response.has("behavior") && !response.has("assignments") && !response.has("assign")
+            && (state.kingBehavior.template == null || state.kingBehavior.completed)) {
+            // With no citizens and an idle body, a new job assigned to nobody can only be meant for the King itself.
+            String template = response.getAsJsonObject("behavior").get("id").getAsString();
+            if (state.templates.containsKey(template)) {
+                state.kingBehavior.assign(template);
+                game.appendEvent(server, settings.id(), "decision_note", "No citizens yet and your body was idle, so you now run job " + template + " yourself.");
+            }
         }
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
@@ -229,8 +253,8 @@ final class DecisionExecutor {
         if (!response.has("titles") || !response.get("titles").isJsonObject()) return;
         var titles = response.getAsJsonObject("titles");
         for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
-            Villager entity = game.villagerEntity(server, citizen.uuid);
-            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName)));
+            Citizen entity = game.villagerEntity(server, citizen.uuid);
+            if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName));
         }
     }
 

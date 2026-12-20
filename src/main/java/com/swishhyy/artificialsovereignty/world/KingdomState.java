@@ -26,6 +26,11 @@ public final class KingdomState {
     public int generation = 1;
     public int centerX, centerZ;
     public boolean claimEstablished;
+    /** Game time of the last theft from the kingdom's containers (0: none) and the thief's name when a citizen saw it. */
+    public long lastTheftTick;
+    public String lastThief;
+    /** Retaliations per player today and where players were last seen; null until first needed. */
+    public com.swishhyy.artificialsovereignty.governance.RetaliationLog retaliation;
     public boolean successionPending;
     public int startingRecruitRemaining;
     public int startingRecruitAttempts;
@@ -43,6 +48,9 @@ public final class KingdomState {
     public transient long lastIncidentTick = -10000;
     public transient boolean requestPending;
     public transient long lastRequestTick = -10000;
+    /** Population and belongings at the last strategic review, to notice reviews that changed nothing. */
+    public transient String lastProgressSignature;
+    public transient int unchangedReviews;
     public int requests;
     public int failedRequests;
     public long promptCharacters;
@@ -134,6 +142,13 @@ public final class KingdomState {
 
     /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
+    /** The King's own permanent record of friends, enemies and debts; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.memory.Standings standings;
+
+    public com.swishhyy.artificialsovereignty.memory.Standings standings() {
+        if (standings == null) standings = new com.swishhyy.artificialsovereignty.memory.Standings();
+        return standings;
+    }
 
     public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals() {
         if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();

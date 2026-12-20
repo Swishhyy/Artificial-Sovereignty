@@ -1,0 +1,31 @@
+{
+  "summary": "Carries one item from one named storage to another, over and over.",
+  "id": "hauler",
+  "initialState": "haul",
+  "states": {
+    "haul": {
+      "action": "haul",
+      "arguments": {
+        "from": "${from}",
+        "to": "${to}",
+        "item": "${item}",
+        "count": "64"
+      },
+      "onSuccess": "haul",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "haul",
+      "onFailure": "haul"
+    }
+  },
+  "parameters": {
+    "from": "mine_chest",
+    "to": "granary",
+    "item": "cobblestone"
+  }
+}

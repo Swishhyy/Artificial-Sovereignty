@@ -7,7 +7,7 @@ import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.piglin.PiglinAi;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
@@ -28,7 +28,7 @@ public final class BarterPiglinAction implements WorldAction {
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         int radius = GatheringSupport.number(args, "radius", DEFAULT_RADIUS, 1, MAX_RADIUS);
         ItemStack gold = Portals.carried(actor, PiglinAi.BARTERING_ITEM);
         if (gold.isEmpty()) {

@@ -11,7 +11,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -35,21 +35,21 @@ public final class SurvivalReflex {
 
     private SurvivalReflex() {}
 
-    public static void tick(ServerLevel level, Villager villager) {
+    public static void tick(ServerLevel level, Citizen villager) {
         if (villager.tickCount % INTERVAL_TICKS != 0 || !villager.isAlive()) return;
         SurvivalSettings settings = SurvivalSettings.active();
         if (settings.escapeHazards() && villager.getVehicle() == null && inHazard(level, villager)) escape(level, villager);
         if (settings.eatBelowHealth() > 0 && villager.getHealth() < settings.eatBelowHealth() && mealDue(villager)) eat(villager);
     }
 
-    private static boolean inHazard(ServerLevel level, Villager villager) {
+    private static boolean inHazard(ServerLevel level, Citizen villager) {
         if (villager.isInLava()) return true;
         String hazard = Terrain.hazard(level, villager.blockPosition());
         return hazard != null && !hazard.equals(Terrain.UNLOADED);
     }
 
     /** Walks to the nearest loaded, safe standing spot; vanilla pathing decides the route. */
-    private static void escape(ServerLevel level, Villager villager) {
+    private static void escape(ServerLevel level, Citizen villager) {
         BlockPos here = villager.blockPosition();
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
@@ -66,12 +66,12 @@ public final class SurvivalReflex {
     // shortcut: process-wide and unsaved, like HurtMemory; a restart only allows one early meal.
     private static final Map<UUID, Integer> LAST_MEAL = new HashMap<>();
 
-    private static boolean mealDue(Villager villager) {
+    private static boolean mealDue(Citizen villager) {
         Integer last = LAST_MEAL.get(villager.getUUID());
         return last == null || villager.tickCount - last >= EAT_COOLDOWN_TICKS || villager.tickCount < last;
     }
 
-    private static void eat(Villager villager) {
+    private static void eat(Citizen villager) {
         for (Item food : REFLEX_FOODS) {
             var nutrition = food.components().get(DataComponents.FOOD);
             if (nutrition == null || !PhysicalInventory.take(villager.getInventory(), food, 1)) continue;

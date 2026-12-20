@@ -12,7 +12,7 @@ import com.swishhyy.artificialsovereignty.world.observation.ObservationContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +84,7 @@ public final class KnowledgeObservation {
         EquipmentCensus census = new EquipmentCensus();
         if (context.king() != null && context.king().isAlive()) count(context.king(), census);
         for (CitizenState worker : context.kingdom().workers) {
-            Villager villager = loaded(context.server(), worker.uuid);
+            Citizen villager = loaded(context.server(), worker.uuid);
             if (villager == null || !villager.isAlive()) census.unloadedCitizen();
             else count(villager, census);
         }
@@ -95,7 +95,7 @@ public final class KnowledgeObservation {
         return census.render();
     }
 
-    private static void count(Villager villager, EquipmentCensus census) {
+    private static void count(Citizen villager, EquipmentCensus census) {
         var inventory = villager.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             var stack = inventory.getItem(slot);
@@ -107,7 +107,7 @@ public final class KnowledgeObservation {
         }
     }
 
-    private static Villager loaded(MinecraftServer server, String rawUuid) {
+    private static Citizen loaded(MinecraftServer server, String rawUuid) {
         UUID uuid;
         try {
             uuid = UUID.fromString(rawUuid);
@@ -115,7 +115,7 @@ public final class KnowledgeObservation {
             return null;
         }
         for (ServerLevel level : server.getAllLevels())
-            if (level.getEntity(uuid) instanceof Villager villager) return villager;
+            if (level.getEntity(uuid) instanceof Citizen villager) return villager;
         return null;
     }
 }

@@ -10,7 +10,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -81,18 +81,18 @@ final class CivicDaily {
 
     /** Crowns a loaded challenger while the King is loaded too, so both name tags and tags change together. */
     private boolean challenge(MinecraftServer server, String id, KingdomState state, String challenger) {
-        Villager king = world.king(server, state);
-        Villager usurper = world.villager(server, challenger);
+        Citizen king = world.king(server, state);
+        Citizen usurper = world.villager(server, challenger);
         if (king == null || usurper == null || !king.isAlive() || !usurper.isAlive()) return false;
         String deposedUuid = state.kingUuid;
         CitizenState deposed = Usurpation.crown(state, challenger);
         king.removeTag("artificial_sovereignty_king");
         king.addTag("artificial_sovereignty_worker");
-        king.setCustomName(Component.literal(NameTags.citizen(id, state.identity, deposed.title, deposedUuid, deposed.givenName)));
+        king.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(id, state.identity, deposed.title, deposedUuid, deposed.givenName));
         usurper.removeTag("artificial_sovereignty_worker");
         usurper.addTag("artificial_sovereignty_king");
-        usurper.setCustomName(Component.literal(NameTags.king(id, state.identity, state.generation,
-            com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state))));
+        usurper.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(id, state.identity, state.generation,
+            com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state)));
         state.nextReviewTick = server.getTickCount() + 20;
         world.event(server, id, "leadership_challenge", "Rebel leader " + challenger + " overthrew sovereign " + deposedUuid
             + " and rules as sovereign #" + state.generation + "; the former sovereign lives on as a citizen. Devise your own ideals.");

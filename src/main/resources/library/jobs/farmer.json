@@ -1,0 +1,77 @@
+{
+  "summary": "Harvests ripe crops (replanting them), stores the harvest, sleeps at night.",
+  "id": "farmer",
+  "initialState": "find",
+  "states": {
+    "find": {
+      "action": "find_block",
+      "arguments": {
+        "block": "${crop}",
+        "radius": "16",
+        "mature": "true"
+      },
+      "onSuccess": "go",
+      "onFailure": "store"
+    },
+    "go": {
+      "action": "move_to",
+      "arguments": {
+        "target": "block"
+      },
+      "onSuccess": "cut",
+      "onFailure": "find",
+      "maxRetries": 2
+    },
+    "cut": {
+      "action": "harvest",
+      "arguments": {},
+      "onSuccess": "pick",
+      "onFailure": "find"
+    },
+    "pick": {
+      "action": "collect_items",
+      "arguments": {},
+      "onSuccess": "find",
+      "onFailure": "find"
+    },
+    "store": {
+      "action": "store",
+      "arguments": {
+        "storage": "${storage}",
+        "keep": "${keep}"
+      },
+      "onSuccess": "rest",
+      "onFailure": "rest"
+    },
+    "rest": {
+      "action": "wait",
+      "arguments": {
+        "ticks": "1200"
+      },
+      "onSuccess": "find",
+      "onFailure": "find"
+    },
+    "night": {
+      "action": "sleep",
+      "arguments": {},
+      "onSuccess": "night",
+      "onFailure": "night",
+      "cooldownTicks": 1200
+    }
+  },
+  "parameters": {
+    "crop": "wheat",
+    "storage": "granary",
+    "keep": "wheat_seeds,bread"
+  },
+  "interrupts": [
+    {
+      "when": {
+        "condition": "time",
+        "from": "12600",
+        "to": "23400"
+      },
+      "to": "night"
+    }
+  ]
+}

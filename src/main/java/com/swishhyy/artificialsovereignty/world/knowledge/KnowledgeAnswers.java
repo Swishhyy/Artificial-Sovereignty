@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.KingdomState;
 import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 import java.util.Optional;
 
@@ -19,7 +19,7 @@ public final class KnowledgeAnswers {
     private KnowledgeAnswers() {}
 
     /** Empty when {@code term} is not a prefixed query; otherwise the bounded answer or why it failed. */
-    public static Optional<String> answer(MinecraftServer server, KingdomState kingdom, Villager king, String term) {
+    public static Optional<String> answer(MinecraftServer server, KingdomState kingdom, Citizen king, String term) {
         try {
             Optional<KnowledgeQuery> parsed = KnowledgeQuery.parse(term);
             if (parsed.isEmpty()) return Optional.empty();
@@ -32,7 +32,7 @@ public final class KnowledgeAnswers {
     }
 
     /** The answer without recording it, for automatic retrieval. */
-    static String live(MinecraftServer server, KingdomState kingdom, Villager king, KnowledgeQuery query, String term) {
+    static String live(MinecraftServer server, KingdomState kingdom, Citizen king, KnowledgeQuery query, String term) {
         return switch (query.kind()) {
             case RECIPE, USES, TOOL, WORKSTATION -> RecipeKnowledge.answer(server, query, term);
             case REQUIRES -> RecipeKnowledge.plan(server, term, query.subject(), Map.of(), false);

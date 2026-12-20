@@ -25,6 +25,8 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
     private static boolean readyLogged;
 
     @Override public void onInitializeClient() {
+        net.minecraft.client.renderer.entity.EntityRenderers.register(net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER,
+            com.swishhyy.artificialsovereignty.entity.ModEntities.CITIZEN, com.swishhyy.artificialsovereignty.client.render.CitizenRenderer::new);
         ClientPlayNetworking.registerGlobalReceiver(AdminSnapshot.TYPE, (payload, context) -> {
             AdminView view;
             try {

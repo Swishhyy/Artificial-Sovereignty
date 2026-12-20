@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.military.Squad;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /** "rally": walk to the rally point of the citizen's own squad. */
@@ -16,7 +16,7 @@ public final class RallyAction implements WorldAction {
     private static final double MARCH_SPEED = 0.9;
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         Squad squad = squad(context);
         Squad.Rally rally = squad.rally();
         if (rally == null) throw new IllegalArgumentException("your squad has no rally point");

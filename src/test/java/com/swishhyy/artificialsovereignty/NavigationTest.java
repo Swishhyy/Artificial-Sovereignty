@@ -192,4 +192,18 @@ class NavigationTest {
         assertDoesNotThrow(() -> KingDecision.parse("{\"places\":{\"mine\":{\"x\":1,\"y\":12,\"z\":3}}}"));
         assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("{\"places\":{\"mine\":5}}"));
     }
+
+    @Test
+    void nearestPicksTheClosestFreshFeatureOfAKindAndDetail() {
+        var memory = new GeographyMemory();
+        memory.observe(com.swishhyy.artificialsovereignty.navigation.FeatureKind.FOREST, "oak", 300, 64, 0, "minecraft:overworld", 1);
+        memory.observe(com.swishhyy.artificialsovereignty.navigation.FeatureKind.FOREST, "birch", 60, 64, 0, "minecraft:overworld", 1);
+        memory.observe(com.swishhyy.artificialsovereignty.navigation.FeatureKind.ORE, "iron_ore", 500, 20, 0, "minecraft:overworld", 1);
+        assertEquals(60, memory.nearest("forest", "minecraft:overworld", 0, 0, 2).x);
+        assertEquals(300, memory.nearest("forest:oak", "minecraft:overworld", 0, 0, 2).x);
+        assertEquals(500, memory.nearest("ore:iron", "minecraft:overworld", 0, 0, 2).x);
+        assertNull(memory.nearest("forest", "minecraft:the_nether", 0, 0, 2));
+        assertNull(memory.nearest("forest", "minecraft:overworld", 0, 0, 10_000), "stale sightings are not destinations");
+        assertThrows(IllegalArgumentException.class, () -> memory.nearest("danger", "minecraft:overworld", 0, 0, 2));
+    }
 }

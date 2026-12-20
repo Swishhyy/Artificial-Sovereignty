@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.world.governance.CivicWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.Map;
 
 /** The game's view for civic mechanics; each call goes straight to the running game. */
@@ -18,7 +18,7 @@ record CivicBridge(SovereigntyGame game) implements CivicWorld {
         return game.kingdoms();
     }
 
-    @Override public Villager villager(MinecraftServer server, String uuid) {
+    @Override public Citizen villager(MinecraftServer server, String uuid) {
         return game.villagerEntity(server, uuid);
     }
 

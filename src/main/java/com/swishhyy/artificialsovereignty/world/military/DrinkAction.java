@@ -4,7 +4,7 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
@@ -20,7 +20,7 @@ public final class DrinkAction implements WorldAction {
     private static final float FULL_STRENGTH = 1.0f;
 
     @Override public Outcome perform(ActionContext context, Map<String, String> arguments) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         var inventory = actor.getInventory();
         int slot = Potions.find(inventory, Items.POTION, arguments.get("effect"));
         if (slot < 0) {

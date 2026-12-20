@@ -8,7 +8,7 @@ import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.level.levelgen.Heightmap;
 import java.util.HashMap;
 import java.util.Map;
@@ -62,7 +62,7 @@ public final class FeatureScanner {
         memory.forgetMissing(dimension, min.getX(), min.getY(), min.getZ(), max.getX(), max.getY(), max.getZ(),
             feature -> stillPresent(level, feature), day);
         if (caveAir >= CAVE_AIR) nearest.put("cave", new Sighting(FeatureKind.CAVE, FeatureKind.CAVE.label(), caveSpot));
-        for (Villager stranger : level.getEntitiesOfClass(Villager.class, context.actor().getBoundingBox().inflate(SIGHT_RANGE),
+        for (Citizen stranger : level.getEntitiesOfClass(Citizen.class, context.actor().getBoundingBox().inflate(SIGHT_RANGE),
                 v -> v.isAlive() && context.actor().hasLineOfSight(v))) {
             String kingdom = SovereigntyGame.kingdomOf(stranger);
             if (kingdom != null && !kingdom.equals(context.kingId()))

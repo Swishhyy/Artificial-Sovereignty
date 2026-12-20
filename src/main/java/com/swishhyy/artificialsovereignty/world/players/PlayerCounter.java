@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.players.PlayerSettings;
 import com.swishhyy.artificialsovereignty.world.KingdomState;
 import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * Contract deliveries and itemised donations a player asks for in chat. Items leave a player only
@@ -27,7 +27,7 @@ public final class PlayerCounter {
     }
 
     /** {@code king} is the King's entity if it is loaded, within reach and willing to deal with this player, else null. */
-    public static Outcome deliver(PlayerSettings settings, KingdomState kingdom, Villager king, ServerPlayer player, String contractId, long day) {
+    public static Outcome deliver(PlayerSettings settings, KingdomState kingdom, Citizen king, ServerPlayer player, String contractId, long day) {
         if (!settings.allowContracts()) return Outcome.refused("Contracts are disabled on this server.");
         Contract contract = kingdom.contracts == null ? null : kingdom.contracts.open(contractId, day);
         if (contract == null) return Outcome.refused("No open contract " + contractId + ". See /kingdom info for open contracts.");
@@ -54,7 +54,7 @@ public final class PlayerCounter {
     }
 
     /** Moves exactly the named plain items from the player to a nearby King ({@code king} as for deliver). */
-    public static Outcome donate(PlayerSettings settings, Villager king, ServerPlayer player, String arguments) {
+    public static Outcome donate(PlayerSettings settings, Citizen king, ServerPlayer player, String arguments) {
         if (!settings.allowDonations()) return Outcome.refused("Donations are disabled on this server.");
         Exchange gift;
         try {

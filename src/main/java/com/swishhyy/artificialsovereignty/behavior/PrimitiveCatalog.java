@@ -48,7 +48,7 @@ public final class PrimitiveCatalog {
             + "  x/z within 16 and y -8..16, each with optional facing north/south/east/west. Optional rotation=0/90/180/270\n"
             + "  (clockwise) and mirror=none/x/z turn positions and facings. Optional scale=1-3, params=\"name=value,...\" and\n"
             + "  substitute=\"item=item,...\" expand parameterised/composed blueprints. One physical block per step; no creative resources.");
-        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; bread (and server-listed upkeep foods) also ends hunger.");
+        add("eat", "optional item (default bread): eats one carried food, healing by its nutrition; any food that pays upkeep (bread, cooked and raw meat, baked potatoes and others the server lists) also ends hunger.");
         add("sleep", "travel to assigned safe bed.");
         add("attack", "optional target name; nearest permitted hostile you can see within 24 blocks. Approaches and lands one melee\n"
             + "  blow with the held item's real attack damage after its attack-speed cooldown; weapons wear, armor applies.");
@@ -60,7 +60,7 @@ public final class PrimitiveCatalog {
             + "  at_war (optional king: you declared war), relation (king, status=neutral/peaceful/allied/hostile), emergency, has_task.\n"
             + "  Also tool_durability_below (percent 1-100, default 10; true for an empty hand), dark (light 1-15, default 8, at its feet),\n"
             + "  block_tag (tag e.g. minecraft:logs or minecraft:saplings, and position), site_status (site, status active/depleted/abandoned),\n"
-            + "  hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm,\n"
+            + "  hydrated or mature (position), night, time_between (from,to 0-23999 day ticks, 0 = sunrise), alarm, theft (minutes, seen=true),\n"
             + "  hurt_recently (seconds 1-60, default 10: took any damage that recently).");
         add("delegate", "citizen UUID and template ID. Only the King, or an officer of that citizen's department, may delegate;\n"
             + "  delegating straight back to whoever just delegated to you is refused, and each actor may delegate 4 times per minute.");
@@ -69,7 +69,8 @@ public final class PrimitiveCatalog {
         add("set_var", "name plus value (text) or add (integer -1000..1000); the worker's own variables (max 16, 128 chars),\n"
             + "  read as ${name} in arguments (shadowing parameters) or with check_condition condition=var name, equals or at_least.\n"
             + "  scope=department shares it with the department (${dept.name}), scope=kingdom with everyone (${kingdom.name}); 32 each.");
-        add("travel", "x,z, place=<named place>, route=x,z;x,z;... or places=a,b,... (up to 16 stops, 2048 blocks in total, long\n"
+        add("travel", "x,z, place=<named place>, nearest=forest|water|ore[:iron]|farmland|cave|structure|settlement|extraction\n"
+            + "  (the closest such place the kingdom remembers from exploring), route=x,z;x,z;... or places=a,b,... (up to 16 stops, 2048 blocks in total, long\n"
             + "  stretches chained into legs). Walks short hops through already loaded chunks only, detouring around obstacles,\n"
             + "  skipping hops across drops over 3 blocks (cliffs are remembered), opening gates it may edit; rides a mounted horse.\n"
             + "  Ends on the standing spot of the column (Nether: nearest free spot to its height); arrive=exact with x,y,z or\n"
@@ -178,6 +179,14 @@ public final class PrimitiveCatalog {
         add("operate", "x,y,z or remembered position of a lever, button, trapdoor, fence gate or door; operation=toggle,\n"
             + "  on, off or press (buttons). Hand-operated components only (not iron doors/trapdoors). Needs edit rights there.");
         add("repair_project", "project ID of a completed project; re-places blocks that were removed, like build_project.");
+        add("hunt_player", "player=Name. Closes in on a player you can see (48 blocks) or walks to where your people last saw them\n"
+            + "  (past 10 min, within 64 blocks); succeeds within 2.5 blocks. Only if the server allows it and the player may be harmed.");
+        add("harm_pet", "player=Name, radius 1-16. Strikes the nearest visible tamed animal that online player owns until it dies.");
+        add("entomb", "player=Name, item=<carried block>. Walls in a visible player within 6 blocks (sides and above) with your blocks.");
+        add("seize_from_container", "player=Name (online), x,y,z or remembered container, optional item, count 1-64. Takes their goods.\n"
+            + "  Retaliations (harm_pet, entomb, seize) are each switchable by the server and limited per player per day.");
+        add("store", "storage=<registered storage>, optional item=ID (only that), optional keep=ID,ID (kept back). Walks there and puts\n"
+            + "  carried items in: everything except tools, weapons and armor unless item is given. Stores what fits; fails when full.");
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64, optional route=<name>. Walks to the source, takes\n"
             + "  the items (reserved against other workers), carries them to the target (following the route first when the target is\n"
             + "  over 64 blocks away) and deposits. Fails if the target is full. Treasury storage obeys department budgets.");

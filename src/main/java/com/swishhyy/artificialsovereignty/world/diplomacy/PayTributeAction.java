@@ -12,7 +12,7 @@ import com.swishhyy.artificialsovereignty.world.players.InventoryExchange;
 import com.swishhyy.artificialsovereignty.world.players.KingdomHost;
 import com.swishhyy.artificialsovereignty.world.players.PlayerInteractions;
 import java.util.Map;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 
 /**
  * "pay_tribute": a citizen carrying this period's owed items, standing beside the recipient King,
@@ -42,8 +42,8 @@ public final class PayTributeAction implements WorldAction {
             return Outcome.SUCCESS;
         }
         KingdomState recipient = host.standing(owed.recipient());
-        Villager king = recipient == null ? null : host.king(context.server(), recipient);
-        Villager actor = context.actor();
+        Citizen king = recipient == null ? null : host.king(context.server(), recipient);
+        Citizen actor = context.actor();
         if (king == null || king.level() != actor.level() || actor.distanceToSqr(king) > Embassies.PRESENCE_DISTANCE_SQR) {
             context.report().accept("pay_tribute: stand beside King " + owed.recipient() + " (move_to target=king:" + owed.recipient() + ")");
             return Outcome.FAILURE;

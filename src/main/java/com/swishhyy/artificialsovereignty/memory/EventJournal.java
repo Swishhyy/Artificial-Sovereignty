@@ -15,18 +15,21 @@ import java.util.List;
 
 /**
  * Append-only human-readable event history. Stored in the current world data directory. A journal
- * that reaches {@link #ROTATE_BYTES} is renamed to {@code <king>.1.jsonl} (older segments shift up,
- * the oldest beyond {@link #KEPT_SEGMENTS} is deleted), so disk use stays bounded.
+ * that reaches {@link #ROTATE_BYTES} is renamed to {@code <king>.1.jsonl} and older segments shift up. Segments
+ * past the kingdom's detailed-memory cap ({@link MemorySettings}) are folded into permanent
+ * {@link DailySummaries} and deleted, so disk use stays bounded and old days are still remembered in brief.
  */
 public final class EventJournal {
     /** Subdirectory of the world's data directory holding one journal per King. */
     public static final String DIRECTORY = "as-events";
     static final long ROTATE_BYTES = 4L * 1024 * 1024;
-    static final int KEPT_SEGMENTS = 3;
+    /** Highest segment index looked for when shifting, far above any configured cap. */
+    private static final int MAX_SEGMENT_SCAN = 10_000;
     private static final Gson GSON = new Gson();
     private final Path logFile;
     private final String kingId;
     private final long rotateBytes;
+    private final int keptSegments;
 
     /** {@code day} is null in lines written before journals recorded the simulation day. */
     public record Event(String timestamp, String kingId, Long day, String category, String summary) {}
@@ -35,16 +38,17 @@ public final class EventJournal {
     public record Tail(List<Event> events, int unreadable, boolean truncated) {}
 
     public EventJournal(Path directory, String kingId) {
-        this(directory, kingId, ROTATE_BYTES);
+        this(directory, kingId, ROTATE_BYTES, MemorySettings.active().detailedBytes());
     }
 
-    /** A journal rotated at {@code rotateBytes}; the public constructor uses {@link #ROTATE_BYTES}. */
-    public EventJournal(Path directory, String kingId, long rotateBytes) {
+    /** A journal rotated at {@code rotateBytes} that keeps about {@code detailedBytes} of detailed events. */
+    public EventJournal(Path directory, String kingId, long rotateBytes, long detailedBytes) {
         if (kingId == null || !kingId.matches("[a-zA-Z0-9_-]{1,40}")) {
             throw new IllegalArgumentException("Unsafe king ID");
         }
         this.kingId = kingId;
         this.rotateBytes = rotateBytes;
+        keptSegments = (int) Math.max(1, Math.min(MAX_SEGMENT_SCAN - 1, detailedBytes / rotateBytes - 1));
         logFile = directory.resolve(kingId + ".jsonl");
     }
 
@@ -65,10 +69,60 @@ public final class EventJournal {
     }
 
     private void rotate() throws IOException {
-        Files.deleteIfExists(segment(KEPT_SEGMENTS));
-        for (int index = KEPT_SEGMENTS - 1; index >= 1; index--)
-            if (Files.exists(segment(index))) Files.move(segment(index), segment(index + 1));
+        int highest = highestSegment();
+        for (int index = highest; index >= 1; index--) Files.move(segment(index), segment(index + 1));
         Files.move(logFile, segment(1));
+        // Oldest first, so daily summaries stay in day order. A lowered cap trims several at once.
+        for (int index = highest + 1; index > keptSegments; index--) {
+            DailySummaries.fold(segment(index), DailySummaries.file(logFile));
+            Files.delete(segment(index));
+        }
+    }
+
+    private int highestSegment() {
+        int highest = 0;
+        while (highest < MAX_SEGMENT_SCAN && Files.exists(segment(highest + 1))) highest++;
+        return highest;
+    }
+
+    /**
+     * Searches the whole history for a recall: daily summaries of folded days, then every detailed segment and the
+     * current file, streamed line by line, keeping the newest {@code query.limit()} matches. Events written before
+     * {@code floor} (a successor's memory reset) are skipped, and so are all daily summaries when there is a floor.
+     * Reads up to the detailed-memory cap from disk, so call it off the server thread.
+     */
+    public synchronized Tail search(RecallQuery query, Instant floor) throws IOException {
+        java.util.ArrayDeque<Event> newest = new java.util.ArrayDeque<>();
+        int unreadable = 0;
+        if (floor == null) for (DailySummaries.Day day : DailySummaries.read(DailySummaries.file(logFile)))
+            keep(newest, query, new Event(Instant.EPOCH.toString(), kingId, day.day(), "day_summary",
+                KingdomMemory.truncate(day.text(), KingdomMemory.MAX_SUMMARY)));
+        List<Path> files = new ArrayList<>();
+        for (int index = highestSegment(); index >= 1; index--) files.add(segment(index));
+        if (Files.exists(logFile)) files.add(logFile);
+        for (Path file : files) {
+            try (java.io.BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                for (String line; (line = reader.readLine()) != null; ) {
+                    if (line.isBlank()) continue;
+                    Event event = DailySummaries.parse(line);
+                    if (event == null) unreadable++;
+                    else if (floor == null || event.timestamp() != null && !event.timestamp().isEmpty()
+                        && Instant.parse(event.timestamp()).compareTo(floor) >= 0) keep(newest, query, event);
+                }
+            } catch (java.nio.file.NoSuchFileException rotatedAway) {
+                // Folded into the daily summaries while this search ran.
+            } catch (java.time.format.DateTimeParseException badTime) {
+                unreadable++;
+            }
+        }
+        return new Tail(new ArrayList<>(newest), unreadable, false);
+    }
+
+    private static void keep(java.util.ArrayDeque<Event> newest, RecallQuery query, Event event) {
+        MemoryEvent candidate = new MemoryEvent(event.day() == null ? MemoryEvent.UNKNOWN_DAY : event.day(), event.category(), event.summary());
+        if (!query.matches(candidate)) return;
+        newest.addLast(event);
+        if (newest.size() > query.limit()) newest.removeFirst();
     }
 
     /** Rotated segment {@code index}, 1 being the newest; king IDs cannot contain dots, so names never collide. */
@@ -77,10 +131,7 @@ public final class EventJournal {
     }
 
     /**
-     * Reads at most {@code maxBytes} from the end of the journal, never the whole file. When the
-     * current file is shorter (it was just rotated), the rest is read from the newest rotated segment.
-     */
-    /** Reads at most {@code maxBytes} from the end of the journal, never the whole file. */
+     * Reads at most {@code maxBytes} from the end of the journal, never the whole file. */
     public synchronized Tail tail(int maxBytes) throws IOException {
         long currentSize = Files.exists(logFile) ? Files.size(logFile) : 0;
         String text = currentSize > 0 ? read(logFile, maxBytes) : "";

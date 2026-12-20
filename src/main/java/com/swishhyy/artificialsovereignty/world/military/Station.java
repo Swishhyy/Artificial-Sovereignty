@@ -5,7 +5,7 @@ import com.swishhyy.artificialsovereignty.military.Formation;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -35,7 +35,7 @@ final class Station {
     }
 
     static Outcome hold(ActionContext context, BlockPos spot, Vec3 watched, int radius, int watch, String what) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         LivingEntity target = Engagement.nearestTarget(context, watched, radius, null);
         if (target != null) {
             Engagement.engage(context, target);

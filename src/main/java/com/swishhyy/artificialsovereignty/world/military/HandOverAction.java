@@ -6,7 +6,7 @@ import com.swishhyy.artificialsovereignty.world.action.WorldAction;
 import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import java.util.Map;
@@ -27,12 +27,12 @@ public final class HandOverAction implements WorldAction {
         Item item = GatheringSupport.item(arguments.get("item"));
         int count = GatheringSupport.number(arguments, "count", 1, 1, MAX_COUNT);
         String to = arguments.get("to");
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (to == null || context.kingdom().workers.stream().noneMatch(worker -> to.equals(worker.uuid)) && !to.equals(context.kingdom().kingUuid))
             throw new IllegalArgumentException("to must be the UUID of a citizen of your kingdom");
         if (to.equals(context.citizen().uuid)) throw new IllegalArgumentException("a citizen cannot hand items to itself");
         Entity found = context.level().getEntity(UUID.fromString(to));
-        if (!(found instanceof Villager recipient) || !recipient.isAlive() || actor.distanceTo(recipient) > MAX_WALK) {
+        if (!(found instanceof Citizen recipient) || !recipient.isAlive() || actor.distanceTo(recipient) > MAX_WALK) {
             context.report().accept(Engagement.shortId(context.citizen().uuid) + " cannot find " + Engagement.shortId(to) + " to hand over " + arguments.get("item"));
             return Outcome.FAILURE;
         }

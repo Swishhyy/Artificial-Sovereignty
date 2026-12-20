@@ -7,7 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.EntityBlock;
@@ -51,7 +51,7 @@ final class TemporaryBlocks {
     }
 
     /** Places one block from inventory and remembers it; returns why not, or null on success. */
-    static String place(ServerLevel level, Villager actor, Predicate<BlockPos> mayEdit, NavigationRecord record, BlockItem item, BlockPos pos) {
+    static String place(ServerLevel level, Citizen actor, Predicate<BlockPos> mayEdit, NavigationRecord record, BlockItem item, BlockPos pos) {
         String name = BuiltInRegistries.ITEM.getKey(item).getPath();
         if (!NavigationSettings.active().allowBuilding()) return "navigation building is disabled on this server";
         if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !mayEdit.test(pos)) return "cannot build at " + pos.toShortString() + " (unloaded, outside the claim or protected)";

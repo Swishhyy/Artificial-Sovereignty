@@ -11,7 +11,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -55,7 +55,7 @@ public final class Engagement {
 
     /** Nearest permitted, living, visible entity within {@code radius} of {@code center} and in sight of the actor. */
     static LivingEntity nearestTarget(ActionContext context, Vec3 center, double radius, String name) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         return context.level().getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(radius),
                 entity -> entity != actor && entity.isAlive() && entity.distanceToSqr(center) <= radius * radius && !Captivity.isPrisoner(entity)
                     && actor.distanceTo(entity) <= SIGHT_RANGE && (name == null || name.equals(entity.getName().getString()))
@@ -65,7 +65,7 @@ public final class Engagement {
 
     /** Shoots when holding a loaded ranged weapon at a distance, otherwise fights in melee. */
     static Outcome engage(ActionContext context, LivingEntity target) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         if (isRanged(actor.getMainHandItem()) && arrowSlot(actor) >= 0 && actor.distanceTo(target) > POINT_BLANK)
             return shoot(context, target);
         return strike(context, target);
@@ -77,7 +77,7 @@ public final class Engagement {
      * closing in and between blows, and lowered to strike.
      */
     public static Outcome strike(ActionContext context, LivingEntity target) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         ServerLevel level = context.level();
         ItemStack weapon = actor.getMainHandItem();
         AttackRange range = weapon.get(DataComponents.ATTACK_RANGE);
@@ -123,7 +123,7 @@ public final class Engagement {
      * Refuses while anyone it may not attack stands in the line of fire.
      */
     static Outcome shoot(ActionContext context, LivingEntity target) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         ServerLevel level = context.level();
         ItemStack weapon = actor.getMainHandItem();
         if (!isRanged(weapon)) throw new IllegalArgumentException("shoot needs a bow or crossbow in hand");
@@ -167,12 +167,12 @@ public final class Engagement {
     }
 
     /** Raises a held offhand shield (any item with vanilla blocks_attacks) so vanilla blocking applies. */
-    static void raiseShield(Villager actor) {
+    static void raiseShield(Citizen actor) {
         if (!actor.isUsingItem() && actor.getOffhandItem().has(DataComponents.BLOCKS_ATTACKS)) actor.startUsingItem(InteractionHand.OFF_HAND);
     }
 
     /** Lowers a raised shield; called before striking or drawing and when a fight is over. */
-    static void lowerShield(Villager actor) {
+    static void lowerShield(Citizen actor) {
         if (actor.isUsingItem() && actor.getUsedItemHand() == InteractionHand.OFF_HAND) actor.stopUsingItem();
     }
 
@@ -180,7 +180,7 @@ public final class Engagement {
         return stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem;
     }
 
-    static int arrowSlot(Villager actor) {
+    static int arrowSlot(Citizen actor) {
         var inventory = actor.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++)
             if (inventory.getItem(slot).getItem() instanceof ArrowItem) return slot;
@@ -207,7 +207,7 @@ public final class Engagement {
 
     /** A living entity the kingdom may not attack whose body crosses the straight line to the target. */
     private static LivingEntity bystander(ActionContext context, LivingEntity target) {
-        Villager actor = context.actor();
+        Citizen actor = context.actor();
         Vec3 from = actor.getEyePosition();
         Vec3 to = target.getBoundingBox().getCenter();
         return context.level().getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(1),

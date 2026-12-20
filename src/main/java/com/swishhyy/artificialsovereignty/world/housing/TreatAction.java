@@ -9,7 +9,7 @@ import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,7 +33,7 @@ public final class TreatAction implements WorldAction {
         Item remedy = GatheringSupport.item(args.get("item"));
         if (!new ItemStack(remedy).has(DataComponents.CONSUMABLE))
             throw new IllegalArgumentException("treat item must be something that can be eaten or drunk");
-        Villager patient = patient(context, args);
+        Citizen patient = patient(context, args);
         if (patient == null) return Outcome.FAILURE;
         SimpleContainer inventory = context.actor().getInventory();
         int slot = -1;
@@ -59,7 +59,7 @@ public final class TreatAction implements WorldAction {
     }
 
     /** The named or nearest injured loaded member of the actor's own kingdom, in reach of the actor's level. */
-    private static Villager patient(ActionContext context, Map<String, String> args) {
+    private static Citizen patient(ActionContext context, Map<String, String> args) {
         Set<String> members = new java.util.HashSet<>();
         if (context.kingdom().kingUuid != null) members.add(context.kingdom().kingUuid);
         context.kingdom().workers.forEach(worker -> members.add(worker.uuid));
@@ -67,7 +67,7 @@ public final class TreatAction implements WorldAction {
         if (named != null && !members.contains(named)) throw new IllegalArgumentException("treat citizen must be a member of your kingdom");
         int radius = GatheringSupport.number(args, "radius", DEFAULT_RADIUS, 1, MAX_RADIUS);
         var actor = context.actor();
-        return context.level().getEntitiesOfClass(Villager.class, actor.getBoundingBox().inflate(radius),
+        return context.level().getEntitiesOfClass(Citizen.class, actor.getBoundingBox().inflate(radius),
                 villager -> villager.isAlive() && villager.getHealth() < villager.getMaxHealth()
                     && (named == null ? members.contains(villager.getStringUUID()) : named.equals(villager.getStringUUID())))
             .stream().min(Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);

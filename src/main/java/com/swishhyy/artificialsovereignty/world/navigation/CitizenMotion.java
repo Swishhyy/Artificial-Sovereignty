@@ -3,7 +3,7 @@ package com.swishhyy.artificialsovereignty.world.navigation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -38,14 +38,14 @@ public final class CitizenMotion {
     private CitizenMotion() {}
 
     /** Called whenever a primitive step runs, with the kingdom's live edit rule for this citizen. */
-    public static void authorize(Villager villager, Predicate<BlockPos> mayEdit, long tick) {
+    public static void authorize(Citizen villager, Predicate<BlockPos> mayEdit, long tick) {
         Body body = BODIES.computeIfAbsent(villager.getUUID(), ignored -> new Body());
         body.mayEdit = mayEdit;
         body.authorizedTick = tick;
     }
 
     /** Runs every tick for a managed villager, before vanilla applies its move, look and jump controls. */
-    public static void tick(ServerLevel level, Villager villager) {
+    public static void tick(ServerLevel level, Citizen villager) {
         if (villager.getVehicle() == null && (villager.isInLava() || villager.isInWater()
             && villager.getFluidHeight(FluidTags.WATER) > villager.getFluidJumpThreshold())
             && villager.getRandom().nextFloat() < FLOAT_CHANCE) villager.getJumpControl().jump();
@@ -63,27 +63,27 @@ public final class CitizenMotion {
     }
 
     /** Installs a task, replacing any other. The caller polls it with {@link #task}. */
-    static void start(Villager villager, MotionTask task) {
+    static void start(Citizen villager, MotionTask task) {
         Body body = BODIES.computeIfAbsent(villager.getUUID(), ignored -> new Body());
         body.task = task;
         body.taskPolledTick = villager.level().getServer().getTickCount();
     }
 
     /** The running task if it is of the given type, refreshing its lease; null otherwise. */
-    static <T extends MotionTask> T task(Villager villager, Class<T> type) {
+    static <T extends MotionTask> T task(Citizen villager, Class<T> type) {
         Body body = BODIES.get(villager.getUUID());
         if (body == null || !type.isInstance(body.task)) return null;
         body.taskPolledTick = villager.level().getServer().getTickCount();
         return type.cast(body.task);
     }
 
-    static void stop(Villager villager) {
+    static void stop(Citizen villager) {
         Body body = BODIES.get(villager.getUUID());
         if (body != null) body.task = null;
     }
 
     /** Opens a closed fence gate beside the villager toward its goal; vanilla never paths through closed gates. */
-    static boolean openGateToward(ServerLevel level, Villager villager, BlockPos goal) {
+    static boolean openGateToward(ServerLevel level, Citizen villager, BlockPos goal) {
         Body body = BODIES.get(villager.getUUID());
         return body != null && Passage.openGateToward(level, villager, goal, body.mayEdit, body.opened);
     }

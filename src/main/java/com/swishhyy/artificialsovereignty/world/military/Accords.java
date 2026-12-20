@@ -14,7 +14,7 @@ import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.succession.Realignment;
 import com.swishhyy.artificialsovereignty.world.succession.Realm;
 import com.swishhyy.artificialsovereignty.world.succession.Secession;
-import net.minecraft.world.entity.npc.villager.Villager;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -169,7 +169,7 @@ final class Accords {
         Realignment.merge(absorber, absorberId, absorbed, absorbedId);
         realm.reindex();
         for (String uuid : moving) {
-            Villager loaded = realm.loaded(context.server(), uuid);
+            Citizen loaded = realm.loaded(context.server(), uuid);
             if (loaded != null) Secession.retag(loaded, absorbedId, absorberId, false);
         }
         context.events().append(absorberId, "succession", absorbedId + " merged into your realm; its former King " + formerKing + " is now your citizen");
