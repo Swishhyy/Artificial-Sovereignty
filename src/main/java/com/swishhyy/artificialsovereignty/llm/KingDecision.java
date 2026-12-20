@@ -287,7 +287,10 @@ public final class KingDecision {
             fixed.add("secondary", colors.getAsJsonArray().get(1));
         } else if (colors.isJsonObject()) {
             fixed = colors.getAsJsonObject().deepCopy();
-        } else return;
+        } else {
+            dropColors(identity, notes);
+            return;
+        }
         boolean changed = colors.isJsonArray();
         for (String key : List.of("primary", "secondary")) {
             JsonElement value = fixed.get(key);
@@ -298,10 +301,23 @@ public final class KingDecision {
                 changed = true;
             }
         }
+        for (String key : List.of("primary", "secondary")) {
+            JsonElement value = fixed.get(key);
+            // A colour the game cannot read (say "gold") costs the colours, not the whole decision.
+            if (value != null && !(value.isJsonPrimitive() && value.getAsString().matches("#[0-9A-Fa-f]{6}"))) {
+                dropColors(identity, notes);
+                return;
+            }
+        }
         if (changed) {
             identity.add("colors", fixed);
             notes.add("identity.colors (read as " + fixed + ")");
         }
+    }
+
+    private static void dropColors(JsonObject identity, com.google.gson.JsonArray notes) {
+        identity.remove("colors");
+        notes.add("identity.colors (dropped: use {\"primary\":\"#RRGGBB\",\"secondary\":\"#RRGGBB\"} or dye names such as red)");
     }
 
     private static boolean parses(JsonObject identity) {
