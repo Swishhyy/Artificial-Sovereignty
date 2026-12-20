@@ -27,7 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Draws managed villagers with kingdom appearance from the server's appearance data, falling back to the
- * "AS " name prefix until that data arrives. Ordinary vanilla villagers are unchanged.
+ * name tag's flag mark until that data arrives. Ordinary vanilla villagers are unchanged.
  */
 @Mixin(VillagerRenderer.class)
 public abstract class VillagerRendererMixin {
@@ -49,8 +49,8 @@ public abstract class VillagerRendererMixin {
         if (entry != null) return CitizenAppearance.Skin.of(entity.getUUID(), entry.role().armed(armed), entry.primary(), entry.secondary(),
             AppearanceBook.outfit(entity.getUUID()), sovereignty$armor(entity));
         String name = entity.getCustomName() == null ? "" : entity.getCustomName().getString();
-        if (!name.startsWith("AS ")) return null;
-        AppearanceRole role = name.startsWith("AS King ") ? AppearanceRole.ROYAL : AppearanceRole.COMMONER.armed(armed);
+        if (!name.startsWith(com.swishhyy.artificialsovereignty.identity.NameTags.MARK)) return null;
+        AppearanceRole role = com.swishhyy.artificialsovereignty.identity.NameTags.isKing(name) ? AppearanceRole.ROYAL : AppearanceRole.COMMONER.armed(armed);
         return CitizenAppearance.Skin.of(entity.getUUID(), role, Palette.NO_COLOR, Palette.NO_COLOR, Outfit.PLAIN, sovereignty$armor(entity));
     }
 

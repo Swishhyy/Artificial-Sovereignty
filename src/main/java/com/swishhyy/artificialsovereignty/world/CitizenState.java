@@ -26,6 +26,10 @@ public final class CitizenState {
     public transient int actionTicks;
     public transient String currentAction;
     public transient long lastObservation;
+    /** The last observation journaled, so an unchanged one is not written again. */
+    public transient String lastObservationText;
+    /** What the running action last reported, attached to its failure event as the reason. */
+    public transient String lastReport;
     public transient long lastOutcomeTick = -10000;
     /** Per-assignment template parameter values; null when the template defaults apply. */
     public Map<String, String> arguments;

@@ -97,9 +97,9 @@ public final class AppearanceSync {
             KingdomState state = entry.getValue();
             if (state.collapsed) continue;
             KingdomIdentity identity = state.identity;
-            int primary = identity == null ? Palette.NO_COLOR : identity.primaryRgb();
-            int secondary = identity == null ? Palette.NO_COLOR : identity.secondaryRgb();
             String kingId = entry.getKey();
+            int primary = TagText.primary(kingId, identity);
+            int secondary = TagText.secondary(kingId, identity);
             if (state.kingUuid != null && !state.successionPending)
                 looks.put(UUID.fromString(state.kingUuid), new Look(kingId, AppearanceRole.ROYAL, primary, secondary,
                     NameTags.king(kingId, identity, state.generation, KingNames.of(state)), Outfit.PLAIN));

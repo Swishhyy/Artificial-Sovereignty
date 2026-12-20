@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,10 @@ public final class FellTreeAction implements WorldAction {
     private static final int DEFAULT_SEARCH_RADIUS = 8;
     private static final int MAX_SEARCH_RADIUS = 16;
     private static final int SEARCH_HEIGHT = 4;
+    /** Nearby logs considered per attempt, nearest first. */
+    private static final int MAX_CANDIDATES = 96;
+    /** Distinct trees or fallen logs tried per attempt before giving up. */
+    private static final int MAX_TREES_TRIED = 6;
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
@@ -57,11 +62,31 @@ public final class FellTreeAction implements WorldAction {
     }
 
     private FellingPlan plan(ActionContext context, Map<String, String> args) {
-        ServerLevel level = context.level();
         String site = args.get("site");
         if (site != null) SiteWork.check(context, site);
-        BlockPos start = startLog(context, args);
-        if (start == null || !GatheringSupport.loaded(level, start) || !level.getBlockState(start).is(BlockTags.LOGS)) {
+        BlockPos chosen = chosenLog(context, args);
+        if (chosen != null) return planAt(context, args, chosen, site);
+        // No log named: try the nearest logs in turn, so a fallen log or a log in someone else's claim
+        // beside a real tree does not fail the action every time.
+        int radius = GatheringSupport.number(args, "radius", DEFAULT_SEARCH_RADIUS, 1, MAX_SEARCH_RADIUS);
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        int tried = 0;
+        for (BlockPos candidate : nearbyLogs(context, radius)) {
+            // Logs touching one already seen belong to the same tree or fallen log, which fails the same way.
+            boolean sameTree = BlockPos.betweenClosedStream(candidate.offset(-1, -1, -1), candidate.offset(1, 1, 1)).anyMatch(seen::contains);
+            seen.add(candidate);
+            if (sameTree) continue;
+            FellingPlan plan = planAt(context, args, candidate, site);
+            if (plan != null) return plan;
+            if (++tried >= MAX_TREES_TRIED) break;
+        }
+        context.report().accept("fell_tree found no tree it may fell within " + radius + " blocks (fallen logs and logs without natural leaves are skipped); move closer to a standing tree or raise radius up to " + MAX_SEARCH_RADIUS + ".");
+        return null;
+    }
+
+    private FellingPlan planAt(ActionContext context, Map<String, String> args, BlockPos start, String site) {
+        ServerLevel level = context.level();
+        if (!GatheringSupport.loaded(level, start) || !level.getBlockState(start).is(BlockTags.LOGS)) {
             context.report().accept("fell_tree found no log to fell.");
             return null;
         }
@@ -147,31 +172,27 @@ public final class FellTreeAction implements WorldAction {
     }
 
     /** Explicit x,y,z must be a log; otherwise the remembered block if it is a log, else the nearest log. */
-    private static BlockPos startLog(ActionContext context, Map<String, String> args) {
+    /** An explicit x,y,z, or a remembered position holding a log; null to search nearby. */
+    private static BlockPos chosenLog(ActionContext context, Map<String, String> args) {
         boolean explicit = args.containsKey("x") && args.containsKey("y") && args.containsKey("z");
         if (explicit || context.citizen().targetBlock != null) {
             BlockPos candidate = GatheringSupport.position(context, args);
             if (explicit || (GatheringSupport.loaded(context.level(), candidate)
                 && context.level().getBlockState(candidate).is(BlockTags.LOGS))) return candidate;
         }
-        return nearestLog(context, GatheringSupport.number(args, "radius", DEFAULT_SEARCH_RADIUS, 1, MAX_SEARCH_RADIUS));
+        return null;
     }
 
-    private static BlockPos nearestLog(ActionContext context, int radius) {
+    /** Logs within the search box, nearest first, at most {@link #MAX_CANDIDATES}. */
+    private static List<BlockPos> nearbyLogs(ActionContext context, int radius) {
         ServerLevel level = context.level();
         BlockPos center = context.actor().blockPosition();
-        BlockPos closest = null;
-        double best = Double.MAX_VALUE;
+        List<BlockPos> logs = new ArrayList<>();
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -SEARCH_HEIGHT, -radius),
-                center.offset(radius, SEARCH_HEIGHT, radius))) {
-            if (!GatheringSupport.loaded(level, probe) || !level.getBlockState(probe).is(BlockTags.LOGS)) continue;
-            double distance = context.actor().distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
-            if (distance < best) {
-                best = distance;
-                closest = probe.immutable();
-            }
-        }
-        return closest;
+                center.offset(radius, SEARCH_HEIGHT, radius)))
+            if (GatheringSupport.loaded(level, probe) && level.getBlockState(probe).is(BlockTags.LOGS)) logs.add(probe.immutable());
+        logs.sort(java.util.Comparator.comparingDouble(pos -> context.actor().distanceToSqr(pos.getX(), pos.getY(), pos.getZ())));
+        return logs.size() > MAX_CANDIDATES ? logs.subList(0, MAX_CANDIDATES) : logs;
     }
 
     private static boolean isLog(ServerLevel level, BlockPos pos, Block log) {

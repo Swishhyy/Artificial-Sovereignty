@@ -32,10 +32,11 @@ public final class CitizenAppearance {
     // shortcut: fixed at the appearance book's size (about 16 MB of 64x64 RGBA); make it adaptive if more than ~1000 managed villagers are ever in view.
     private static final int CACHE_LIMIT = AppearanceBook.ENTRY_LIMIT;
     /** How strongly the kingdom's primary color pulls each citizen's own cloth color. */
-    private static final double KINGDOM_WEIGHT = 0.65;
+    private static final double KINGDOM_WEIGHT = 0.85;
     private static final int OPAQUE = 0xff000000;
     private static final int GOLD = 0xffd9a93a;
-    private static final int RUBY = 0xffa3243b;
+    private static final int GOLD_SHADOW = 0xff9c7420;
+    private static final int TRANSPARENT = 0;
     private static final int STEEL = 0xff8d949c;
     private static final int LEATHER = 0xff4a3426;
     private static final int STRAW = 0xffd8c06a;
@@ -118,12 +119,15 @@ public final class CitizenAppearance {
         rect(image, 0, 54, 64, 64, 0xff42372e, random);
         rect(image, 8, 12, 10, 14, 0xfff3e5ce, random);
         rect(image, 14, 12, 16, 14, 0xfff3e5ce, random);
-        image.setRGB(9, 13, 0xff40554d);
-        image.setRGB(14, 13, 0xff40554d);
+        // Eyes in the kingdom's secondary colour, so members of one faction share them.
+        int eyes = skin.secondary() == Palette.NO_COLOR ? 0xff40554d : Palette.shade(OPAQUE | skin.secondary(), -30);
+        image.setRGB(9, 13, eyes);
+        image.setRGB(14, 13, eyes);
         rect(image, 8, 10, 16, 11, hair, random);
         for (int y = 24; y < 37; y += 3) image.setRGB(27, y, trim);
         if (skin.role() != AppearanceRole.SOLDIER) outfit(image, skin.outfit(), trim, random);
         int badge = skin.primary() == Palette.NO_COLOR ? GOLD : OPAQUE | skin.primary();
+        if (skin.role() == AppearanceRole.COMMONER) insignia(image, 2, 2, trim, badge, random);
         switch (skin.role()) {
             case OFFICER -> {
                 officer(image, trim, random);
@@ -224,27 +228,51 @@ public final class CitizenAppearance {
             image = new BufferedImage(source.getWidth(), source.getHeight(), BufferedImage.TYPE_INT_ARGB);
             image.getGraphics().drawImage(source, 0, 0, null);
         }
-        if (skin.primary() != Palette.NO_COLOR) crown(image, skin);
+        crown(image, skin);
+        if (skin.primary() != Palette.NO_COLOR) sash(image, OPAQUE | skin.primary(), new Random(skin.primary()));
         // A worn helmet is left off so the crown stays visible; the rest of the King's armor is painted.
         Armor body = new Armor(ArmorColors.NONE, skin.armor().chest(), skin.armor().legs(), skin.armor().feet());
         armor(image, body, new Random(skin.primary()));
         return image;
     }
 
-    /** A crown in the kingdom's primary color with a secondary-colored gem. */
+    /**
+     * A gold crown set with gems in the kingdom's colours. The head gets a gold band; the slightly larger hat
+     * layer gets the band with points along its top edge and a gold rim round an open top, so from above it reads
+     * as a ring of battlements. Gem order per side (right, front, left, back): secondary, primary, secondary, primary.
+     */
     private static void crown(BufferedImage image, Skin skin) {
-        int crown = OPAQUE | skin.primary();
-        int gem = skin.secondary() == Palette.NO_COLOR ? RUBY : OPAQUE | skin.secondary();
-        if (crown == gem) gem = GOLD;
-        Random random = new Random(skin.primary());
-        // Paint the head and its slightly larger hat layer, so the crown shows whether or not the hat is drawn.
-        for (int origin : new int[] {0, 32}) {
-            for (int x = origin; x < origin + 32; x++) {
-                if (x % 2 == 0) image.setRGB(x, 8, Palette.shade(crown, random.nextInt(11) - 5));
-                image.setRGB(x, 9, Palette.shade(crown, random.nextInt(11) - 5));
-            }
-            image.setRGB(origin + 11, 9, gem);
-            image.setRGB(origin + 12, 9, gem);
+        int primary = skin.primary() == Palette.NO_COLOR ? 0xffa3243b : OPAQUE | skin.primary();
+        int secondary = skin.secondary() == Palette.NO_COLOR ? 0xff2f8f4e : OPAQUE | skin.secondary();
+        int[] gems = {secondary, primary, secondary, primary};
+        // Head: a two-row band just under the top edge.
+        for (int x = 0; x < 32; x++) {
+            image.setRGB(x, 8, GOLD);
+            image.setRGB(x, 9, GOLD_SHADOW);
+        }
+        // Hat layer: open top with a gold rim, points on the top row, a band below with one gem per side.
+        for (int y = 0; y < 8; y++) for (int x = 40; x < 48; x++)
+            image.setRGB(x, y, y == 0 || y == 7 || x == 40 || x == 47 ? GOLD : TRANSPARENT);
+        for (int x = 32; x < 64; x++) {
+            image.setRGB(x, 8, x % 2 == 0 ? GOLD : TRANSPARENT);
+            image.setRGB(x, 9, GOLD);
+            image.setRGB(x, 10, GOLD_SHADOW);
+            for (int y = 11; y < 18; y++) image.setRGB(x, y, TRANSPARENT);
+        }
+        for (int side = 0; side < 4; side++) {
+            int x = 32 + side * 8 + 3;
+            image.setRGB(x, 9, gems[side]);
+            image.setRGB(x + 1, 9, gems[side]);
+            image.setRGB(x, 10, Palette.shade(gems[side], -40));
+            image.setRGB(x + 1, 10, Palette.shade(gems[side], -40));
+        }
+    }
+
+    /** A diagonal sash in the kingdom's primary colour across the King's robe. */
+    private static void sash(BufferedImage image, int color, Random random) {
+        for (int step = 0; step < 8; step++) {
+            front(image, step, step + 2, color, random);
+            front(image, step, step + 3, Palette.shade(color, -25), random);
         }
     }
 

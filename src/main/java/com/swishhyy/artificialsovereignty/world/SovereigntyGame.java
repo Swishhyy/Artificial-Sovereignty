@@ -252,6 +252,7 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.world.navigation.NavigationSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory));
+        com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory));
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(
             com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory));
         ConfigurationLayers.activateExtras(ConfigurationLayers.loadExtras(configDirectory, successionSettings, PlayerSettings.active()));
@@ -397,6 +398,7 @@ public final class SovereigntyGame {
         var governanceSettings = com.swishhyy.artificialsovereignty.governance.GovernanceSettings.load(configDirectory);
         var dimensionSettings = com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.load(configDirectory);
         var settlementSettings = com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.load(configDirectory);
+        var goalSettings = com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.load(configDirectory);
         var survivalSettings = com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory);
         var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
         config = ModConfiguration.load(configDirectory);
@@ -413,6 +415,7 @@ public final class SovereigntyGame {
         civic.apply(governanceSettings);
         com.swishhyy.artificialsovereignty.world.dimensions.DimensionSettings.activate(dimensionSettings);
         com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.activate(settlementSettings);
+        com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.activate(goalSettings);
         com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.activate(survivalSettings);
         ConfigurationLayers.activateExtras(extras);
         invalidatePendingDecisions();
@@ -438,6 +441,13 @@ public final class SovereigntyGame {
 
 
     private void onStarted(MinecraftServer server) {
+        com.swishhyy.artificialsovereignty.world.chat.KingdomChat.names(id -> {
+            KingdomState state = kingdoms.get(id);
+            if (state == null) return new com.swishhyy.artificialsovereignty.world.chat.KingdomChat.Names(id, id);
+            String king = state.kingUuid == null ? id : com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state);
+            return new com.swishhyy.artificialsovereignty.world.chat.KingdomChat.Names(king,
+                com.swishhyy.artificialsovereignty.players.CitizenSpeech.kingdomName(id, state));
+        });
         session++;
         budgetEpoch++;
         budget.reset();
@@ -648,9 +658,9 @@ public final class SovereigntyGame {
                 notifyTerritory(server, settings.id(), state);
                 continue;
             }
-            if (king.getCustomName() == null || !king.getCustomName().getString().startsWith("AS King "))
-                king.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
-                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state))));
+            Component kingTag = com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state));
+            if (king.getCustomName() == null || !king.getCustomName().getString().equals(kingTag.getString())) king.setCustomName(kingTag);
             if (!state.claimEstablished) founding.tickUnfounded(server, settings, state, king);
             reconcileUpkeep(server, settings, state, state.kingBehavior, king, king);
             if (!king.isAlive() || state.kingUuid == null) continue;
@@ -742,8 +752,9 @@ public final class SovereigntyGame {
         if (!villager.isAlive()) return SimulationTier.UNLOADED;
         if (com.swishhyy.artificialsovereignty.world.simulation.UnloadedSimulation.loadedStep(scheduled.state(), worker, villager, gameTime,
             (category, summary) -> appendEvent(server, settings.id(), category, summary))) save();
-        if (villager.getCustomName() == null || !villager.getCustomName().getString().startsWith("AS "))
-            villager.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid, worker.givenName)));
+        Component citizenTag = com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), scheduled.state().identity, worker.title, worker.uuid, worker.givenName);
+        if (villager.getCustomName() == null || !villager.getCustomName().getString().equals(citizenTag.getString()))
+            villager.setCustomName(citizenTag);
         villager.setCustomNameVisible(true);
         if (!civic.holdsCitizen(server, scheduled.state(), worker, villager))
             tickCitizen(server, settings, scheduled.state(), worker, villager);
@@ -785,6 +796,7 @@ public final class SovereigntyGame {
                     java.util.function.Supplier<BehaviorInterpreter.Outcome> step =
                         () -> SovereigntyGame.this.perform(server, settings, state, citizen, villager, action, args);
                     BehaviorInterpreter.Outcome result;
+                    citizen.lastReport = null;
                     try {
                         result = citizen.actionTicks > 130 ? BehaviorInterpreter.Outcome.FAILURE
                             : com.swishhyy.artificialsovereignty.world.behavior.ActionStep.run(state, citizen, villager, action, args,
@@ -802,7 +814,7 @@ public final class SovereigntyGame {
                     if (result == BehaviorInterpreter.Outcome.SUCCESS) housing.recordSuccess(state, citizen);
                     if (result != BehaviorInterpreter.Outcome.RUNNING) {
                         citizen.currentAction = null;
-                        if (result == BehaviorInterpreter.Outcome.FAILURE) actionFailed(server, settings, state, citizen, action, args, null);
+                        if (result == BehaviorInterpreter.Outcome.FAILURE) actionFailed(server, settings, state, citizen, action, args, citizen.lastReport);
                     }
                     return result;
                 }
@@ -983,8 +995,8 @@ public final class SovereigntyGame {
                 var king = Succession.promote(state, choice.heir(), mode, successionSettings, config.world().inheritHistory());
                 successor.removeTag("artificial_sovereignty_worker");
                 successor.addTag("artificial_sovereignty_king");
-                successor.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.king(settings.id(), state.identity, state.generation,
-                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state))));
+                successor.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.king(settings.id(), state.identity, state.generation,
+                    com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state)));
                 successor.setCustomNameVisible(true);
                 state.contracts = null; // Contracts were the previous sovereign's promises.
                 king.bedDimension = dimension((ServerLevel) successor.level());
@@ -1040,9 +1052,17 @@ public final class SovereigntyGame {
         return mayEdit(state, level, position, false);
     }
 
+    /** A scouting King has no claim yet; it may work the land it is scouting so it can gather while it chooses a site. */
+    private boolean scoutingGround(KingdomState state, ServerLevel level, BlockPos position) {
+        var record = state.settlement;
+        return !state.claimEstablished && state.scouting() && record != null && record.originDimension.equals(dimension(level))
+            && record.withinRadius(position.getX(), position.getZ(),
+                com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.active().scoutRadius());
+    }
+
     /** Citizen actions may also edit outside the claim where dimensions.json allows it; housing and spawning never do. */
     private boolean mayEdit(KingdomState state, ServerLevel level, BlockPos position, boolean citizenAction) {
-        if (!config.world().allowWorldEdits() || !(inClaim(state, level, position)
+        if (!config.world().allowWorldEdits() || !(inClaim(state, level, position) || citizenAction && scoutingGround(state, level, position)
             || citizenAction && com.swishhyy.artificialsovereignty.world.dimensions.ForeignEdits.allows(state, level, position))) return false;
         if (!com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().allows(dimension(level))) return false;
         for (var area : config.world().protectedAreas())
@@ -1101,7 +1121,7 @@ public final class SovereigntyGame {
             playerPolicies.observe(server, id, state, player, visit);
             if (!visit.entered) {
                 visit.entered = true;
-                player.sendSystemMessage(KingdomChat.notice(id, MessageTone.NOTABLE, "Entering " + id + ".", laws(state)));
+                player.sendSystemMessage(KingdomChat.notice(id, MessageTone.NOTABLE, "Entering " + com.swishhyy.artificialsovereignty.players.CitizenSpeech.kingdomName(id, state) + ".", laws(state)));
                 playerPolicies.note(server, state, player, "entered", "");
                 playerPolicies.enforceLaw(server, id, state, player, "entry");
                 civic.entered(server, id, state, player);
@@ -1193,7 +1213,7 @@ public final class SovereigntyGame {
         }
         worker.addTag("artificial_sovereignty_worker");
         worker.addTag("as_" + kingId);
-        worker.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null)));
+        worker.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(kingId, state.identity, com.swishhyy.artificialsovereignty.identity.AppearanceRole.DEFAULT_TITLE, worker.getUUID().toString(), null));
         worker.setCustomNameVisible(true);
         worker.setPersistenceRequired();
         CitizenState data = new CitizenState();
@@ -1319,8 +1339,11 @@ public final class SovereigntyGame {
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true),
             entity -> mayAttack(state, entity),
             summary -> {
-                if (server.getTickCount() - worker.lastObservation >= 200 || worker.lastObservation == 0) {
+                worker.lastReport = summary;
+                if ((server.getTickCount() - worker.lastObservation >= 200 || worker.lastObservation == 0)
+                    && !summary.equals(worker.lastObservationText)) {
                     worker.lastObservation = server.getTickCount();
+                    worker.lastObservationText = summary;
                     appendEvent(server, settings.id(), "observation", summary);
                 }
             });
@@ -1376,10 +1399,15 @@ public final class SovereigntyGame {
         state.lastRequestTick = server.getTickCount();
         String prompt = KingPrompt.system(config);
         List<String> sentInbox = Correspondence.batch(state.inbox);
-        String observation = "King ID: " + id + "; model: " + settings.model()
+        String goal = com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.active().goalFor(id);
+        String observation = (goal.isEmpty() ? "" : "Goal set by this world's administrator (how you pursue it is yours to decide): " + goal + "\n")
+            + "King ID: " + id + "; model: " + settings.model()
             + "; location: " + king.blockPosition()
             + "; day: " + king.level().getGameTime() / 24000L
             + "; your physical inventory: " + WorldActions.describe(king.getInventory())
+            + "; your own body: " + (state.kingBehavior.template == null || state.kingBehavior.completed
+                ? "idle. Speech and objectives do not move you; only a job named in kingBehavior makes your body act"
+                : "running job " + state.kingBehavior.template)
             + "; citizens: " + state.workers.stream().map(w -> w.uuid + ":" + w.title + ":" + w.template).toList()
             + "; jobs (behavior templates): " + state.templates.keySet() + "; building blueprints: " + state.blueprints.keySet()
             + "; action outcomes by template: " + safe(state.reports.toString(), 2400)

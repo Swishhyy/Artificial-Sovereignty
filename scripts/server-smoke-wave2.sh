@@ -168,8 +168,8 @@ try:
           "colors": {"primary": "#aa3311", "secondary": "#ffd700"}, "emblem": "oak",
           "settlementNames": {"home": "Old Hearth"}}}, "wave2-identity")
     def renamed():
-        return ("[Ashen Vale] #1" in command("data get entity " + KING + " CustomName")
-                and "[Ashen Vale]" in command("data get entity " + WORKER + " CustomName"))
+        return ("of Ashen Vale" in command("data get entity " + KING + " CustomName")
+                and "of Ashen Vale" in command("data get entity " + WORKER + " CustomName"))
     settle(20, renamed)
     check("identity: King and citizen name tags carry the adopted name", renamed(),
           command("data get entity " + KING + " CustomName") + command("data get entity " + WORKER + " CustomName"))

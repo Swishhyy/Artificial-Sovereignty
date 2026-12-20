@@ -189,6 +189,9 @@ public final class InferenceClient {
     private static JsonObject ollamaBody(ModConfiguration.King king, String system, String user, ProviderSettings.RequestOptions limits) {
         JsonObject root = messages(king, system, user);
         root.addProperty("stream", false);
+        // Reasoning models (qwen3, deepseek-r1) otherwise write a long hidden chain of thought before every
+        // decision: minutes per reply on a desktop GPU. Models without a thinking mode ignore this.
+        root.addProperty("think", false);
         if (limits.structuredOutput()) root.addProperty("format", "json");
         JsonObject options = new JsonObject();
         options.addProperty("num_predict", limits.maxResponseTokens());

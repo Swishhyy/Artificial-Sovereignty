@@ -119,8 +119,8 @@ class IdentityWave3Test {
         assertThrows(IllegalArgumentException.class, () -> CitizenNamesField.parse(JsonParser.parseString("{\"a\":\"" + "x".repeat(25) + "\"}")));
         assertThrows(IllegalArgumentException.class, () -> CitizenNamesField.parse(JsonParser.parseString("{\"a\":\"\\u00a7cRed\"}")));
         assertThrows(IllegalArgumentException.class, () -> CitizenNamesField.parse(JsonParser.parseString("[]")));
-        assertEquals("AS Smith Aldric [Ashen Vale]", NameTags.citizen("king_a", parse(FULL), "Smith", UUID_A, "Aldric"));
-        assertEquals("AS Smith " + com.swishhyy.artificialsovereignty.identity.PersonalNames.generated(UUID_A) + " [king_a]",
+        assertEquals("Aldric, Smith of Ashen Vale", NameTags.citizen("king_a", parse(FULL), "Smith", UUID_A, "Aldric"));
+        assertEquals(com.swishhyy.artificialsovereignty.identity.PersonalNames.generated(UUID_A) + ", Smith of king_a",
             NameTags.citizen("king_a", null, "Smith", UUID_A, null));
     }
 

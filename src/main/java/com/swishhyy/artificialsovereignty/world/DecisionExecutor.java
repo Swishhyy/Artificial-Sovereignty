@@ -205,6 +205,14 @@ final class DecisionExecutor {
             String template = response.get("kingBehavior").getAsString();
             if (state.templates.containsKey(template)) state.kingBehavior.assign(template);
             else skipped(server, settings, "kingBehavior", template);
+        } else if (state.workers.isEmpty() && response.has("behavior") && !response.has("assignments") && !response.has("assign")
+            && (state.kingBehavior.template == null || state.kingBehavior.completed)) {
+            // With no citizens and an idle body, a new job assigned to nobody can only be meant for the King itself.
+            String template = response.getAsJsonObject("behavior").get("id").getAsString();
+            if (state.templates.containsKey(template)) {
+                state.kingBehavior.assign(template);
+                game.appendEvent(server, settings.id(), "decision_note", "No citizens yet and your body was idle, so you now run job " + template + " yourself.");
+            }
         }
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
@@ -230,7 +238,7 @@ final class DecisionExecutor {
         var titles = response.getAsJsonObject("titles");
         for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
             Villager entity = game.villagerEntity(server, citizen.uuid);
-            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName)));
+            if (entity != null) entity.setCustomName(com.swishhyy.artificialsovereignty.world.identity.TagText.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName));
         }
     }
 

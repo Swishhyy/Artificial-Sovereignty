@@ -71,7 +71,8 @@ public final class PlayerInteractions {
         PayloadTypeRegistry.clientboundPlay().register(KingdomViewPayload.TYPE, KingdomViewPayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
-            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Villager villager
+            // One right-click sends an interact-at (with a hit) and a plain interact; answer only the plain one.
+            !level.isClientSide() && hand == InteractionHand.MAIN_HAND && hit == null && player instanceof ServerPlayer speaker && entity instanceof Villager villager
                 ? speak(speaker, villager) : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
@@ -140,7 +141,8 @@ public final class PlayerInteractions {
         String name = player.getName().getString(), uuid = player.getUUID().toString();
         String villagerUuid = villager.getUUID().toString();
         CitizenState citizen = state.workers.stream().filter(worker -> villagerUuid.equals(worker.uuid)).findFirst().orElse(null);
-        String speaker = citizen == null ? "King " + id : citizen.title;
+        var names = com.swishhyy.artificialsovereignty.world.chat.KingdomChat.namesOf(id);
+        String speaker = citizen == null ? names.king() + " of " + names.realm() : citizen.title;
         String line = citizen == null ? CitizenSpeech.king(id, state, name, uuid) : CitizenSpeech.citizen(id, state, citizen, name, uuid);
         PlayerContact.tell(player, "[" + speaker + "] " + line);
         state.relations().players().conversations.add(uuid, name, host.day(player.level().getServer()), speaker, line);

@@ -50,6 +50,9 @@ public final class SettingsScopes {
         new Scope<>("settlement", com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.FILE_NAME,
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings.class,
             com.swishhyy.artificialsovereignty.world.settlement.SettlementSettings::defaults),
+        new Scope<>("goals", com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.FILE_NAME,
+            com.swishhyy.artificialsovereignty.world.settlement.GoalSettings.class,
+            com.swishhyy.artificialsovereignty.world.settlement.GoalSettings::defaults),
         new Scope<>("survival", com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.FILE_NAME,
             com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.class,
             com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings::defaults));
