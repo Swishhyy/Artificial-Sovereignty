@@ -36,6 +36,16 @@ class SettlementTest {
         assertNull(Separation.problem("minecraft:overworld", ex, ez, others, 64), "the suggested site itself keeps the distance");
         assertNull(Separation.problem("minecraft:the_nether", 10, 10, others, 256));
         assertNull(Separation.problem("minecraft:overworld", 10, 10, others, 0), "0 turns separation off");
+        // A live run: 64 blocks from king_2's centre but still on its claim square, which founding refuses.
+        var claimed = List.of(new Separation.Site("king_2", "minecraft:overworld", 488, 552, 72));
+        String onClaim = Separation.problem("minecraft:overworld", 523, 494, claimed, 64);
+        assertNotNull(onClaim);
+        assertTrue(onClaim.contains("claim of king_2"), onClaim);
+        var suggested = java.util.regex.Pattern.compile("for example (-?\\d+),(-?\\d+)").matcher(onClaim);
+        assertTrue(suggested.find(), onClaim);
+        int cx = Integer.parseInt(suggested.group(1)), cz = Integer.parseInt(suggested.group(2));
+        assertNull(Separation.problem("minecraft:overworld", cx, cz, claimed, 64), "the suggested site clears the claim too");
+        assertTrue(Math.max(Math.abs(cx - 488), Math.abs(cz - 552)) > 72);
     }
 
     @Test void otherSitesUseClaimCentersAndScoutingSpawnPoints() {
@@ -52,7 +62,8 @@ class SettlementTest {
         self.claimEstablished = true;
         var sites = KingFounding.otherSites("me", Map.of("a", founded, "b", scouting, "c", collapsed, "me", self));
         assertEquals(2, sites.size());
-        assertTrue(sites.contains(new Separation.Site("a", "minecraft:overworld", 50, 60)));
+        assertTrue(sites.contains(new Separation.Site("a", "minecraft:overworld", 50, 60, founded.government.radius + 40)),
+            "a founded claim carries its reach: radius plus the 40-block margin founding keeps");
         assertTrue(sites.contains(new Separation.Site("b", "minecraft:overworld", -500, 20)));
     }
 

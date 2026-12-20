@@ -31,6 +31,9 @@ public final class CitizenState {
     public transient double stuckX, stuckY, stuckZ;
     public transient long stuckSince;
     public transient int stuckStrikes;
+    /** The last failure written to the journal and when, so the same failure repeating every minute is written once. */
+    public transient String journaledFailure;
+    public transient long journaledFailureTick;
     /** Set after the last recovery: the current step fails once so the job's failure path takes over. */
     public transient boolean abandonStep;
     /** Failed steps since the last successful one; a long streak hands the body back to the default routine. */

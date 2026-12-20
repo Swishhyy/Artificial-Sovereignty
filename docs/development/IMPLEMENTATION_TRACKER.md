@@ -363,6 +363,8 @@ Order of work (per the user, 2026-12-19): finish all code first, then one compre
 - [?] Knowledge topics: hostile/neutral mobs, biomes, dimensions, weather, day/night, enchantments, brewing, transport, redstone, portals, structures (wave 3)
 - [?] Automatic retrieval based on observations, active tasks, failures, materials, discoveries and events (wave 3)
 - [?] Memory layer: knowledge discovery (wave 3)
+- [x] Readable Markdown memory per kingdom in the world folder: short-term day files, long-term history, day summaries, crafting, places, relations, misc; old journals converted once (unit-tested; conversion checked on a real save copy)
+- [x] Permanent recipe book from real crafts and lookups; jobs craft remembered items by name with no model call (unit-tested)
 
 ## 19. Providers
 
@@ -413,6 +415,8 @@ Order of work (per the user, 2026-12-19): finish all code first, then one compre
 - [?] World management (spawning, territory, protected regions, population limits, budgets, combat, player interaction, economy, unloaded simulation, dimension permissions) (wave 3)
 - [?] Event journal (search; filters by King, citizen, type, date; important, diplomacy, combat, economy, construction, decisions, rejections, provider failures) (wave 3)
 - [?] Civilization inspector (government, laws, population, officers, citizens, buildings, storage, food, resources, construction, tasks, diplomacy, military, history) (wave 3)
+
+- [?] Optional Discord webhook feed (`discord.json`) of important events, player speech and errors (unit-tested; never posted to a real webhook)
 
 ## 22. Configuration
 

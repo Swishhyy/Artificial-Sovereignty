@@ -48,6 +48,10 @@ public final class AdoptHandler implements DecisionHandler {
         return () -> {
             for (String note : unregistered) context.events().append(context.kingId(), "decision_note", note);
             for (Adoption.Adopted entry : adopted) {
+                // Adopting what the kingdom already has, unchanged, is a no-op: no new version, no event.
+                boolean same = entry.job() != null ? entry.job().equals(kingdom.templates.get(entry.job().id()))
+                    : entry.building().equals(kingdom.blueprints.get(entry.building().id()));
+                if (same) continue;
                 if (entry.job() != null) TemplateLifecycle.publish(kingdom, entry.job());
                 else kingdom.blueprints.put(entry.building().id(), entry.building());
                 context.events().append(context.kingId(), "adopted", "Adopted library " + (entry.job() != null ? "job " : "building ")

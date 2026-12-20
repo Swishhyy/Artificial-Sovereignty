@@ -72,7 +72,8 @@ public final class KingFounding {
         for (var entry : kingdoms.entrySet()) {
             KingdomState other = entry.getValue();
             if (entry.getKey().equals(kingId) || other.collapsed) continue;
-            if (other.claimEstablished) sites.add(new Separation.Site(entry.getKey(), other.kingDimension, other.centerX, other.centerZ));
+            if (other.claimEstablished) sites.add(new Separation.Site(entry.getKey(), other.kingDimension, other.centerX, other.centerZ,
+                other.government.radius + CLAIM_MARGIN));
             else if (other.scouting()) sites.add(new Separation.Site(entry.getKey(), other.settlement.originDimension,
                 other.settlement.originX, other.settlement.originZ));
         }

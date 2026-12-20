@@ -961,13 +961,20 @@ public final class SovereigntyGame {
             if (player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) player.sendSystemMessage(alert);
     }
 
+    /** Ten minutes: an identical failure from the same citizen within this is not written again. */
+    private static final int REPEATED_FAILURE_QUIET_TICKS = 12_000;
+
     /** Throttled action_failure event with the failure's reason when one is known. */
     private void actionFailed(MinecraftServer server, ModConfiguration.King settings, KingdomState state, CitizenState citizen,
                               String action, Map<String, String> args, String reason) {
         if (server.getTickCount() - citizen.lastOutcomeTick < 200) return;
         citizen.lastOutcomeTick = server.getTickCount();
-        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args
-            + (reason == null ? "" : ": " + safe(reason, 160)));
+        String failure = action + " " + args + (reason == null ? "" : ": " + safe(reason, 160));
+        // The same failure again (a homeless citizen's sleep every night, say) tells the King nothing new.
+        if (failure.equals(citizen.journaledFailure) && server.getTickCount() - citizen.journaledFailureTick < REPEATED_FAILURE_QUIET_TICKS) return;
+        citizen.journaledFailure = failure;
+        citizen.journaledFailureTick = server.getTickCount();
+        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + failure);
         state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
 
