@@ -116,6 +116,11 @@ try:
         for probe in ["~1 ~ ~-2 oak_door[open=true]", "~1 ~ ~-2 oak_door", "~-1 ~ ~-2 carrots", "~-1 ~-1 ~-2 farmland"]:
             print(probe, command("execute at "+king+" if block "+probe+" run sovereignty status")[:20])
         raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
+    debug=command("sovereignty debug")
+    reports=list((run/"world/data/as-debug").glob("report-*.txt"))
+    if "Debug report written" not in debug or not reports or "== Events for" not in reports[0].read_text(encoding="utf-8"):
+        raise RuntimeError("Debug report missing: "+debug)
+    print("Debug report passed", reports[0].name)
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0

@@ -11,6 +11,7 @@ Admin commands need operator level 2 (gamemaster) or higher, checked on the serv
 | `panel` | Opens the admin GUI (see [ADMIN_GUIDE.md](ADMIN_GUIDE.md)). Players only. |
 | `review` / `review <king>` | Asks every enabled King, or one King, for a strategic decision now, within request limits. |
 | `perf` | Tick timing (MSPT/TPS), per-tier citizen counts and a hardware recommendation from measured data. |
+| `debug` | Writes a debug report to `<world>/data/as-debug/report-<time>.txt`: status, performance, every King's inspection and its event timeline (decisions, rejections with reasons, jobs, recruitment, failures). Send this file when reporting a problem. |
 | `reload` | Reloads all files in `config/artificial-sovereignty/`. An invalid file is reported and the previous settings are kept. |
 | `addking <id>` | Creates a new, disabled King. Configure it, then enable it. |
 | `configure <king> <field> <value>` | Sets one King field (`enabled`, `provider`, `model`, `endpoint`, `deathPolicy`, `apiKeyEnvironmentVariable`, `startingVillagers`, `startingBread`, `starterBeds`). |

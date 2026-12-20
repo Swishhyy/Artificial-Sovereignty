@@ -1524,6 +1524,30 @@ public final class SovereigntyGame {
         return () -> WorldStateStore.serializeTrees(trees);
     }
 
+    /** Writes a debug report (status, performance, each King's inspection and event timeline) under the world folder. */
+    java.nio.file.Path writeDebugReport(MinecraftServer server) throws java.io.IOException {
+        if (stateFile == null) throw new java.io.IOException("No world is loaded.");
+        journals.flush();
+        var sections = new java.util.ArrayList<java.util.Map.Entry<String, String>>();
+        sections.add(java.util.Map.entry("Status", status()));
+        sections.add(java.util.Map.entry("Performance", performanceReport(server)));
+        java.nio.file.Path events = stateFile.getParent().resolve(EventJournal.DIRECTORY);
+        for (var settings : config.kings()) {
+            KingdomState state = kingdoms.get(settings.id());
+            if (state != null) sections.add(java.util.Map.entry("Inspect " + settings.id(), inspect(server, settings.id(), state)));
+            sections.add(java.util.Map.entry("Timeline " + settings.id(), com.swishhyy.artificialsovereignty.world.admin.DebugReport.timeline(settings.id(),
+                new EventJournal(events, settings.id()).tail(com.swishhyy.artificialsovereignty.world.admin.DebugReport.JOURNAL_BYTES))));
+        }
+        String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String header = "Artificial Sovereignty debug report " + stamp + "; game day " + server.overworld().getGameTime() / 24000L
+            + "; server tick " + server.getTickCount() + "; mod " + net.fabricmc.loader.api.FabricLoader.getInstance()
+                .getModContainer(ArtificialSovereignty.MOD_ID).map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
+        java.nio.file.Path file = stateFile.getParent().resolve("as-debug").resolve("report-" + stamp + ".txt");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, com.swishhyy.artificialsovereignty.world.admin.DebugReport.document(header, sections));
+        return file;
+    }
+
     String performanceReport(MinecraftServer server) {
         int pending = (int) kingdoms.values().stream().filter(state -> state.requestPending).count();
         Runtime runtime = Runtime.getRuntime();

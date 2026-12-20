@@ -2,6 +2,8 @@
 
 Start with `/sovereignty status` and `/sovereignty inspect <king>`. The admin panel's Journal and Diagnostics pages show the same information with filters.
 
+To report a problem, run `/sovereignty debug` after it happens and send the file it names (`<world>/data/as-debug/report-<time>.txt`) with `logs/latest.log`.
+
 | Symptom | Check |
 |---|---|
 | No King appears | `status` says why: disabled, population cap, no valid ground, too close to another kingdom (`settlement.json` `minKingdomSeparation`, default 256), a protected area, or a closed dimension. Walk into new terrain or use `/sovereignty spawn`. |

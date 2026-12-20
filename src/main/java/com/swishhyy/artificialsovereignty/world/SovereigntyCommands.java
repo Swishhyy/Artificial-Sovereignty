@@ -103,6 +103,17 @@ final class SovereigntyCommands {
                     ctx.getSource().sendSuccess(() -> Component.literal(game.laws(kingdom)), false);
                     return 1;
                 })))
+                .then(Commands.literal("debug").executes(ctx -> {
+                    if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
+                    try {
+                        var file = game.writeDebugReport(ctx.getSource().getServer());
+                        ctx.getSource().sendSuccess(() -> Component.literal("Debug report written to " + file.toAbsolutePath().normalize()), false);
+                        return 1;
+                    } catch (java.io.IOException | RuntimeException e) {
+                        ctx.getSource().sendFailure(Component.literal("Cannot write debug report: " + safe(e.getMessage(), 150)));
+                        return 0;
+                    }
+                }))
                 .then(Commands.literal("inspect").then(Commands.argument("king", StringArgument.word()).executes(ctx -> {
                     if (!ctx.getSource().permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
                     String id = StringArgumentType.getString(ctx, "king");
