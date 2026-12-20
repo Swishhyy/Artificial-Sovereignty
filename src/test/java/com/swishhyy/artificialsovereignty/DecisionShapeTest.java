@@ -43,4 +43,12 @@ class DecisionShapeTest {
         assertEquals(8, decision.getAsJsonArray("knowledge").size());
         assertTrue(decision.getAsJsonObject("adopt").get("small_house").isJsonObject());
     }
+
+    @Test
+    void libraryNamesUnderTemplatesAdoptMoveToAdopt() {
+        var decision = KingDecision.parse("""
+            {"templates":{"adopt":["field_maker"]}}""");
+        assertFalse(decision.has("templates"));
+        assertTrue(decision.getAsJsonObject("adopt").has("field_maker"));
+    }
 }

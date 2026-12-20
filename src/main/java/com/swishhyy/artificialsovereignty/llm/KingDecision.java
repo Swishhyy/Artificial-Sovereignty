@@ -243,6 +243,16 @@ public final class KingDecision {
                 notes.add(field + " (names lower-cased to ids)");
             }
         }
+        // templates.adopt copies another King's offered jobs; a plain list of names there means the library's adopt.
+        if (decision.get("templates") instanceof JsonObject templates && templates.get("adopt") instanceof com.google.gson.JsonArray names) {
+            JsonObject merged = decision.get("adopt") instanceof JsonObject existing ? existing : new JsonObject();
+            for (JsonElement name : names)
+                if (name.isJsonPrimitive() && name.getAsJsonPrimitive().isString()) merged.add(name.getAsString(), new JsonObject());
+            templates.remove("adopt");
+            if (templates.size() == 0) decision.remove("templates");
+            decision.add("adopt", merged);
+            notes.add("templates.adopt (a list of names was read as library adopt)");
+        }
         // "adopt":{"small_house":true} or {"small_house":"small_house"} mean default values.
         if (decision.get("adopt") instanceof JsonObject adopted)
             for (var entry : List.copyOf(adopted.entrySet()))
