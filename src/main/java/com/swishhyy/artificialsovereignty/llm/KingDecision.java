@@ -60,6 +60,14 @@ public final class KingDecision {
             }
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) DecisionFields.get(entry.getKey()).validate(entry.getValue());
+        // A whole job written into kingBehavior (which names a job) is published as the behavior the King then runs.
+        if (decision.has("kingBehavior") && decision.get("kingBehavior").isJsonObject() && !decision.has("behavior")
+            && decision.getAsJsonObject("kingBehavior").has("id") && decision.getAsJsonObject("kingBehavior").get("id").isJsonPrimitive()) {
+            JsonObject job = decision.remove("kingBehavior").getAsJsonObject();
+            decision.addProperty("kingBehavior", job.get("id").getAsString());
+            decision.add("behavior", job);
+            ignored.add("kingBehavior (job moved to behavior)");
+        }
         if (decision.has("behavior") && decision.get("behavior").isJsonObject()) tidyBehavior(decision, ignored);
         if (!ignored.isEmpty()) decision.add(IGNORED, ignored);
         TEXT_LIMITS.forEach((field, limit) -> {
@@ -182,9 +190,9 @@ public final class KingDecision {
                 if (states.has(key)) continue;
                 states.add(key, behavior.remove(key));
                 moved.add("behavior." + key + " (moved into states)");
-            } else if (key.equals("assignAll") && !decision.has("assignAll")) {
-                decision.add("assignAll", behavior.remove(key));
-                moved.add("behavior.assignAll (moved to the top level)");
+            } else if (isField(key) && !key.equals("behavior") && !decision.has(key)) {
+                decision.add(key, behavior.remove(key));
+                moved.add("behavior." + key + " (moved to the top level)");
             }
         }
     }
