@@ -34,3 +34,6 @@ replay_*.log
 
 /.claude/worktrees/
 /smoke-run-wave1/
+/smoke-run-wave2/
+/live-run/
+/client-smoke-run/

@@ -1,10 +1,10 @@
 # Configuration
 
-The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings, starting counts, economy rules, population/request limits and world policies. CLI argument vectors, item maps and protected-region lists remain file-only. Do not put API keys in the endpoint URL or configuration: use environment variables.
+The server creates `config/artificial-sovereignty/config.json`. A King is disabled until you explicitly enable it. Edit the file and run `/sovereignty reload` to apply; the admin panel can edit common provider settings, starting counts, economy rules, population/request limits and world policies. CLI argument vectors and item maps remain file-only; protected areas and dimension permissions can be edited from the panel's Settings page. Do not put API keys in the endpoint URL or configuration: use environment variables.
 
 - `rules`: default 5 bread to recruit; 1 bread per day; light level 5 at the bed; dedicated and safe housing requirements; whether AI may attack players, wage war or admit players.
 - `limits`: total and per-King population, shared requests/minute, strategic review interval in game days, behavior budget. The loaded runtime uses at most eight action steps per second per actor, bounded by the configured budget. The status command reports a CPU/heap-based starting estimate, not a tested capacity.
-- `kings`: any number of distinct configured sovereigns up to the validated limit. Each has provider, model, endpoint, secret environment variable name, CLI preset, death policy, enabled, startingVillagers, startingBread, startingItems (item IDs to quantity), starterBeds (0–16). Starting citizens still require bread and housing; unsuitable terrain may result in fewer initial workers. Starter beds are optional admin-granted fixtures.
+- `kings`: any number of distinct configured sovereigns up to the validated limit. Each has provider, model, endpoint, secret environment variable name, CLI preset, death policy, enabled, startingVillagers, startingBread, startingItems (item IDs to quantity), starterBeds (0–16). Starting citizens still require bread and housing; unsuitable terrain may result in fewer initial workers. Starter beds are optional admin-granted fixtures. The secret binding must be an environment variable name (a pasted key is rejected), and a `cli` King's `cliCommand` must hold 1-32 non-empty arguments, the same checks fallbacks in `providers.json` get. A missing field is reported as an invalid configuration rather than crashing startup.
 - `world`: `allowWorldEdits`, `maxClaimRadius`, `inheritHistory`, `automaticSpawn`, `communication` (instant or messenger), `membershipMode` (allow/invitation/deny), `protectedAreas`.
 
 Example protected area:
@@ -13,25 +13,136 @@ Example protected area:
 {"dimension":"minecraft:overworld","x":100,"z":200,"radius":32}
 ```
 
-The square area blocks sovereign block modifications and attacks on players inside. It is not a general player-to-player protection system. Claims also restrict where a sovereign may edit; use backups.
+The square area blocks sovereign block modifications and attacks on players and kingdom citizens inside (monsters can still be fought there). It is not a general player-to-player protection system. Claims also restrict where a sovereign may edit; use backups.
 
 Example multiple model configurations: copy an entry in the kings array, change its ID and provider credentials/model, then enable it. CLI commands remain file-only, administrator-controlled executable and argument lists. See PROVIDERS.md.
 
 Players can type `@king_1 join`, `@king_1 leave`, or `@king_1 pay tax` near the King. Payment is voluntary and transfers actual bread once per day.
+
+## Mod Menu configuration screen
+
+Mod Menu is optional. With it installed, Artificial Sovereignty's **Configure** button opens a settings screen; without it, nothing changes. The mod is compiled against Mod Menu `22.0.0-rc.3` (the 26.4 line, still a release candidate) and declares it under `suggests`, not `depends`. **Not yet tested in a real client.**
+
+**Before a world is open (title screen)** the screen edits this installation's `config/artificial-sovereignty/` files. Pages: General (`updates.json`), AI Providers (each King's provider, model, endpoint and key variable name), AI Settings (`providers.json`), Kingdoms (add, remove, enable and starting settings of each King, plus `succession.json`), World (`config.json` world rules, `dimensions.json`, `navigation.json`, `construction.json`, `housing.json`), Performance (`config.json` limits, `performance.json`), Gameplay (`config.json` rules, `players.json`, `economy.json`, `farming.json`, `warfare.json`, `governance.json`) and Diagnostics (which files loaded, which drafts are invalid, and whether each King's key variable is set).
+
+- Edits are kept in a draft. **Save** checks every changed file with the same validation the server uses at load and writes nothing if any changed file is invalid; the problem is shown at the bottom. A value that cannot be parsed (text in a number field) turns red and never enters the draft. **Cancel** discards the draft. **Reset to defaults** restores the page's single values in the draft; Kings, lists and maps are kept.
+- Only single values can change. CLI commands, starting items, protected areas, provider fallbacks, prices and other lists or maps stay file-only. A King's ID cannot be renamed.
+- A file that fails to load is shown with its error and stays read-only; the screen never rewrites it.
+- Opening the screen creates any missing file with its defaults, as the server does at startup.
+- API keys: the screen stores only the **name** of an environment variable (`apiKeyEnvironmentVariable`); a value that does not look like a variable name, such as a pasted key, is rejected. The screen shows only whether that variable is set in this game's environment, never its value.
+- **Test connection** and **Discover models** ask the King's configured endpoint (as currently drafted) for its model list (Ollama `/api/tags`, OpenAI-compatible `<endpoint>/models`, Anthropic and Gemini listings), with a 10-second timeout, off the render thread. No tokens are spent. CLI Kings cannot be tested here; use `/sovereignty provider <king> test` in a world. An OpenAI-compatible server without a `/models` route fails the test even if chat works.
+- Saved files apply when a singleplayer world next starts (each world start reloads the files); `updates.json` is read each time the updater runs, and its startup check happens at the next game start. A world's own `serverconfig/artificial-sovereignty/` copy still overrides the global file. A dedicated server reads its own config folder; this screen does not edit it.
+- Removing a King only removes it from `config.json`; worlds that already hold its kingdom keep their saved state. Disabling is the gentler choice.
+
+**While a world is open** (singleplayer or multiplayer) the running server owns the settings in memory, so the screen does not edit files or show server values. It explains this and offers **Open operator panel**, which sends `/sovereignty panel`; the server checks operator permission and answers with its redacted panel (see ADMIN_GUIDE.md).
+
+## Housing (`housing.json`)
+
+Optional bed rules (roof, enclosure, interior air, entrance, hazard radius), the bed recheck interval, fatigue, citizen characteristics, personal traits (loyalty, favourite food, history) and aging with natural death. All are off by default and re-read by `/sovereignty reload`. See [ECONOMY.md](ECONOMY.md#housing-and-population).
+
+
+## Farming (`farming.json`)
+
+`upkeepFoods` (empty) maps item IDs to how many bread units one item pays (1–8, at most 32 items), for example `{"baked_potato":1,"cooked_beef":2}`. Daily upkeep then takes bread first and listed foods after it, cheapest first; empty keeps the bread-only economy. Recruitment still costs bread. `allowHunting` (false) enables the `hunt` primitive. Re-read by `/sovereignty reload`. See [FARMING.md](FARMING.md).
+
+## Economy (`economy.json`)
+
+`config/artificial-sovereignty/economy.json` is optional and re-read by `/sovereignty reload`. Missing fields take their defaults.
+
+- `allowCurrencies` (true): Kings may declare a named currency backed by a real item.
+- `allowDeals` (true): Kings may propose, accept and deliver deals (trade contracts, tribute) with each other.
+- `wageBackpayDays` (7, 1–30): most days of unpaid wages one `collect_wages` can collect; older unpaid days are forgiven.
+- `dealProposalDays` (5, 1–30): days an unanswered deal proposal stays open.
+
+See [ECONOMY.md](ECONOMY.md#money-wages-and-budgets).
+
+## Construction (`construction.json`)
+
+Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) and the per-project scaffold cap (`maxScaffoldBlocks`). Re-read by `/sovereignty reload`. See [CONSTRUCTION.md](CONSTRUCTION.md#server-settings-constructionjson).
+
+## Navigation (`navigation.json`)
+
+`config/artificial-sovereignty/navigation.json` is optional and re-read by `/sovereignty reload`. Missing fields take their defaults; an invalid value (out of range) is rejected like other settings files.
+
+- `allowBuilding` (true): lets citizens place `bridge` and `scaffold` blocks from their own inventory. Placement still needs the kingdom's normal edit rights (`allowWorldEdits`, own claim, outside protected areas).
+- `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
+- `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
+
+## Settlement (`settlement.json`) and survival (`survival.json`)
+
+`settlement.json`: `minKingdomSeparation` (256 blocks, 0-4096, 0 = off), `scoutingDays` (1, 0-7, 0 = found the claim at the spawn point at once) and `scoutRadius` (128, 16-512). `survival.json`: `escapeHazards` (true) and the opt-in `eatBelowHealth` (0 = off, up to 19). Both are re-read by `/sovereignty reload` and editable from the operator panel. See [SETTLEMENT.md](SETTLEMENT.md).
+
+## Warfare (`warfare.json`) and succession (`succession.json`)
+
+`warfare.json` controls friendly fire, war destruction, plunder, prisoners and territory transfer; destruction and plunder are off by default. See [WARFARE.md](WARFARE.md#warfarejson). `succession.json` controls succession modes, successor models, instability, reserved King slots, secession, mergers and re-founding; everything that can split or merge kingdoms is off by default. See [GOVERNMENT.md](GOVERNMENT.md#successionjson). Both are re-read by `/sovereignty reload`.
+
+## Dimensions (`dimensions.json`)
+
+Where citizens may edit blocks outside their home dimension (`foreignEdits`: `none`, `near_portals` (default) or `anywhere`; `outpostRadius` 96), whether they may fill end portal frames outside their claim (`endPortalFrames`, true), extra modded portal block ids (`portalBlocks`) and the dimensions where nether portals may be lit (`netherPortalDimensions`). Re-read by `/sovereignty reload`. Protected areas and other claims always apply. See [DIMENSIONS.md](DIMENSIONS.md#dimensionsjson).
+## Updates (`updates.json`)
+
+`enabled` (false), `checkOnStartup` (true), `autoInstall` (false), `includePrereleases` (false). Nothing contacts GitHub unless `enabled` is true. The file is re-read by each `/sovereignty update` command. See [UPDATES.md](UPDATES.md).
 
 ## Performance (`performance.json`)
 
 `config/artificial-sovereignty/performance.json` is created with defaults on first start and re-read by `/sovereignty reload`. An invalid file stops loading instead of being reset. Missing fields take their defaults.
 
 - `citizenUpdatesPerTick` (8): at most this many worker updates run in one server tick. Workers are spread across ticks; anyone deferred by the budget runs first on the next tick. At 8 per tick and a 20-tick interval, about 160 near workers update at full rate; beyond that every worker slows evenly.
-- `nearDistance` (64 blocks): a loaded worker within this distance of a player in the same dimension is tier 0 (`nearIntervalTicks`, 20). Other loaded workers are tier 1 (`farIntervalTicks`, 60). Unloaded workers are not simulated and are re-checked every `unloadedRecheckTicks` (100). There is no abstract production for unloaded citizens. Kings still step on every kingdom pass (once per second).
+- `nearDistance` (64 blocks): a loaded worker within this distance of a player in the same dimension is tier 0 (`nearIntervalTicks`, 20). Other loaded workers are tier 1 (`farIntervalTicks`, 60). Unloaded workers are re-checked every `unloadedRecheckTicks` (100); with `unloadedSimulation` enabled they become tier 3 and accrue estimated production (see [PERFORMANCE.md](PERFORMANCE.md)). Kings still step on every kingdom pass (once per second).
+- `pathfindsPerTick` (16), `blockScansPerTick` (50000), `blockPlacementsPerTick` (128): per-tick budgets for path searches, block positions scanned and block changes made during worker steps. Once one is spent, the remaining due workers wait for the next tick.
+- `idleIntervalTicks` (200): a worker without a template, or whose template finished or stopped, is checked this often instead of every tier interval. It wakes on the next tick after the King assigns it work.
+- `unloadedSimulation` (`enabled` false, `intervalTicks` 1200, `maxCatchUpDays` 3, `productionScale` 0.5, `offlineRecruitment` false): abstract simulation of unloaded workers. See [PERFORMANCE.md](PERFORMANCE.md).
 - `elevatedMspt` (40) / `severeMspt` (48), `elevatedSlowdown` (2) / `severeSlowdown` (4): when the server's 100-tick average MSPT crosses a threshold, worker intervals are multiplied. It recovers one level at a time once the average drops below 85% of that level's threshold.
 
 Limits: actions are paced in steps of one worker update, so a far or throttled worker's `wait`, walking and the 130-step action timeout take proportionally longer in real time. A hungry worker steps a third as often, as before. The throttle only slows this mod; vanilla villager AI is unaffected. `/sovereignty perf` reports measured numbers and a headroom estimate, never a guaranteed population.
-`config/artificial-sovereignty/governance.json` holds `allowForcedFines` (default `false`). When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. The file is read once per server start; an invalid file is logged and forced fines stay disabled.
+`config/artificial-sovereignty/governance.json` holds the server's switches for law and civic mechanics. It is created with defaults, re-read by `/sovereignty reload`, and an invalid file stops loading instead of being reset (the error names the field). Missing fields take their defaults, so older files keep working.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `allowForcedFines` | `false` | When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. |
+| `disabledEvents` | `[]` | Law events that never fire on this server, e.g. `["sprint","curfew"]`. |
+| `disabledResponses` | `[]` | Law responses that are skipped, e.g. `["exile","detain"]`. |
+| `playerDetention` | `record` | `off`: players are never detained. `record`: detention is a recorded sentence the player is asked to serve in the King's prison; leaving it is an `escape` law event. `effects`: additionally, a detained player outside the prison but inside the claim gets brief Slowness II (not in creative). Players are never teleported, enclosed or held. |
+| `allowArrests` | `false` | Citizens (`arrest`/`escort_prisoner` primitives) and player officers with the `arrest` power may arrest players. Arrests also need `playerDetention` other than `off` and the `trial` response enabled. |
+| `allowBounties` | `false` | Kings may post bounties. Also needs `allowPlayerHostility` in config.json. |
+| `allowRebellion` | `false` | Disloyal citizens may go on strike. |
+| `allowLeadershipChallenge` | `false` | A long majority rebellion may crown a rebel leader in place of the King (needs `allowRebellion`). |
+| `rebellionLoyalty` | `25` | Loyalty (0–100) below which a citizen joins a rebellion. |
+| `rebellionSharePercent` | `50` | Share of citizens that must be disloyal for a rebellion to start. |
+| `challengeAfterDays` | `3` | Days a majority rebellion lasts before its leader challenges. |
+| `fineExpiryDays` | `0` | Unpaid fines lapse after this many days; 0 keeps them. |
+`config/artificial-sovereignty/governance.json` holds `allowForcedFines` (default `false`). When false, a law's `fine` response is only a demand the player may pay with `@king_1 pay fine`. When true, a King loaded within 16 blocks collects the owed bread from the offender's inventory. It is re-read by `/sovereignty reload` with the other files.
+
+## Files, versions and reload
+
+Every file in `config/artificial-sovereignty/` (`config.json`, `providers.json`, `performance.json`, `players.json`, `housing.json`, `succession.json`, `governance.json`, `king-overrides.json`, `world-access.json`) is created with defaults when missing and carries `"configVersion"`.
+
+- **Migration and backup**: a file with an older (or no) `configVersion` is migrated in memory and validated. Only then is the original copied to `<name>.v<N>.bak` (once) and the file rewritten at the current version. Keys this build does not know are kept. A file that fails validation is left untouched.
+- **Newer files** (a `configVersion` above what this build reads) are refused, never downgraded.
+- **Invalid values**: loading fails with the file's path and the reason (for example `citizenUpdatesPerTick must be 1-512`). `/sovereignty reload` loads every file before applying any, so one bad file keeps all previous settings and the chat message names the file and the cause. An invalid file is never reset.
+
+## Per-world settings
+
+While a world runs, any of these files placed in `<world>/serverconfig/artificial-sovereignty/` replaces the global file of the same name for that world. Edits from the panel or commands are written back to the file that was read (the world copy when one exists). Defaults are only generated in the global directory. If the world's files are invalid when the server starts, the global settings stay in force and the error is logged; fix the files and run `/sovereignty reload`. The panel's Settings page shows, under `files`, whether each file comes from the world or the global directory.
+
+## Per-King overrides (`king-overrides.json`)
+
+```json
+{"kings": {"north": {"succession": {"memory": "inherit_facts"}, "players": {"allowContracts": false}}}, "configVersion": 1}
+```
+
+Each override replaces single-value fields of `succession.json` or `players.json` for that King only; the merged result is validated like the global file at load and reload. Only these two sections are supported: housing rules are shared between kingdoms (bed reservations are global) and performance budgets are server-wide, so neither has a per-King override.
+
+## Dimension permissions (`world-access.json`)
+
+`allowedDimensions` lists the dimensions (namespaced IDs such as `minecraft:the_nether`) where Kingdoms may edit blocks and send citizens through portals. An empty list (the default) allows every dimension. Operators can change it with `/sovereignty dimension allow|deny <id>` or `/sovereignty dimension all`, or from the panel. Allowing one dimension while all are allowed restricts Kingdoms to the listed ones.
+
+## Example configurations
+
+[config-examples/](../config-examples/README.md) holds complete sets: single Ollama, two local Kings (`two-kings.json`), multiple providers with fallbacks and budgets, peaceful, warfare (with per-King overrides), low-resource, dedicated server, large population and player-protected. None contains a credential. The test suite validates every file.
 
 ## Two-King playtest
 
 Back up your config and use a fresh world. With Ollama running locally and `llama3.2` installed, copy [two-kings.json](../config-examples/two-kings.json) to `config/artificial-sovereignty/config.json` before launching. The example enables both rulers and sends each its own requests to the same local model. Change either model to another one you have installed to compare them.
 
-Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They choose their own goals. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations.
+Both Kings have equal supplies, two starter beds and enough bread to recruit a worker if the terrain allows. They choose their own goals. World edits and inter-kingdom warfare are enabled. Player hostility is disabled. Use `/sovereignty status` to find the claims and try `@north laws`, `@south offers` or `@north join`. The IDs do not prescribe their spawn locations. With the default `settlement.json` the second King appears only at least 256 blocks from the first (walk that far, or lower `minKingdomSeparation`), and each King scouts for up to one in-game day before founding its claim; set `scoutingDays` to 0 for claims at the spawn points. See [SETTLEMENT.md](SETTLEMENT.md).

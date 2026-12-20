@@ -4,12 +4,16 @@ import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import java.util.List;
@@ -26,8 +30,8 @@ public final class GatheringSupport {
     private GatheringSupport() {}
 
     public static Identifier id(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
-        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+        // RegistryIds uses tryParse: a malformed ID must fail one step, not end the citizen's behavior.
+        return com.swishhyy.artificialsovereignty.world.crafting.RegistryIds.id(value);
     }
 
     public static Item item(String value) {
@@ -56,6 +60,11 @@ public final class GatheringSupport {
             number(args, "dy", 0, -MAX_OFFSET, MAX_OFFSET), number(args, "dz", 0, -MAX_OFFSET, MAX_OFFSET));
     }
 
+    /** Current in-game day, counted on the overworld clock like the rest of the kingdom's records. */
+    public static long day(ServerLevel level) {
+        return level.getServer().overworld().getGameTime() / 24000L;
+    }
+
     public static boolean near(ActionContext context, BlockPos pos, double distance) {
         return context.actor().distanceToSqr(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5) <= distance * distance;
     }
@@ -77,11 +86,36 @@ public final class GatheringSupport {
         }
     }
 
+    /** The main-hand item with its remaining durability, e.g. "iron_pickaxe 40% (100/250)", or "nothing". */
+    public static String held(LivingEntity entity) {
+        ItemStack stack = entity.getMainHandItem();
+        if (stack.isEmpty()) return "nothing";
+        String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+        String wear = stack.isDamageableItem() ? ToolWear.describe(path, stack.getDamageValue(), stack.getMaxDamage()) : null;
+        return wear == null ? path : wear;
+    }
+
     /** Attempts the held tool needs for this block under the survival breaking formula. */
     public static int breakAttempts(ActionContext context, BlockState state, BlockPos pos) {
-        ItemStack tool = context.actor().getMainHandItem();
+        return breakAttempts(context.level(), context.actor().getMainHandItem(), state, pos);
+    }
+
+    /** Attempts {@code tool} needs for this block under the survival breaking formula, Efficiency included. */
+    public static int breakAttempts(ServerLevel level, ItemStack tool, BlockState state, BlockPos pos) {
         boolean harvestable = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
-        return BreakTiming.attempts(state.getDestroySpeed(context.level(), pos), tool.getDestroySpeed(state), harvestable);
+        return BreakTiming.attempts(state.getDestroySpeed(level, pos), toolSpeed(level, tool, state), harvestable);
+    }
+
+    /**
+     * Mining speed of a tool on a block. Efficiency adds level squared plus one, as vanilla's
+     * mining_efficiency attribute does, but only when the tool already speeds the block up.
+     */
+    public static float toolSpeed(ServerLevel level, ItemStack tool, BlockState state) {
+        float speed = tool.getDestroySpeed(state);
+        if (speed <= 1 || tool.isEmpty()) return speed;
+        int efficiency = EnchantmentHelper.getItemEnchantmentLevel(
+            level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY), tool);
+        return efficiency > 0 ? speed + efficiency * efficiency + 1 : speed;
     }
 
     /**

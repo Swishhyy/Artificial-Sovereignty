@@ -4,6 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.annotations.SerializedName;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,7 +21,8 @@ import java.util.regex.Pattern;
  * so templates written before the advanced engine stay valid. The runtime owns survival overrides.
  */
 public record BehaviorMachine(String id, String initialState, Map<String, State> states,
-                              Map<String, String> parameters, List<Interrupt> interrupts, Integer interruptEveryTicks) {
+                              Map<String, String> parameters, List<Interrupt> interrupts, Integer interruptEveryTicks,
+                              @SerializedName("extends") String parent) {
     private static final Gson GSON = new Gson();
     public static final Set<String> PRIMITIVES = PrimitiveCatalog.names();
     public static final String STOP = "STOP";
@@ -38,9 +42,10 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     public static final int DEFAULT_INTERRUPT_INTERVAL = 100;
     private static final String NAME = "[a-zA-Z0-9_-]{1,64}";
     private static final String PARAMETER_NAME = "[a-zA-Z0-9_]{1,32}";
-    static final Pattern REFERENCE = Pattern.compile("\\$\\{([a-zA-Z0-9_]{1,32})}");
-    private static final Set<String> MACHINE_FIELDS = Set.of("id", "initialState", "states", "parameters",
-        "interrupts", "interruptEveryTicks");
+    /** ${name} reads the worker's variables or parameters; ${dept.name}, ${kingdom.name} and ${task.name} read shared scopes. */
+    static final Pattern REFERENCE = Pattern.compile("\\$\\{(?:(dept|kingdom|task)\\.)?([a-zA-Z0-9_]{1,32})}");
+    public static final Set<String> MACHINE_FIELDS = Set.of("id", "initialState", "states", "parameters",
+        "interrupts", "interruptEveryTicks", "extends");
     private static final Set<String> STATE_FIELDS = Set.of("action", "arguments", "onSuccess", "onFailure",
         "timeoutTicks", "onTimeout", "maxRetries", "cooldownTicks", "transitions");
 
@@ -77,11 +82,60 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
 
     public static BehaviorMachine parse(String json) {
         JsonElement tree = JsonParser.parseString(json);
-        if (!tree.isJsonObject()) throw new IllegalArgumentException("A behavior must be a JSON object");
+        if (!tree.isJsonObject())
+            throw new IllegalArgumentException("A behavior must be a JSON object, e.g. {\"id\":\"t\",\"initialState\":\"a\",\"states\":{\"a\":{\"action\":\"wait\",\"arguments\":{\"ticks\":\"40\"},\"onSuccess\":\"STOP\"}}}");
         rejectUnknownFields(tree.getAsJsonObject());
-        BehaviorMachine machine = GSON.fromJson(tree, BehaviorMachine.class);
-        validate(machine);
+        BehaviorMachine machine;
+        try {
+            machine = GSON.fromJson(tree, BehaviorMachine.class);
+        } catch (com.google.gson.JsonParseException wrongType) {
+            throw new IllegalArgumentException("Behavior has a field of the wrong type (" + wrongType.getMessage()
+                + "); maps such as arguments, parameters and when hold only text values", wrongType);
+        }
+        if (machine.parent == null) validateForPublish(machine);
+        else validateExtension(machine);
         return machine;
+    }
+
+    /** A child names its parent with "extends"; the full check runs once it is merged with the parent. */
+    private static void validateExtension(BehaviorMachine child) {
+        requireId("id", child.id);
+        requireId("extends", child.parent);
+        if (child.parent.equals(child.id))
+            throw new IllegalArgumentException("Behavior field 'extends' must name another template, not itself; e.g. \"extends\":\"base_farmer\"");
+        if (child.states != null && child.states.size() > MAX_STATES)
+            throw new IllegalArgumentException("Behavior field 'states' allows at most " + MAX_STATES + " states");
+    }
+
+    /**
+     * Inheritance: the child's states, parameters and interrupts override or add to the parent's; options it
+     * omits come from the parent. The result is a complete template that remembers its parent's id.
+     */
+    public static BehaviorMachine extend(BehaviorMachine parent, BehaviorMachine child) {
+        Map<String, State> states = new LinkedHashMap<>(parent.states);
+        if (child.states != null) states.putAll(child.states);
+        Map<String, String> parameters = new LinkedHashMap<>(parent.parametersOrEmpty());
+        if (child.parameters != null) parameters.putAll(child.parameters);
+        List<Interrupt> interrupts = new ArrayList<>(child.interruptsOrEmpty());
+        for (Interrupt inherited : parent.interruptsOrEmpty()) if (interrupts.size() < MAX_INTERRUPTS) interrupts.add(inherited);
+        BehaviorMachine merged = new BehaviorMachine(child.id, child.initialState != null ? child.initialState : parent.initialState,
+            states, parameters.isEmpty() ? null : parameters, interrupts.isEmpty() ? null : interrupts,
+            child.interruptEveryTicks != null ? child.interruptEveryTicks : parent.interruptEveryTicks, parent.id);
+        validateForPublish(merged);
+        return merged;
+    }
+
+    /** The same graph published under another id, as by the templates field's copy. */
+    public BehaviorMachine withId(String newId) {
+        BehaviorMachine copy = new BehaviorMachine(newId, initialState, states, parameters, interrupts, interruptEveryTicks, parent);
+        validateForPublish(copy);
+        return copy;
+    }
+
+    private static void requireId(String field, String value) {
+        if (value == null || !value.matches(NAME))
+            throw new IllegalArgumentException("Behavior field '" + field + "' must be 1-64 letters, digits, '_' or '-', got '" + value
+                + "'; e.g. \"" + field + "\":\"collect_wood_v2\"");
     }
 
     private static void rejectUnknownFields(JsonObject machine) {
@@ -94,17 +148,43 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
             for (String key : state.getValue().getAsJsonObject().keySet())
                 if (!STATE_FIELDS.contains(key))
                     throw new IllegalArgumentException("State '" + state.getKey() + "' has unknown field '" + key + "'; allowed: " + STATE_FIELDS);
+            var arguments = state.getValue().getAsJsonObject().get("arguments");
+            if (arguments != null && arguments.isJsonObject())
+                for (var argument : arguments.getAsJsonObject().entrySet())
+                    if (!argument.getValue().isJsonPrimitive())
+                        throw new IllegalArgumentException("State '" + state.getKey() + "' argument '" + argument.getKey()
+                            + "' must be one text, number or boolean value, not a list or object; split coordinates as \"x\":\"10\",\"y\":\"64\",\"z\":\"-3\"");
         }
+    }
+
+    /**
+     * Structure plus each primitive's and condition's argument rules. Applied to newly published graphs only:
+     * saved templates are re-checked at load with {@link #validate}, so rules added later never quarantine them.
+     */
+    public static void validateForPublish(BehaviorMachine machine) {
+        validate(machine);
+        for (var entry : machine.states.entrySet()) {
+            String where = "State '" + entry.getKey() + "'";
+            State state = entry.getValue();
+            PrimitiveArguments.check(where + " field 'arguments'", state.action, state.arguments);
+            if (state.transitions != null)
+                for (int i = 0; i < state.transitions.size(); i++)
+                    ConditionCatalog.check(where + " transitions[" + i + "] field 'when'", state.transitions.get(i).when);
+        }
+        for (int i = 0; i < machine.interruptsOrEmpty().size(); i++)
+            ConditionCatalog.check("interrupts[" + i + "] field 'when'", machine.interruptsOrEmpty().get(i).when);
     }
 
     public static void validate(BehaviorMachine machine) {
         Objects.requireNonNull(machine, "machine");
-        if (machine.id == null || !machine.id.matches(NAME))
-            throw new IllegalArgumentException("Behavior field 'id' must match " + NAME);
+        requireId("id", machine.id);
+        if (machine.parent != null) requireId("extends", machine.parent);
         if (machine.states == null || machine.states.isEmpty() || machine.states.size() > MAX_STATES)
-            throw new IllegalArgumentException("Behavior field 'states' must hold 1-" + MAX_STATES + " states");
+            throw new IllegalArgumentException("Behavior field 'states' must hold 1-" + MAX_STATES
+                + " states; e.g. \"states\":{\"rest\":{\"action\":\"wait\",\"arguments\":{\"ticks\":\"40\"},\"onSuccess\":\"STOP\"}}");
         if (machine.initialState == null || !machine.states.containsKey(machine.initialState))
-            throw new IllegalArgumentException("Behavior field 'initialState' must name one of " + stateNames(machine));
+            throw new IllegalArgumentException("Behavior field 'initialState' must name one of its states " + stateNames(machine)
+                + ", got '" + machine.initialState + "'");
         validateParameters(machine);
         Set<String> variables = declaredVariables(machine);
         for (var entry : machine.states.entrySet()) validateState(machine, entry.getKey(), entry.getValue(), variables);
@@ -117,7 +197,8 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
             throw new IllegalArgumentException("Behavior field 'parameters' allows at most " + MAX_PARAMETERS + " entries");
         for (var parameter : parameters.entrySet()) {
             if (parameter.getKey() == null || !parameter.getKey().matches(PARAMETER_NAME))
-                throw new IllegalArgumentException("Parameter name '" + parameter.getKey() + "' must match " + PARAMETER_NAME);
+                throw new IllegalArgumentException("Behavior field 'parameters': name '" + parameter.getKey()
+                    + "' must be 1-32 letters, digits or '_'; e.g. \"parameters\":{\"crop\":\"wheat\"}");
             if (parameter.getValue() == null || parameter.getValue().length() > MAX_PARAMETER_LENGTH)
                 throw new IllegalArgumentException("Parameter '" + parameter.getKey() + "' default must be text of at most "
                     + MAX_PARAMETER_LENGTH + " characters");
@@ -128,18 +209,22 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     private static Set<String> declaredVariables(BehaviorMachine machine) {
         Set<String> names = new HashSet<>(machine.parametersOrEmpty().keySet());
         for (State state : machine.states.values())
-            if (state != null && "set_var".equals(state.action) && state.arguments != null && state.arguments.get("name") != null)
+            if (state != null && "set_var".equals(state.action) && state.arguments != null && state.arguments.get("name") != null
+                    && "self".equals(state.arguments.getOrDefault("scope", "self")))
                 names.add(state.arguments.get("name"));
         return names;
     }
 
     private static void validateState(BehaviorMachine machine, String name, State state, Set<String> variables) {
         if (name == null || !name.matches(NAME))
-            throw new IllegalArgumentException("State name '" + name + "' must match " + NAME);
+            throw new IllegalArgumentException("State name '" + name + "' must be 1-64 letters, digits, '_' or '-'; e.g. \"find_logs\"");
         String where = "State '" + name + "'";
-        if (state == null) throw new IllegalArgumentException(where + " is empty");
+        if (state == null) throw new IllegalArgumentException(where + " is empty; e.g. {\"action\":\"observe\",\"onSuccess\":\"STOP\"}");
         if (!PRIMITIVES.contains(state.action))
-            throw new IllegalArgumentException(where + " field 'action': unknown primitive '" + state.action + "'; allowed: " + PRIMITIVES);
+            throw new IllegalArgumentException(where + " field 'action': unknown primitive '" + state.action + "'"
+                + (com.swishhyy.artificialsovereignty.llm.KingDecision.isField(state.action)
+                    ? " ('" + state.action + "' is a decision field: put it at the top level of the decision, not in a job)" : "")
+                + "; e.g. \"action\":\"find_block\"; allowed: " + PRIMITIVES);
         validateArguments(where + " field 'arguments'", state.arguments, variables);
         validateTarget(machine, where, "onSuccess", state.onSuccess);
         validateTarget(machine, where, "onFailure", state.onFailure);
@@ -195,9 +280,11 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
                 throw new IllegalArgumentException(where + " '" + argument.getKey() + "' must be text of at most " + MAX_ARGUMENT_LENGTH + " characters");
             Matcher reference = REFERENCE.matcher(argument.getValue());
             while (reference.find())
-                if (!variables.contains(reference.group(1)))
-                    throw new IllegalArgumentException(where + " '" + argument.getKey() + "' references ${" + reference.group(1)
-                        + "}, which is neither a declared parameter nor set by a set_var state; known: " + variables);
+                if (reference.group(1) == null && !variables.contains(reference.group(2)))
+                    throw new IllegalArgumentException(where + " '" + argument.getKey() + "' references ${" + reference.group(2)
+                        + "}, which is neither a declared parameter nor set by a set_var state; known: " + variables
+                        + ". Declare it, e.g. \"parameters\":{\"" + reference.group(2) + "\":\"default\"}, or read a shared scope as ${kingdom."
+                        + reference.group(2) + "}");
         }
     }
 
@@ -209,7 +296,8 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
 
     private static void requireRange(String where, String field, Integer value, int min, int max) {
         if (value != null && value != 0 && (value < min || value > max))
-            throw new IllegalArgumentException(where + " field '" + field + "' must be " + min + "-" + max + " (omit to disable), got " + value);
+            throw new IllegalArgumentException(where + " field '" + field + "' must be a whole number " + min + "-" + max
+                + " (omit to disable), got " + value + "; e.g. \"" + field + "\":" + min);
     }
 
     private static String stateNames(BehaviorMachine machine) {

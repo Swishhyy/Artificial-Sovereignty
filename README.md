@@ -6,10 +6,10 @@ Autonomous, LLM-governed civilizations for **Minecraft 26.4 (Fabric)**. Each Kin
 
 ## Getting started
 
-1. Install Java 25, Minecraft 26.4, Fabric Loader 0.20.1 and the matching Fabric API.
+1. Install Java 25, Minecraft 26.4, Fabric Loader 0.20.1 and the matching Fabric API ([installation](docs/INSTALLATION.md)).
 2. Install the mod JAR on the server and client. Start once to generate `config/artificial-sovereignty/config.json`.
-3. Configure and enable a King. For Ollama, run `ollama pull llama3.2` and ensure Ollama is running. The default example is disabled to avoid unrequested provider calls.
-4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Status includes claim coordinates.
+3. Configure and enable a King. For Ollama, run `ollama pull qwen3:8b` and ensure Ollama is running. The default example is disabled to avoid unrequested provider calls.
+4. In Minecraft, administrators can open **`/sovereignty panel`**, edit providers/models/endpoints or enable a King. Explore newly generated chunks or use `/sovereignty spawn`. Kings spawn at least 256 blocks apart and scout for up to a day before founding their claim ([settlement](docs/SETTLEMENT.md)). Status includes claim coordinates, scouting progress and why a King has not been placed yet.
 5. Check local laws with `@king_1 laws` or speak in ordinary chat using `@king_1 Hello, who are you?`.
 
 For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md#two-king-playtest).
@@ -28,23 +28,15 @@ For a two-King local game, see the [Ollama playtest setup](docs/CONFIGURATION.md
 
 ## Administration
 
-| Command | Purpose |
-|---|---|
-| `/sovereignty status` | Kingdoms, claims and estimated population recommendation |
-| `/sovereignty panel` | Operator configuration panel |
-| `/sovereignty inspect <king>` | Citizen assignments, inventories, state and inference activity |
-| `/sovereignty laws <king>` | Read a King's current laws |
-| `/sovereignty addking <id>` | Create a disabled King configuration |
-| `/sovereignty configure <king> <field> <value>` | Edit enabled/provider/model/endpoint/deathPolicy |
-| `/sovereignty limit <field> <value>` | Change a population/review/request limit |
-| `/sovereignty setting <rules/limits/world> <field> <value>` | Change validated server settings |
-| `/sovereignty reload` | Reload server JSON config |
-| `/sovereignty perf` | Measured MSPT/TPS, mod tick time, citizens per simulation tier, heap and a recommendation |
-| `/sovereignty spawn` | Try spawning enabled unspawned Kings near the operator |
-| `/sovereignty review` | Request strategic review within the budget |
-| `/sovereignty recruit` | Test normal cost-and-housing recruitment |
+Operators (level 2+) use `/sovereignty status`, `inspect <king>`, `panel`, `review`, `perf` and `reload`; players use `/kingdom list|info|screen` and talk to Kings in chat with `@<king> ...`. The full list is in [COMMANDS.md](docs/COMMANDS.md).
 
-See [testing](docs/TESTING.md), [provider setup](docs/PROVIDERS.md), [configuration](docs/CONFIGURATION.md), [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [behaviors](docs/BEHAVIORS.md), and [remaining work](docs/ROADMAP.md).
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed (optional), the **Configure** button edits this installation's local config files from the title screen; inside a world it points to the operator panel. Not yet tested in game.
+
+## Documentation
+
+Start with [Installation](docs/INSTALLATION.md), [Configuration](docs/CONFIGURATION.md) and [Troubleshooting](docs/TROUBLESHOOTING.md). All guides:
+
+[Admin Guide](docs/ADMIN_GUIDE.md) · [Appearance](docs/APPEARANCE.md) · [Architecture](docs/ARCHITECTURE.md) · [Behaviors](docs/BEHAVIORS.md) · [Commands](docs/COMMANDS.md) · [Configuration](docs/CONFIGURATION.md) · [Construction](docs/CONSTRUCTION.md) · [Crafting](docs/CRAFTING.md) · [Design](docs/DESIGN.md) · [Dimensions](docs/DIMENSIONS.md) · [Diplomacy](docs/DIPLOMACY.md) · [Economy](docs/ECONOMY.md) · [Farming](docs/FARMING.md) · [Government](docs/GOVERNMENT.md) · [Installation](docs/INSTALLATION.md) · [Knowledge](docs/KNOWLEDGE.md) · [Memory](docs/MEMORY.md) · [Mining](docs/MINING.md) · [Performance](docs/PERFORMANCE.md) · [Player Guide](docs/PLAYER_GUIDE.md) · [Providers](docs/PROVIDERS.md) · [Reliability](docs/RELIABILITY.md) · [Roadmap](docs/ROADMAP.md) · [Settlement](docs/SETTLEMENT.md) · [Testing](docs/TESTING.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Updates](docs/UPDATES.md) · [Warfare](docs/WARFARE.md)
 
 ## Development
 

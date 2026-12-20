@@ -16,8 +16,32 @@ public final class DecisionFields {
         register(new com.swishhyy.artificialsovereignty.governance.JusticeField());
         register(new com.swishhyy.artificialsovereignty.governance.TreatiesField());
         register(new PlacesField());
+        register(new com.swishhyy.artificialsovereignty.navigation.ShareGeographyField());
         register(new com.swishhyy.artificialsovereignty.management.TasksField());
         register(new com.swishhyy.artificialsovereignty.management.DepartmentsField());
+        register(new com.swishhyy.artificialsovereignty.military.MilitaryField());
+        register(new com.swishhyy.artificialsovereignty.world.succession.SuccessionField());
+        register(new com.swishhyy.artificialsovereignty.construction.ProjectsField());
+        register(new com.swishhyy.artificialsovereignty.construction.ZonesField());
+        register(new com.swishhyy.artificialsovereignty.construction.OutpostsField());
+        register(new com.swishhyy.artificialsovereignty.logistics.StorageField());
+        register(new com.swishhyy.artificialsovereignty.memory.RecallField());
+        register(new com.swishhyy.artificialsovereignty.identity.IdentityField());
+        register(new com.swishhyy.artificialsovereignty.identity.CitizenNamesField());
+        register(new com.swishhyy.artificialsovereignty.players.ContractsField());
+        register(new com.swishhyy.artificialsovereignty.world.mining.SitesField());
+        register(new com.swishhyy.artificialsovereignty.logistics.RequestsField());
+        register(new com.swishhyy.artificialsovereignty.logistics.RoutesField());
+        register(new com.swishhyy.artificialsovereignty.economy.EconomyField());
+        register(new com.swishhyy.artificialsovereignty.economy.DealsField());
+        register(new com.swishhyy.artificialsovereignty.farming.FieldsField());
+        register(new com.swishhyy.artificialsovereignty.world.housing.AlarmField());
+        register(new com.swishhyy.artificialsovereignty.simulation.OfflineRecruitsField());
+        register(new com.swishhyy.artificialsovereignty.management.EmergencyField());
+        register(new com.swishhyy.artificialsovereignty.governance.CivicsField());
+        register(new com.swishhyy.artificialsovereignty.players.PlayersField());
+        register(new com.swishhyy.artificialsovereignty.diplomacy.ForeignField());
+        register(new com.swishhyy.artificialsovereignty.world.settlement.SettleField());
     }
 
     private DecisionFields() {}

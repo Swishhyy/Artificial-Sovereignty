@@ -3,8 +3,6 @@ package com.swishhyy.artificialsovereignty.world.farming;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import com.swishhyy.artificialsovereignty.world.action.WorldAction;
-import com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Animal;
@@ -20,8 +18,7 @@ public final class BreedAction implements WorldAction {
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        EntityType<?> species = BuiltInRegistries.ENTITY_TYPE.getOptional(GatheringSupport.id(args.get("species")))
-            .orElseThrow(() -> new IllegalArgumentException("Unknown species"));
+        EntityType<?> species = Livestock.species(args);
         List<Animal> herd = Livestock.nearby(context, Animal.class, Livestock.radius(args),
             animal -> animal.getType() == species && !animal.isBaby());
         long inLove = herd.stream().filter(Animal::isInLove).count();

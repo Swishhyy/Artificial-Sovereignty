@@ -2,6 +2,7 @@ package com.swishhyy.artificialsovereignty.world;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
+import com.swishhyy.artificialsovereignty.construction.Orientation;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
 import net.minecraft.core.BlockPos;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Map;
@@ -40,30 +42,36 @@ import java.util.function.Predicate;
 
 /** Bounded, local, synchronous primitives. No model or command execution. */
 final class WorldActions {
+    /** Paced attempts above this cannot finish within the game's per-action attempt limit. */
+    private static final int MAX_MINE_ATTEMPTS = 120;
     private final ServerLevel level;
     private final Villager actor;
     private final CitizenState citizen;
     private final Villager king;
     private final Predicate<BlockPos> mayEdit;
+    /** Where loose items may be picked up: wider than mayEdit (no claim needed), never protected or foreign land. */
+    private final Predicate<BlockPos> mayGather;
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
 
     WorldActions(Villager actor, CitizenState citizen, Villager king,
-                 Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report, Map<String, Blueprint> blueprints) {
+                 Predicate<BlockPos> mayEdit, Predicate<BlockPos> mayGather, Predicate<LivingEntity> mayAttack,
+                 Consumer<String> report, Map<String, Blueprint> blueprints) {
         this.level = (ServerLevel) actor.level();
         this.actor = actor;
         this.citizen = citizen;
         this.king = king;
         this.mayEdit = mayEdit;
+        this.mayGather = mayGather;
         this.mayAttack = mayAttack;
         this.report = report;
         this.blueprints = blueprints;
     }
 
+    /** Throws IllegalArgumentException with the reason for bad arguments; the interpreter records it as a failure. */
     Outcome perform(String action, Map<String, String> args) {
-        try {
-            return switch (action) {
+        return switch (action) {
                 case "find_block" -> find(args);
                 case "move_to" -> move(args);
                 case "observe" -> observe();
@@ -77,38 +85,33 @@ final class WorldActions {
                 case "equip" -> equip(args);
                 case "unequip" -> unequip();
                 case "build" -> build(args);
-                case "eat" -> eat();
                 case "sleep" -> sleep();
-                case "attack" -> attack(args);
                 case "interact" -> interact(args);
                 case "check_condition" -> check(args);
-                default -> Outcome.FAILURE;
-            };
-        } catch (IllegalArgumentException exception) {
-            return Outcome.FAILURE;
-        }
+                default -> throw new IllegalArgumentException("no core implementation of primitive " + action);
+        };
     }
 
     private static Identifier id(String value) {
-        if (value == null || value.isBlank()) throw new IllegalArgumentException("Missing identifier");
-        return value.contains(":") ? Identifier.parse(value) : Identifier.withDefaultNamespace(value);
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("missing item or block ID argument, e.g. \"item\":\"oak_log\"");
+        return com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.id(value);
     }
 
     private static Item item(String value) {
         Item item = BuiltInRegistries.ITEM.getValue(id(value));
-        if (item == null || item == Items.AIR) throw new IllegalArgumentException("Unknown item");
+        if (item == null || item == Items.AIR) throw new IllegalArgumentException("unknown item '" + value + "'; use an item ID like oak_planks");
         return item;
     }
 
     private static Block block(String value) {
         Block block = BuiltInRegistries.BLOCK.getValue(id(value));
-        if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("Unknown block");
+        if (block == null || block == Blocks.AIR) throw new IllegalArgumentException("unknown block '" + value + "'; use a block ID like oak_log");
         return block;
     }
 
     private int number(Map<String, String> args, String key, int fallback, int min, int max) {
         int result = args.containsKey(key) ? Integer.parseInt(args.get(key)) : fallback;
-        if (result < min || result > max) throw new IllegalArgumentException("Out of range");
+        if (result < min || result > max) throw new IllegalArgumentException(key + " must be " + min + "-" + max + ", got " + result);
         return result;
     }
 
@@ -120,7 +123,7 @@ final class WorldActions {
         if (args.containsKey("x") && args.containsKey("y") && args.containsKey("z")) {
             return new BlockPos(Integer.parseInt(args.get("x")), Integer.parseInt(args.get("y")), Integer.parseInt(args.get("z")));
         }
-        if (citizen.targetBlock == null) throw new IllegalArgumentException("No remembered target");
+        if (citizen.targetBlock == null) throw new IllegalArgumentException("no remembered target; run find_block first or pass x,y,z");
         return BlockPos.of(citizen.targetBlock).offset(number(args, "dx", 0, -16, 16),
             number(args, "dy", 0, -16, 16), number(args, "dz", 0, -16, 16));
     }
@@ -144,7 +147,7 @@ final class WorldActions {
         double best = Double.MAX_VALUE;
         for (BlockPos probe : BlockPos.betweenClosed(center.offset(-radius, -4, -radius), center.offset(radius, 4, radius))) {
             if (!loaded(probe) || !level.getBlockState(probe).is(target)) continue;
-            if ("true".equals(args.get("mature")) && target instanceof CropBlock crop && !crop.isMaxAge(level.getBlockState(probe))) continue;
+            if ("true".equals(args.get("mature")) && !com.swishhyy.artificialsovereignty.world.farming.Ripeness.mature(level, probe)) continue;
             double distance = actor.distanceToSqr(probe.getX(), probe.getY(), probe.getZ());
             if (distance < best) {
                 best = distance;
@@ -175,7 +178,11 @@ final class WorldActions {
                 .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
             return p == null ? Outcome.FAILURE : navigate(p.blockPosition(), 3);
         }
-        if ("bed".equals(target) && citizen.bed != null) return navigate(BlockPos.of(Long.parseLong(citizen.bed)), 2);
+        if ("bed".equals(target) && citizen.bed != null) {
+            // The bed position means nothing in another dimension; walking to the same coordinates there is wrong.
+            if (citizen.bedDimension != null && !level.dimension().identifier().toString().equals(citizen.bedDimension)) return Outcome.FAILURE;
+            return navigate(BlockPos.of(Long.parseLong(citizen.bed)), 2);
+        }
         return navigate(position(args), 2.5);
     }
 
@@ -193,16 +200,20 @@ final class WorldActions {
             var state = level.getBlockState(p);
             if (!state.isAir()) blocks.merge(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), 1, Integer::sum);
         }
-        return "At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory());
+        return "At " + origin + ", observed " + blocks + "; inventory " + describe(actor.getInventory())
+            + "; holding " + com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.held(actor);
     }
 
     static String describe(Container inventory) {
         Map<String, Integer> counts = new TreeMap<>();
+        StringBuilder worn = new StringBuilder();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack s = inventory.getItem(i);
             if (!s.isEmpty()) counts.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+            if (s.isDamaged()) worn.append(", ").append(com.swishhyy.artificialsovereignty.world.gathering.ToolWear.describe(
+                BuiltInRegistries.ITEM.getKey(s.getItem()).getPath(), s.getDamageValue(), s.getMaxDamage()));
         }
-        return counts.toString();
+        return worn.isEmpty() ? counts.toString() : counts + " worn: " + worn.substring(2);
     }
 
     private Outcome harvest(Map<String, String> args) {
@@ -241,8 +252,23 @@ final class WorldActions {
         if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) return Outcome.FAILURE;
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
-        // Mining is paced, never an instantaneous bulk edit.
-        if (citizen.actionTicks < Math.max(1, Math.min(15, (int) Math.ceil(state.getDestroySpeed(level, pos) * 2)))) return Outcome.RUNNING;
+        String hazard = com.swishhyy.artificialsovereignty.world.mining.MiningHazards.singleBlock(level, pos, actor.blockPosition());
+        if (hazard != null) {
+            report.accept("mine_block refused: " + hazard + ".");
+            return Outcome.FAILURE;
+        }
+        // Mining is paced by the survival breaking time for the held tool, never an instantaneous bulk edit.
+        int needed = com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.breakAttempts(level, actor.getMainHandItem(), state, pos);
+        if (needed > MAX_MINE_ATTEMPTS) {
+            report.accept("Mining " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " is too slow with the held tool.");
+            return Outcome.FAILURE;
+        }
+        if (citizen.breakingBlock == null || citizen.breakingBlock != pos.asLong()) {
+            citizen.breakingBlock = pos.asLong();
+            citizen.breakingAttempts = 0;
+        }
+        if (++citizen.breakingAttempts < needed) return Outcome.RUNNING;
+        citizen.breakingBlock = null;
         boolean removed = level.destroyBlock(pos, false, actor);
         if (removed) {
             Block.dropResources(state, level, pos, null, actor, actor.getMainHandItem());
@@ -292,6 +318,7 @@ final class WorldActions {
                 return Outcome.FAILURE;
             }
         } else {
+            if (args.containsKey("facing")) state = state.trySetValue(BlockStateProperties.HORIZONTAL_FACING, direction);
             if (!state.canSurvive(level, pos) || !level.setBlock(pos, state, 3)) return Outcome.FAILURE;
         }
         PhysicalInventory.take(actor.getInventory(), item, 1);
@@ -301,9 +328,12 @@ final class WorldActions {
     private Outcome collect(Map<String, String> args) {
         Item filter = args.containsKey("item") ? item(args.get("item")) : null;
         var nearby = level.getEntitiesOfClass(ItemEntity.class, actor.getBoundingBox().inflate(8),
-            e -> e.isAlive() && (filter == null || e.getItem().is(filter)));
-        ItemEntity closest = nearby.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
-        if (closest == null) return Outcome.FAILURE;
+            // Like any other world edit: only where the kingdom may work (never protected areas or other claims).
+            e -> e.isAlive() && mayGather.test(e.blockPosition()) && (filter == null || e.getItem().is(filter)));
+        // Items under their pickup delay (fresh drops, a player's death drops) are waited for, never taken early.
+        ItemEntity closest = nearby.stream().filter(e -> !e.hasPickUpDelay())
+            .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
+        if (closest == null) return nearby.isEmpty() ? Outcome.FAILURE : Outcome.RUNNING;
         if (actor.distanceToSqr(closest) > 4) return navigate(closest.blockPosition(), 1.5);
         var stack = closest.getItem();
         // Never strip item components from special stacks: only ordinary default stacks are handled.
@@ -326,20 +356,15 @@ final class WorldActions {
                 if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
             if (!table) return Outcome.FAILURE;
         }
-        var inventory = actor.getInventory();
-        Item output = item(name);
-        if (PhysicalInventory.capacity(inventory, output) < recipe.output()) return Outcome.FAILURE;
-        for (var ingredient : recipe.inputs().entrySet())
-            if (PhysicalInventory.count(inventory, item(ingredient.getKey())) < ingredient.getValue()) return Outcome.FAILURE;
-        for (var ingredient : recipe.inputs().entrySet())
-            PhysicalInventory.take(inventory, item(ingredient.getKey()), ingredient.getValue());
-        PhysicalInventory.put(inventory, output, recipe.output());
-        return Outcome.SUCCESS;
+        Map<Item, Integer> inputs = new HashMap<>();
+        for (var ingredient : recipe.inputs().entrySet()) inputs.merge(item(ingredient.getKey()), ingredient.getValue(), Integer::sum);
+        return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
+            actor.getInventory()), inputs, item(name), recipe.output()) ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
     /**
      * Advanced crafting uses Minecraft's live recipe manager (including data packs).
-     * The King supplies a 2x2 or 3x3 row-major grid; special component recipes are rejected.
+     * The King supplies a 2x2 or 3x3 row-major grid; real stacks (damaged, enchanted, potions) are used and remainders returned.
      */
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
@@ -349,34 +374,7 @@ final class WorldActions {
                 if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
             if (!table) return Outcome.FAILURE;
         }
-        String[] cells = args.get("grid").split(",", -1);
-        if (cells.length != size * size) return Outcome.FAILURE;
-        Map<Item, Integer> ingredients = new HashMap<>();
-        var stacks = new ArrayList<ItemStack>();
-        for (String cell : cells) {
-            String name = cell.trim();
-            if (name.equals("-") || name.isEmpty()) stacks.add(ItemStack.EMPTY);
-            else {
-                Item ingredient = item(name);
-                ingredients.merge(ingredient, 1, Integer::sum);
-                stacks.add(new ItemStack(ingredient));
-            }
-        }
-        var input = CraftingInput.of(size, size, stacks);
-        var match = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
-        if (match.isEmpty()) return Outcome.FAILURE;
-        var recipe = match.get().value();
-        if (recipe.isSpecial() || recipe.getRemainingItems(input).stream().anyMatch(stack -> !stack.isEmpty())) return Outcome.FAILURE;
-        var output = recipe.assemble(input);
-        if (output.isEmpty() || !ItemStack.isSameItemSameComponents(output, new ItemStack(output.getItem()))) return Outcome.FAILURE;
-        if (args.containsKey("item") && !output.is(item(args.get("item")))) return Outcome.FAILURE;
-        var inventory = actor.getInventory();
-        if (PhysicalInventory.capacity(inventory, output.getItem()) < output.getCount()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet())
-            if (PhysicalInventory.count(inventory, ingredient.getKey()) < ingredient.getValue()) return Outcome.FAILURE;
-        for (var ingredient : ingredients.entrySet()) PhysicalInventory.take(inventory, ingredient.getKey(), ingredient.getValue());
-        PhysicalInventory.put(inventory, output.getItem(), output.getCount());
-        return Outcome.SUCCESS;
+        return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
     }
 
     private Outcome furnace(Map<String, String> args) {
@@ -385,7 +383,15 @@ final class WorldActions {
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         if (!(level.getBlockEntity(pos) instanceof Container furnace)) return Outcome.FAILURE;
-        return FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        Outcome outcome = FurnaceWork.operate(actor.getInventory(), furnace, args.get("operation"), item(args.get("item")));
+        // As when a player takes furnace output, the stored smelting experience pops as real orbs for collect_experience.
+        if (outcome == Outcome.SUCCESS && "collect".equals(args.get("operation"))
+            && furnace instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity cooking) {
+            cooking.getRecipesToAwardAndPopExperience(level, actor.position());
+            // Popping does not clear the bank (only the player award does), so clear it or every collect pops it again.
+            ((com.swishhyy.artificialsovereignty.mixin.FurnaceRecipesUsedAccessor) cooking).sovereignty$recipesUsed().clear();
+        }
+        return outcome;
     }
 
     private Outcome transfer(Map<String, String> args) {
@@ -397,8 +403,8 @@ final class WorldActions {
             if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
             Outcome approach = navigate(pos, 3);
             if (approach != Outcome.SUCCESS) return approach;
-            if (!(level.getBlockEntity(pos) instanceof Container container)) return Outcome.FAILURE;
-            other = container;
+            other = com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.containerAt(level, pos);
+            if (other == null) return Outcome.FAILURE;
         } else {
             if (king == null || king == actor || king.level() != level) return Outcome.FAILURE;
             Outcome approach = navigate(king.blockPosition(), 3);
@@ -427,10 +433,16 @@ final class WorldActions {
     private Outcome build(Map<String, String> args) {
         Blueprint blueprint = blueprints.get(args.get("blueprint"));
         if (blueprint == null) return Outcome.FAILURE;
+        blueprint = com.swishhyy.artificialsovereignty.world.construction.Sites.buildDesign(blueprints, args, report);
+        if (blueprint == null) return Outcome.FAILURE;
         BlockPos anchor = position(args);
+        // Every argument shapes the design or its placement, so any change (or another anchor) is another build.
+        citizen.buildTarget(new java.util.TreeMap<>(args) + "@" + anchor.asLong());
         if (citizen.blueprintIndex >= blueprint.blocks().size()) { citizen.blueprintIndex = 0; return Outcome.SUCCESS; }
         var placement = blueprint.blocks().get(citizen.blueprintIndex);
-        BlockPos pos = anchor.offset(placement.x(), placement.y(), placement.z());
+        Orientation orientation = Orientation.parse(args.get("rotation"), args.get("mirror"));
+        int[] offset = orientation.offset(placement.x(), placement.z());
+        BlockPos pos = anchor.offset(offset[0], placement.y(), offset[1]);
         if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
         Item requested = item(placement.item());
         if (!(requested instanceof BlockItem blockItem)) return Outcome.FAILURE;
@@ -438,8 +450,11 @@ final class WorldActions {
             citizen.blueprintIndex++;
             return Outcome.RUNNING;
         }
-        Outcome result = place(Map.of("x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()),
+        Map<String, String> placeArgs = new HashMap<>(Map.of("x", Integer.toString(pos.getX()), "y", Integer.toString(pos.getY()),
             "z", Integer.toString(pos.getZ()), "item", placement.item()));
+        if (placement.facing() != null || !orientation.equals(Orientation.NONE))
+            placeArgs.put("facing", orientation.facing(placement.facing() == null ? "north" : placement.facing()));
+        Outcome result = place(placeArgs);
         if (result == Outcome.SUCCESS) {
             citizen.blueprintIndex++;
             citizen.actionTicks = 0;
@@ -461,13 +476,6 @@ final class WorldActions {
         return Outcome.SUCCESS;
     }
 
-    private Outcome eat() {
-        if (!PhysicalInventory.take(actor.getInventory(), Items.BREAD, 1)) return Outcome.FAILURE;
-        citizen.hungerDays = 0;
-        actor.heal(2);
-        return Outcome.SUCCESS;
-    }
-
     private Outcome sleep() {
         if (citizen.bed == null || (citizen.bedDimension != null
             && !level.dimension().identifier().toString().equals(citizen.bedDimension))) return Outcome.FAILURE;
@@ -480,6 +488,7 @@ final class WorldActions {
         if (actor.isSleeping()) {
             if (citizen.actionTicks < 20) return Outcome.RUNNING;
             actor.stopSleeping();
+            citizen.lastSleptDay = level.getServer().overworld().getGameTime() / 24000L;
             return Outcome.SUCCESS;
         }
         return actor.startSleeping(head) ? Outcome.RUNNING : Outcome.FAILURE;
@@ -499,6 +508,10 @@ final class WorldActions {
         }
         if ("open".equals(operation) || "close".equals(operation)) {
             var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) {
+                level.setBlock(pos, state.setValue(net.minecraft.world.level.block.FenceGateBlock.OPEN, "open".equals(operation)), 10);
+                return Outcome.SUCCESS;
+            }
             if (!(state.getBlock() instanceof DoorBlock door) || !door.type().canOpenByHand()) return Outcome.FAILURE;
             BlockPos other = state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
             if (!loaded(other) || !mayEdit.test(other) || !level.getBlockState(other).is(door)) return Outcome.FAILURE;
@@ -534,20 +547,15 @@ final class WorldActions {
                 e -> e != actor && e.isAlive() && mayAttack.test(e)
                     && (!args.containsKey("name") || args.get("name").equals(e.getName().getString()))).isEmpty();
             case "hungry" -> citizen.hungerDays > 0;
+            case "lava_nearby" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.lavaNearby(level, actor,
+                number(args, "radius", 4, 1, com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.MAX_LAVA_RADIUS));
+            case "mob_nearby" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.mobNearby(level, actor, args.get("entity"),
+                number(args, "radius", 16, 1, com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.MAX_MOB_RADIUS));
+            case "in_dimension" -> com.swishhyy.artificialsovereignty.world.dimensions.DimensionConditions.inDimension(level, args.get("dimension"));
             case "block" -> loaded(position(args)) && level.getBlockState(position(args)).is(block(args.get("block")));
-            default -> false;
+            case "alert", "objective" -> com.swishhyy.artificialsovereignty.world.military.MilitaryConditions.test(args.get("condition"), actor, args);
+            default -> throw new IllegalArgumentException("unknown condition '" + args.get("condition") + "'");
         };
         return result ? Outcome.SUCCESS : Outcome.FAILURE;
-    }
-
-    private Outcome attack(Map<String, String> args) {
-        var targets = level.getEntitiesOfClass(LivingEntity.class, actor.getBoundingBox().inflate(32),
-            e -> e != actor && e.isAlive() && mayAttack.test(e)
-                && (!args.containsKey("name") || args.get("name").equals(e.getName().getString())));
-        LivingEntity target = targets.stream().min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
-        if (target == null) return Outcome.FAILURE;
-        if (actor.distanceToSqr(target) > 6.25) return navigate(target.blockPosition(), 2);
-        if (!actor.hasLineOfSight(target)) return Outcome.FAILURE;
-        return target.hurtServer(level, actor.damageSources().mobAttack(actor), 2.0f) ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 }

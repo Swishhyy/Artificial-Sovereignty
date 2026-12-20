@@ -13,6 +13,7 @@ public final class Journey {
 
     public enum Progress { ADVANCED, STALLED, TURNED }
 
+    private final Point origin;
     private final List<Point> route;
     private final int timeoutAttempts;
     private int leg;
@@ -23,14 +24,34 @@ public final class Journey {
     private Point waypoint;
     private int discoveries;
 
-    public Journey(List<Point> route, int timeoutAttempts) {
+    public Journey(Point origin, List<Point> route, int timeoutAttempts) {
         if (route.isEmpty()) throw new IllegalArgumentException("Empty route");
+        this.origin = origin;
         this.route = List.copyOf(route);
         this.timeoutAttempts = timeoutAttempts;
     }
 
+    /** Where the journey started. */
+    public Point origin() {
+        return origin;
+    }
+
+    /** The last stop of the route. */
+    public Point destination() {
+        return route.get(route.size() - 1);
+    }
+
+    /** True once every leg has been reached. */
+    public boolean complete() {
+        return leg >= route.size();
+    }
+
     public Point goal() {
         return route.get(leg);
+    }
+
+    public boolean onLastLeg() {
+        return leg == route.size() - 1;
     }
 
     /** Heading index for {@link WaypointPlanner#candidates}; non-zero only while detouring. */

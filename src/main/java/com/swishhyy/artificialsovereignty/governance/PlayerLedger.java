@@ -18,7 +18,10 @@ public final class PlayerLedger {
     public static final int RECENT_FACTS = 12;
     public static final int MAX_DETAIL = 80;
     public static final Set<String> KINDS = Set.of("entered", "left", "broke_block", "harmed_citizen", "harmed_king",
-        "traded", "donated", "joined", "left_kingdom", "paid_tax", "law_violation", "fine_paid", "pardoned");
+        "traded", "donated", "joined", "left_kingdom", "paid_tax", "law_violation", "fine_paid", "pardoned",
+        "restitution_paid", "exiled", "detained", "acquitted", "convicted", "bounty_claimed", "appointed", "applied",
+        "took_items", "arrested", "surrendered",
+        "assisted", "stole", "betrayed", "contract_fulfilled", "fought_alongside", "agreement");
 
     public record Fact(long day, String kind, String detail) {
         @Override public String toString() {
@@ -55,6 +58,17 @@ public final class PlayerLedger {
 
     public PlayerRecord get(String uuid) {
         return players.get(uuid);
+    }
+
+    /** UUID of a player this kingdom has observed, by UUID, "player:UUID" or a unique last-known name; null when unknown. */
+    public String resolve(String subject) {
+        String key = subject.startsWith("player:") ? subject.substring(7) : subject;
+        if (players.containsKey(key)) return key;
+        List<String> matches = players.entrySet().stream()
+            .filter(entry -> entry.getValue().name.equalsIgnoreCase(key)).map(Map.Entry::getKey).toList();
+        if (matches.size() > 1) throw new IllegalArgumentException("Name " + key + " matches several players; use one of "
+            + matches.stream().map(uuid -> "player:" + uuid).toList());
+        return matches.isEmpty() ? null : matches.getFirst();
     }
 
     public int size() {

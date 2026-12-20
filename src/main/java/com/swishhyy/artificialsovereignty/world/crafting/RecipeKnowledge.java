@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty.world.crafting;
 
 import com.swishhyy.artificialsovereignty.knowledge.KnowledgeQuery;
+import com.swishhyy.artificialsovereignty.knowledge.RecipePlanner;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
@@ -15,6 +16,8 @@ import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.block.Block;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -37,18 +40,27 @@ public final class RecipeKnowledge {
         }
     }
 
-    /** Empty when the term is not a prefixed query; otherwise the bounded answer or the reason it failed. */
-    public static Optional<String> answer(MinecraftServer server, String term) {
-        try {
-            return KnowledgeQuery.parse(term).map(query -> switch (query.kind()) {
-                case RECIPE -> recipes(server, term, RegistryIds.item(query.subject()));
-                case USES -> uses(server, term, RegistryIds.item(query.subject()));
-                case WORKSTATION -> stations(server, term, RegistryIds.item(query.subject()));
-                case TOOL -> tools(term, RegistryIds.block(query.subject()));
-            });
-        } catch (IllegalArgumentException invalid) {
-            return Optional.of(term + ": " + invalid.getMessage());
-        }
+    /** Answers a recipe, uses, workstation or tool query; IllegalArgumentException for unknown IDs. */
+    public static String answer(MinecraftServer server, KnowledgeQuery query, String term) {
+        return switch (query.kind()) {
+            case RECIPE -> recipes(server, term, RegistryIds.item(query.subject()));
+            case USES -> uses(server, term, RegistryIds.item(query.subject()));
+            case WORKSTATION -> stations(server, term, RegistryIds.item(query.subject()));
+            case TOOL -> tools(term, RegistryIds.block(query.subject()));
+            default -> throw new IllegalArgumentException("not a recipe query");
+        };
+    }
+
+    /** A production plan for one {@code item}; with stock it reports what is missing and what it uses. */
+    public static String plan(MinecraftServer server, String term, String item, Map<String, Integer> stock, boolean againstStock) {
+        String id = RegistryIds.of(RegistryIds.item(item));
+        Map<String, List<RecipePlanner.Option>> book = new HashMap<>();
+        all(server).forEach(recipe -> book.computeIfAbsent(RegistryIds.of(recipe.output()), key -> new ArrayList<>())
+            .add(new RecipePlanner.Option(recipe.station(), recipe.count(), recipe.ingredients().stream()
+                .map(ingredient -> ingredient.items().map(holder -> RegistryIds.of(holder.value())).toList())
+                .filter(alternatives -> !alternatives.isEmpty()).toList())));
+        var plan = RecipePlanner.plan(id, 1, output -> book.getOrDefault(output, List.of()), stock);
+        return KnowledgeQuery.answer(term, RecipePlanner.lines(plan, againstStock), "");
     }
 
     private static String recipes(MinecraftServer server, String term, Item item) {

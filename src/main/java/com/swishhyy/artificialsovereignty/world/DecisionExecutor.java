@@ -5,14 +5,17 @@ import com.google.gson.JsonObject;
 import com.swishhyy.artificialsovereignty.ArtificialSovereignty;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorMachine;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
+import com.swishhyy.artificialsovereignty.chat.MessageTone;
+import com.swishhyy.artificialsovereignty.chat.RepeatGate;
 import com.swishhyy.artificialsovereignty.config.ModConfiguration;
 import com.swishhyy.artificialsovereignty.governance.GovernmentPlan;
 import com.swishhyy.artificialsovereignty.governance.Correspondence;
 import com.swishhyy.artificialsovereignty.llm.KingDecision;
-import com.swishhyy.artificialsovereignty.world.crafting.RecipeKnowledge;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionContext;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandler;
 import com.swishhyy.artificialsovereignty.world.decision.DecisionHandlers;
+import com.swishhyy.artificialsovereignty.world.chat.KingdomChat;
+import com.swishhyy.artificialsovereignty.world.integrity.KingdomSnapshot;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +27,10 @@ final class DecisionExecutor {
     private static final Gson GSON = new Gson();
     private final SovereigntyGame game;
 
+    /** A King repeating the same public line within this many ticks (five minutes) is kept out of chat. */
+    private static final long REPEATED_SPEECH_TICKS = 6000;
+    private final RepeatGate repeatedSpeech = new RepeatGate(REPEATED_SPEECH_TICKS);
+
     DecisionExecutor(SovereigntyGame game) { this.game = game; }
 
     /** Why a decision was rejected; {@code beforeMutation} means only parsing/validation failed and nothing changed. */
@@ -33,22 +40,27 @@ final class DecisionExecutor {
     Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
         boolean validated = false;
+        // Saved data of every kingdom before mutation; restored if anything fails before the commit point.
+        KingdomSnapshot snapshot = null;
+        boolean committed = false;
         try {
             JsonObject response = KingDecision.parse(raw);
-            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius());
-            BehaviorMachine machine = response.has("behavior") ? BehaviorMachine.parse(response.get("behavior").toString()) : null;
+            var government = GovernmentPlan.preview(state.government, response, game.configuration().world().maxClaimRadius(),
+                server.overworld().getGameTime() / 24000L);
+            BehaviorMachine machine = response.has("behavior") ? com.swishhyy.artificialsovereignty.world.behavior.TemplateComposition.prepare(
+                state, BehaviorMachine.parse(response.get("behavior").toString())) : null;
             Blueprint blueprint = response.has("blueprint") ? GSON.fromJson(response.get("blueprint"), Blueprint.class) : null;
-            if (machine != null && state.templates.size() >= 128 && !state.templates.containsKey(machine.id()))
-                throw new IllegalArgumentException("Template limit reached");
             if (blueprint != null && state.blueprints.size() >= 64 && !state.blueprints.containsKey(blueprint.id()))
-                throw new IllegalArgumentException("Blueprint limit reached");
+                throw new IllegalArgumentException("blueprint: the kingdom already keeps 64 blueprints; reuse an existing id to replace one");
             java.util.Map<String, Barter> validatedOffers = null;
             if (response.has("offers")) {
                 var offers = response.getAsJsonObject("offers");
-                if (offers.size() > 12) throw new IllegalArgumentException("Too many offers");
+                if (offers.size() > 12)
+                    throw new IllegalArgumentException("offers allows at most 12 entries, got " + offers.size() + "; e.g. {\"lunch\":{\"give\":\"bread\",\"quantity\":1,\"receive\":\"wheat\",\"price\":3}}");
                 validatedOffers = new java.util.LinkedHashMap<>();
                 for (var entry : offers.entrySet()) {
-                    if (!entry.getKey().matches("[a-z0-9_-]{1,32}")) throw new IllegalArgumentException("Invalid offer ID");
+                    if (!entry.getKey().matches("[a-z0-9_-]{1,32}"))
+                        throw new IllegalArgumentException("offers key '" + entry.getKey() + "' must be 1-32 lowercase letters, digits, '_' or '-'; e.g. \"lunch\"");
                     Barter offer = GSON.fromJson(entry.getValue(), Barter.class);
                     offer.validate();
                     validatedOffers.put(entry.getKey(), offer);
@@ -56,37 +68,45 @@ final class DecisionExecutor {
             }
             // Every extension field is prepared before anything is mutated, so one bad field rejects the whole decision.
             var context = new DecisionContext(server, game.configuration(), settings, state, game.kingdoms(),
-                (id, category, summary) -> game.appendEvent(server, id, category, summary));
+                (id, category, summary) -> game.appendEvent(server, id, category, summary), response);
             var appliers = new java.util.ArrayList<Runnable>();
             for (var entry : response.entrySet()) {
                 DecisionHandler handler = DecisionHandlers.get(entry.getKey());
                 if (handler != null) appliers.add(handler.prepare(context, entry.getValue()));
             }
             validated = true;
+            snapshot = KingdomSnapshot.capture(game.kingdoms());
             if (validatedOffers != null) state.offers = validatedOffers;
             if (response.has("knowledge")) {
-                StringBuilder notes = new StringBuilder();
+                var notes = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes();
                 for (var query : response.getAsJsonArray("knowledge")) {
                     String term = query.getAsString();
                     if (term.startsWith("template:") || term.startsWith("blueprint:")) {
                         String id = term.substring(term.indexOf(':') + 1);
                         Object design = term.startsWith("template:") ? state.templates.get(id) : state.blueprints.get(id);
-                        notes.append(term).append("=").append(GSON.toJson(design)).append('\n');
+                        notes.add(term, term + "=" + GSON.toJson(design));
                         continue;
                     }
-                    var liveAnswer = RecipeKnowledge.answer(server, term);
+                    var reference = com.swishhyy.artificialsovereignty.llm.KingReference.answer(term)
+                        .or(() -> com.swishhyy.artificialsovereignty.world.observation.SectionQuery.answer(term, () -> new com.swishhyy.artificialsovereignty.world.observation.ObservationContext(
+                            server, game.configuration(), settings, state, game.kingEntity(server, state), game.kingdoms())));
+                    if (reference.isPresent()) {
+                        notes.add(term, reference.get());
+                        continue;
+                    }
+                    var liveAnswer = com.swishhyy.artificialsovereignty.world.knowledge.KnowledgeAnswers.answer(server, state, game.kingEntity(server, state), term);
                     if (liveAnswer.isPresent()) {
-                        notes.append(liveAnswer.get()).append('\n');
+                        notes.add(term, liveAnswer.get());
                         continue;
                     }
-                    notes.append(term).append(": ").append(com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term));
                     String lower = term.toLowerCase(java.util.Locale.ROOT);
-                    notes.append(" item IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
-                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
-                    notes.append(" block IDs: ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream()
-                        .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList()).append('\n');
+                    notes.add(term, term + ": " + com.swishhyy.artificialsovereignty.knowledge.KnowledgeCatalog.search(term)
+                        + " item IDs: " + net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream()
+                            .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList()
+                        + " block IDs: " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream()
+                            .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
                 }
-                state.knowledgeNotes = safe(notes.toString(), 5000);
+                state.knowledgeNotes = safe(notes.render(), com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes.MAX_CHARACTERS);
                 state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 200);
             }
             if (blueprint != null) state.blueprints.put(blueprint.id(), blueprint);
@@ -103,9 +123,9 @@ final class DecisionExecutor {
                 }
             }
             if (response.has("objective") && response.get("objective").isJsonPrimitive())
-                state.objective = safe(response.get("objective").getAsString(), 500);
+                state.objective = safe(response.get("objective").getAsString(), KingDecision.MAX_OBJECTIVE_CHARS);
             if (response.has("memory") && response.get("memory").isJsonPrimitive())
-                state.memory = safe(response.get("memory").getAsString(), 2500);
+                state.memory = safe(response.get("memory").getAsString(), KingDecision.MAX_MEMORY_CHARS);
             if (machine != null) {
                 int version = TemplateLifecycle.publish(state, machine);
                 boolean assignAll = response.has("assignAll")
@@ -118,44 +138,65 @@ final class DecisionExecutor {
                 game.appendEvent(server, settings.id(), "template", "King published behavior " + machine.id() + " v" + version);
             }
             applyAssignments(server, settings, state, response);
+            com.swishhyy.artificialsovereignty.diplomacy.StanceChanges.record(state.government.relationships, government.relationships, response,
+                server.overworld().getGameTime() / 24000L, state.relations().foreign(), (category, text) -> game.appendEvent(server, settings.id(), category, text));
             state.government = government;
             if (response.has("diplomacy") && response.get("diplomacy").isJsonObject()) {
                 for (var entry : response.getAsJsonObject("diplomacy").entrySet())
-                    game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state));
+                    if (!game.deliver(server, settings.id(), entry.getKey(), safe(entry.getValue().getAsString(), 300), game.kingEntity(server, state)))
+                        game.appendEvent(server, settings.id(), "diplomacy_undelivered", safe(entry.getKey(), 64)
+                            + " did not receive your message: unknown or fallen King, full inbox, or (messenger mode) no envoy in person.");
             }
-            if (response.has("recruit") && response.get("recruit").getAsInt() > 0) {
+            appliers.forEach(Runnable::run);
+            committed = true;
+            // Entity and chat effects follow the commit point: a snapshot cannot undo them, and their failure
+            // must not skip the acknowledgement and save of the committed decision.
+            afterCommit(server, settings, "renaming titled citizens", () -> renameTitled(server, settings, state, response));
+            if (response.has("recruit") && response.get("recruit").getAsInt() > 0) afterCommit(server, settings, "recruitment", () -> {
                 if (!game.recruit(server, settings.id())) {
-                    game.appendEvent(server, settings.id(), "recruitment_failed",
-                        "Recruitment requires bread, room under population cap and safe unclaimed bed.");
+                    game.appendEvent(server, settings.id(), "recruitment_failed", "Recruitment failed: " + game.recruitFailure(server, settings.id()));
                 } else if (response.has("recruitTemplate")) {
                     String template = response.get("recruitTemplate").getAsString();
                     if (state.templates.containsKey(template)) state.workers.getLast().assign(template);
+                    else skipped(server, settings, "recruitTemplate", template);
                 }
-            }
-            appliers.forEach(Runnable::run);
-            if (response.has("message") && response.get("message").isJsonPrimitive()) {
+            });
+            if (response.has("message") && response.get("message").isJsonPrimitive()) afterCommit(server, settings, "the King's message", () -> {
                 String speech = safe(response.get("message").getAsString(), 200);
                 if (!speech.isBlank()) {
-                    if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
-                        "[King " + settings.id() + "] " + speech));
-                    else game.broadcast(server, "[King " + settings.id() + "] " + speech);
+                    game.appendEvent(server, settings.id(), "king_message", speech);
+                    Component line = KingdomChat.kingSays(settings.id(), speech);
+                    if (replyTo != null) {
+                        replyTo.sendSystemMessage(line);
+                        game.interactions.recordReply(settings.id(), replyTo, speech);
+                    } else if (repeatedSpeech.allow(settings.id(), speech, server.getTickCount())) KingdomChat.broadcast(server, line);
                 }
-            }
+            });
             Correspondence.acknowledge(state.inbox, sentInbox);
             if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
+            if (response.has(com.swishhyy.artificialsovereignty.llm.KingDecision.IGNORED))
+                game.appendEvent(server, settings.id(), "decision_note", "Adjusted the decision's shape: " + response.get(
+                    com.swishhyy.artificialsovereignty.llm.KingDecision.IGNORED) + ". Unknown fields changed nothing; query field:NAME for the real ones.");
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
             return null;
         } catch (RuntimeException exception) {
+            boolean rolledBack = snapshot != null && !committed;
+            if (rolledBack) {
+                snapshot.restore(game.kingdoms());
+                game.integrity().decisionRolledBack();
+                game.appendEvent(server, settings.id(), "decision_rolled_back",
+                    "A validated decision failed while applying and every change was undone: " + safe(exception.getMessage(), 200));
+            }
             state.failedRequests++;
             state.nextReviewTick = server.getTickCount() + 1200;
             game.appendEvent(server, settings.id(), "decision_rejected", safe(exception.getMessage(), 200));
             ArtificialSovereignty.LOGGER.warn("Rejected King {} decision: {}", settings.id(),
                 safe(exception.getMessage(), 300));
-            if (replyTo != null) replyTo.sendSystemMessage(Component.literal(
-                "King " + settings.id() + " produced an invalid decision; inspect server logs."));
+            if (replyTo != null) replyTo.sendSystemMessage(KingdomChat.notice(settings.id(), MessageTone.ERROR,
+                "Decision rejected; operators can read why in the panel Journal.", ""));
             return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
-                : safe(exception.getMessage(), 300), !validated);
+                : safe(exception.getMessage(), 300), !validated || rolledBack);
         }
     }
 
@@ -163,22 +204,49 @@ final class DecisionExecutor {
         if (response.has("kingBehavior")) {
             String template = response.get("kingBehavior").getAsString();
             if (state.templates.containsKey(template)) state.kingBehavior.assign(template);
+            else skipped(server, settings, "kingBehavior", template);
         }
         if (response.has("assignments") && response.get("assignments").isJsonObject()) {
             var assignments = response.getAsJsonObject("assignments");
             for (var citizen : state.workers) if (assignments.has(citizen.uuid)) {
                 String template = assignments.get(citizen.uuid).getAsString();
-                if (state.templates.containsKey(template)) citizen.assign(template);
+                // Restating a citizen's current template keeps its arguments, and its progress while it still runs.
+                boolean restated = template.equals(citizen.template);
+                if (restated && !citizen.completed) continue;
+                if (state.templates.containsKey(template)) citizen.assign(template, restated ? citizen.arguments : null);
+                else skipped(server, settings, "assignments." + citizen.uuid, template);
             }
         }
         if (response.has("titles") && response.get("titles").isJsonObject()) {
             var titles = response.getAsJsonObject("titles");
-            for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
+            for (var citizen : state.workers) if (titles.has(citizen.uuid))
                 citizen.title = safe(titles.get(citizen.uuid).getAsString(), 40);
-                Villager entity = game.villagerEntity(server, citizen.uuid);
-                if (entity != null) entity.setCustomName(Component.literal("AS " + citizen.title + " [" + settings.id() + "] " + citizen.uuid.substring(0, 8)));
-            }
         }
+    }
+
+    /** Shows committed titles on loaded villagers' name tags. */
+    private void renameTitled(MinecraftServer server, ModConfiguration.King settings, KingdomState state, JsonObject response) {
+        if (!response.has("titles") || !response.get("titles").isJsonObject()) return;
+        var titles = response.getAsJsonObject("titles");
+        for (var citizen : state.workers) if (titles.has(citizen.uuid)) {
+            Villager entity = game.villagerEntity(server, citizen.uuid);
+            if (entity != null) entity.setCustomName(Component.literal(com.swishhyy.artificialsovereignty.identity.NameTags.citizen(settings.id(), state.identity, citizen.title, citizen.uuid, citizen.givenName)));
+        }
+    }
+
+    /** Runs one post-commit effect; a failure is logged and journaled, and the committed decision still stands. */
+    private void afterCommit(MinecraftServer server, ModConfiguration.King settings, String effect, Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException failure) {
+            ArtificialSovereignty.LOGGER.error("King {}: {} failed after its decision was applied", settings.id(), effect, failure);
+            game.appendEvent(server, settings.id(), "decision_effect_failed", effect + " failed: " + safe(failure.getMessage(), 200));
+        }
+    }
+
+    /** Legacy assignment fields name a template that does not exist; tell the King instead of skipping silently. */
+    private void skipped(MinecraftServer server, ModConfiguration.King settings, String field, String template) {
+        game.appendEvent(server, settings.id(), "assignment_skipped", field + ": no template named " + safe(template, 64));
     }
 
 }

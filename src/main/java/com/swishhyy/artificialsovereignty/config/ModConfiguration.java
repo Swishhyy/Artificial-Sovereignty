@@ -1,21 +1,19 @@
 package com.swishhyy.artificialsovereignty.config;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParseException;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 /**
  * Server-owned configuration. Secrets are looked up in environment variables, not serialized.
  * The example King is disabled to prevent unexpected paid inference.
  */
-public record ModConfiguration(Rules rules, Limits limits, List<King> kings, WorldRules world) {
+public record ModConfiguration(Rules rules, Limits limits, List<King> kings, WorldRules world) implements SettingsFile.Validated {
+    public static final String FILE_NAME = "config.json";
+    public static final int MAX_PROTECTED_AREAS = 256;
+    public static final int MAX_PROTECTED_RADIUS = 10000;
+
     public ModConfiguration(Rules rules, Limits limits, List<King> kings) {
         this(rules, limits, kings, WorldRules.defaults());
     }
@@ -37,7 +35,6 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
             return new WorldRules(true, 64, true, true, "instant", List.of());
         }
     }
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Set<String> PROVIDERS = Set.of(
         "ollama", "openai", "openai_compatible", "anthropic", "gemini", "cli"
     );
@@ -74,30 +71,42 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         );
     }
 
+    /** Loads config.json (generating defaults when missing); an invalid file is never reset. */
     public static ModConfiguration load(Path directory) {
-        try {
-            Files.createDirectories(directory);
-            Path file = directory.resolve("config.json");
-            if (Files.notExists(file)) {
-                Files.writeString(file, GSON.toJson(defaults()) + "\n", StandardCharsets.UTF_8);
-                return defaults();
-            }
-            ModConfiguration config = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8),
-                ModConfiguration.class);
-            validate(config);
-            return config;
-        } catch (IOException | JsonParseException | IllegalArgumentException exception) {
-            throw new IllegalStateException("Cannot load Artificial Sovereignty configuration. Fix config.json; refusing to silently reset settings.", exception);
-        }
+        return SettingsFile.load(directory, FILE_NAME, ModConfiguration.class, ModConfiguration::defaults);
     }
 
     public void save(Path directory) throws IOException {
+        SettingsFile.save(directory, FILE_NAME, this);
+    }
+
+    @Override public void validate() {
         validate(this);
-        Files.createDirectories(directory);
-        Path file = directory.resolve("config.json");
-        Path temporary = directory.resolve("config.json.tmp");
-        Files.writeString(temporary, GSON.toJson(this) + "\n", StandardCharsets.UTF_8);
-        Files.move(temporary, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** Adds a protected area; the dimension must be a namespaced ID such as minecraft:overworld. */
+    public ModConfiguration addProtectedArea(ProtectedArea area) {
+        if (area.dimension() == null || !area.dimension().matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))
+            throw new IllegalArgumentException("Dimension must be a namespaced ID such as minecraft:overworld");
+        var areas = new java.util.ArrayList<>(world.protectedAreas);
+        areas.add(area);
+        return withProtectedAreas(areas);
+    }
+
+    /** Removes the protected area at {@code index} (0-based, as listed on the Settings page). */
+    public ModConfiguration removeProtectedArea(int index) {
+        if (index < 0 || index >= world.protectedAreas.size())
+            throw new IllegalArgumentException("No protected area " + index + "; there are " + world.protectedAreas.size());
+        var areas = new java.util.ArrayList<>(world.protectedAreas);
+        areas.remove(index);
+        return withProtectedAreas(areas);
+    }
+
+    private ModConfiguration withProtectedAreas(List<ProtectedArea> areas) {
+        var next = new ModConfiguration(rules, limits, kings, new WorldRules(world.allowWorldEdits, world.maxClaimRadius,
+            world.inheritHistory, world.automaticSpawn, world.communication, List.copyOf(areas), world.membershipMode));
+        validate(next);
+        return next;
     }
 
     public ModConfiguration editKing(String id, String field, String value) {
@@ -197,10 +206,11 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     }
 
     public static void validate(ModConfiguration config) {
-        Objects.requireNonNull(config, "config");
-        Objects.requireNonNull(config.rules, "rules");
-        Objects.requireNonNull(config.limits, "limits");
-        Objects.requireNonNull(config.kings, "kings");
+        // Missing sections and fields are configuration errors, reported like any other invalid value.
+        required(config, "config");
+        required(config.rules, "rules");
+        required(config.limits, "limits");
+        required(config.kings, "kings");
         Rules rules = config.rules;
         Limits limits = config.limits;
         if (rules.recruitmentBread < 0 || rules.recruitmentBread > 512 || rules.dailyUpkeepBread < 0 || rules.dailyUpkeepBread > 512
@@ -213,42 +223,47 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
             throw new IllegalArgumentException("Invalid simulation limits");
         }
         if (config.world.maxClaimRadius < 8 || config.world.maxClaimRadius > 256
-                || !Set.of("instant", "messenger").contains(config.world.communication)
+                || config.world.communication == null || !Set.of("instant", "messenger").contains(config.world.communication)
                 || !Set.of("allow", "invitation", "deny").contains(config.world.membershipMode)
-                || config.world.protectedAreas == null || config.world.protectedAreas.size() > 256)
+                || config.world.protectedAreas == null || config.world.protectedAreas.size() > MAX_PROTECTED_AREAS)
             throw new IllegalArgumentException("Invalid world settings");
         for (var area : config.world.protectedAreas)
-            if (area == null || area.dimension == null || area.radius < 0 || area.radius > 10000)
+            if (area == null || area.dimension == null || area.radius < 0 || area.radius > MAX_PROTECTED_RADIUS)
                 throw new IllegalArgumentException("Invalid protected area");
         if (config.kings.size() > 64) throw new IllegalArgumentException("Too many Kings");
         var ids = new java.util.HashSet<String>();
         for (King king : config.kings) {
-            Objects.requireNonNull(king, "king");
+            required(king, "king");
             if (king.id == null || !king.id.matches("[a-zA-Z0-9_-]{1,40}")
                     || !ids.add(king.id)) {
                 throw new IllegalArgumentException("King IDs must be unique, 1–40 characters, using letters/numbers/_/-");
             }
-            if (!PROVIDERS.contains(king.provider)
+            if (king.provider == null || !PROVIDERS.contains(king.provider)
                     || king.model == null || king.model.isBlank() || king.model.length() > 128
                     || king.startingVillagers < 1 || king.startingVillagers > limits.maxVillagersPerKing || king.startingBread < 0 || king.startingBread > 512
-                    || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
+                    || king.deathPolicy == null || !Set.of("collapse", "succession").contains(king.deathPolicy)) {
                 throw new IllegalArgumentException("Invalid King settings for " + king.id);
             }
             if (king.starterBeds < 0 || king.starterBeds > 16 || king.startingItems.size() > 32
                 || king.startingItems.entrySet().stream().anyMatch(e -> e.getKey() == null || !e.getKey().matches("([a-z0-9_.-]+:)?[a-z0-9_./-]+")
                     || e.getValue() == null || e.getValue() < 1 || e.getValue() > 512))
                 throw new IllegalArgumentException("Invalid starting supplies for " + king.id);
-            if (king.provider.equals("cli") && (king.cliCommand == null || king.cliCommand.isEmpty())) {
-                throw new IllegalArgumentException("CLI Kings require a configured command");
-            }
+            ProviderBindings.requireEnvironmentVariableName(king.apiKeyEnvironmentVariable);
+            if (king.provider.equals("cli")) ProviderBindings.requireCliCommand(king.cliCommand);
             if (!king.provider.equals("cli")) {
                 if (king.endpoint == null || king.endpoint.isBlank() || king.endpoint.length() > 256)
                     throw new IllegalArgumentException("HTTP Kings require an endpoint");
-                var uri = java.net.URI.create(king.endpoint);
-                if (!Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
+                java.net.URI uri;
+                try { uri = java.net.URI.create(king.endpoint); }
+                catch (IllegalArgumentException malformed) { throw new IllegalArgumentException("Invalid endpoint URL for " + king.id); }
+                if (uri.getScheme() == null || !Set.of("http", "https").contains(uri.getScheme()) || uri.getHost() == null
                     || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null)
                     throw new IllegalArgumentException("Use an HTTP(S) base URL without credentials or query");
             }
         }
+    }
+
+    private static void required(Object value, String name) {
+        if (value == null) throw new IllegalArgumentException("Missing " + name);
     }
 }

@@ -1,0 +1,64 @@
+# Artificial Sovereignty 1.0.0 — release notes
+
+Fabric mod for Minecraft 26.4 (Java 25, Fabric Loader 0.20.1+, Fabric API 0.169.4+26.4). Mod Menu 22 is optional. MIT licence.
+
+Install `artificial-sovereignty-1.0.0.jar`, not the `-sources` JAR. Setup, providers and Ollama on Windows are covered in [INSTALLATION.md](INSTALLATION.md).
+
+## What it does
+
+Each configured King is an LLM-controlled villager living under survival rules. The King observes its surroundings and decides its own name, aims, government, laws and relationships. Citizens run deterministic state machines that the King writes; no model call is made per citizen, per block or per tick. Minecraft supplies the physical world and its consequences.
+
+## Implemented
+
+- **Kings and providers:** per-King Ollama, OpenAI, OpenAI-compatible, Anthropic, Gemini or administrator-configured CLI. Retries, fallback providers, request, token and cost budgets, health and latency reporting. Credentials stay on the server.
+- **Decisions:** strict validation, with any partial change rolled back if a decision fails. One correction request per rejection. Unknown fields are dropped and reported. Misplaced job states are moved into place.
+- **Behavior engine:** named states, retries, timeouts, interrupts, variables, parameterised and inherited templates, versions and rollback, performance reports per template.
+- **Tasks and departments:** a task board, delegated authority and budgets.
+- **World actions:**
+  - travel over long distances, with persistent geographic memory
+  - felling, mining, farming and livestock
+  - crafting and smelting, using the game's own recipes and workstations
+  - building from blueprints, construction projects
+  - storage with item reservations and hauling
+- **Kingdoms and settlement:**
+  - scouting and founding a claim
+  - housing checks and recruitment, which costs real bread and needs a real bed
+  - upkeep and starvation
+- **Rule and relations:**
+  - government, laws and enforcement
+  - criminal records and justice
+  - player reputation, contracts and trading in person
+  - treaties, diplomacy and war
+  - military squads with equipment-aware combat
+- **Succession and identity:**
+  - succession modes, collapse and re-founding
+  - Nether portals
+  - civilization identity and colors
+  - procedurally generated citizen skins plus a royal skin
+- **Persistence and performance:** versioned saves with rotating backups and corruption recovery. Simulation tiers by distance, per-tick work budgets, and `/sovereignty perf`.
+- **Administration:**
+  - `/sovereignty` operator commands and admin panel
+  - `/kingdom` for players
+  - Mod Menu configuration screens (optional)
+  - example configurations in `config-examples/`
+
+## Testing performed
+
+See [development/TESTING_MATRIX.md](development/TESTING_MATRIX.md). In short:
+
+- **Unit tests:** 524 pass.
+- **Dedicated server:** three smoke scenarios with a scripted mock provider pass locally and in CI. They cover economy, crafting, travel, military, logistics, war, housing, succession, collapse and restart persistence.
+- **Client:** starts to the title screen in CI under Xvfb.
+- **Real model:** `qwen3:8b` on local Ollama, two Kings. A King had decisions accepted, designed jobs, recruited a citizen and sent diplomacy within 15 minutes. Many decisions from this small model are still rejected and corrected.
+- **Benchmarks:** one measured scenario so far (1 King, 11 working villagers: 0.23 ms average tick, 20 TPS); see [development/BENCHMARKS.md](development/BENCHMARKS.md). Larger scenarios not yet run.
+
+## Known limitations
+
+- **Real client:** skins, the admin panel, the Mod Menu screens and the kingdom screen have not been checked in a real client.
+- **Paid providers:** OpenAI, Anthropic, Gemini and CLI providers are only unit tested.
+- **Small local models:** they produce many rejected decisions. Larger models are expected to do better, but this hasn't been measured.
+- **Horses:** citizens only ride horses that players tamed and saddled, because taming is player-only in vanilla.
+- **Empty servers:** vanilla pauses an empty dedicated server after 60 seconds. Set `pause-when-empty-seconds=0` for unattended runs.
+- **Long sessions:** multi-hour civilization runs have not been done yet.
+
+More in [development/KNOWN_ISSUES.md](development/KNOWN_ISSUES.md).

@@ -1,0 +1,7 @@
+{
+  "allowedDimensions": [
+    "minecraft:overworld",
+    "minecraft:the_nether"
+  ],
+  "configVersion": 1
+}

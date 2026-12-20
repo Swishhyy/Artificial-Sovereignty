@@ -1,54 +1,93 @@
-# Automatically build the project and run any configured tests for every push
-# and submitted pull request. This can help catch issues that only occur on
-# certain platforms or Java versions, and provides a first line of defence
-# against bad commits.
+# Builds and tests every push and pull request. The unit-test build, each dedicated-server smoke scenario and
+# the client startup check run as parallel jobs, so the run takes as long as the slowest one, not their sum.
 
 name: build
-on: [pull_request, push]
+on:
+  push:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'config-examples/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'config-examples/**']
+
+# A newer push to the same branch or pull request replaces the run in progress.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    # Same-repository pull requests are already built by their push; only forks need the pull_request run.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - name: checkout repository
-        uses: actions/checkout@v6
-      - name: validate gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
-      - name: setup jdk
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: cache gradle dependencies
-        uses: gradle/actions/setup-gradle@v6
-      - name: make gradle wrapper executable
-        run: chmod +x ./gradlew
-      - name: build
-        run: ./gradlew build
+      - uses: gradle/actions/setup-gradle@v6
+      - run: chmod +x ./gradlew && ./gradlew build
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
           name: Artifacts
           path: build/libs/
 
-      - name: dedicated server smoke test
-        run: bash scripts/server-smoke.sh
-        timeout-minutes: 6
+  server-smoke:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { script: server-smoke.sh, run: smoke-run }
+          - { script: server-smoke-wave1.sh, run: smoke-run-wave1 }
+          - { script: server-smoke-wave2.sh, run: smoke-run-wave2 }
+    name: server-smoke (${{ matrix.script }})
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: chmod +x ./gradlew && bash scripts/${{ matrix.script }}
+        timeout-minutes: 10
       - name: upload smoke log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: Server-smoke-log
-          path: smoke-run/smoke.log
+          name: ${{ matrix.run }}-log
+          path: ${{ matrix.run }}/smoke.log
           if-no-files-found: ignore
 
-      - name: dedicated server wave-1 mechanics smoke test
-        run: bash scripts/server-smoke-wave1.sh
-        timeout-minutes: 8
-      - name: upload wave-1 smoke log
-        if: always()
+  client-smoke:
+    # Starts the real client headless (Xvfb + Mesa software GL) and waits for the title screen,
+    # catching client-only crashes such as mixin class-load errors.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: install headless display and software graphics
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers
+      - run: chmod +x ./gradlew && bash scripts/client-smoke.sh
+        timeout-minutes: 12
+      - name: upload client smoke logs
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: Server-smoke-wave1-log
-          path: smoke-run-wave1/smoke.log
+          name: Client-smoke-logs
+          path: |
+            client-smoke-run/client-smoke.log
+            client-smoke-run/logs/
+            client-smoke-run/crash-reports/
+            client-smoke-run/hs_err_*.log
           if-no-files-found: ignore

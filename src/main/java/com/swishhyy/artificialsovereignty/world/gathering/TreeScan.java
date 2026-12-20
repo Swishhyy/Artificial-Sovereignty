@@ -40,6 +40,35 @@ public final class TreeScan {
         return found;
     }
 
+    /**
+     * Foliage connected to the given logs through foliage, breadth-first over the six faces, at most
+     * {@code maxDepth} steps from a log and at most {@code max} cells, nearest first.
+     */
+    public static List<Cell> foliage(List<Cell> logs, Predicate<Cell> isFoliage, int maxDepth, int max) {
+        if (maxDepth < 1 || max < 1) throw new IllegalArgumentException("Invalid foliage bounds");
+        List<Cell> found = new ArrayList<>();
+        Set<Cell> seen = new HashSet<>(logs);
+        ArrayDeque<Cell> frontier = new ArrayDeque<>(logs);
+        for (int depth = 1; depth <= maxDepth && !frontier.isEmpty(); depth++) {
+            ArrayDeque<Cell> next = new ArrayDeque<>();
+            for (Cell from : frontier) {
+                for (Cell side : faces(from)) {
+                    if (!seen.add(side) || !isFoliage.test(side)) continue;
+                    found.add(side);
+                    if (found.size() >= max) return found;
+                    next.add(side);
+                }
+            }
+            frontier = next;
+        }
+        return found;
+    }
+
+    private static List<Cell> faces(Cell cell) {
+        return List.of(cell.offset(1, 0, 0), cell.offset(-1, 0, 0), cell.offset(0, 1, 0),
+            cell.offset(0, -1, 0), cell.offset(0, 0, 1), cell.offset(0, 0, -1));
+    }
+
     /** True if any log has foliage on one of its six faces; guards against felling log buildings. */
     public static boolean touchesFoliage(List<Cell> logs, Predicate<Cell> isFoliage) {
         for (Cell log : logs) {

@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.BambooStalkBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CaveVines;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
@@ -25,7 +26,7 @@ import java.util.Map;
 
 /**
  * harvest_plant: harvests a mature non-crop plant the way a player would, keeping the plant
- * productive. Berries are picked, cocoa and nether wart replanted from their own drops, cane,
+ * productive. Sweet and glow berries are picked, cocoa and nether wart replanted from their own drops, cane,
  * bamboo and cactus cut above the base, and melons or pumpkins broken off their stems.
  */
 public final class HarvestPlantAction implements WorldAction {
@@ -41,6 +42,7 @@ public final class HarvestPlantAction implements WorldAction {
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
         if (block instanceof SweetBerryBushBlock) return pickBerries(context, pos, state);
+        if (block instanceof CaveVines) return pickGlowBerries(context, pos, state);
         if (block instanceof CocoaBlock) return replantFromDrops(context, pos, state, CocoaBlock.AGE, CocoaBlock.MAX_AGE, Items.COCOA_BEANS);
         if (block instanceof NetherWartBlock) return replantFromDrops(context, pos, state, NetherWartBlock.AGE, NetherWartBlock.MAX_AGE, Items.NETHER_WART);
         if (block instanceof SugarCaneBlock || block instanceof BambooStalkBlock || block instanceof CactusBlock) return cutColumn(context, pos, block);
@@ -61,6 +63,14 @@ public final class HarvestPlantAction implements WorldAction {
             context.actor().getMainHandItem(), context.actor(), (ignored, stack) -> GatheringSupport.giveOrDrop(context, List.of(stack)));
         return dropped && level.setBlock(pos, state.setValue(SweetBerryBushBlock.AGE, BERRY_AGE_AFTER_PICKING), Block.UPDATE_CLIENTS)
             ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+
+    /** Vanilla picking: the glow berries drop beside the vine (collect them with collect_items) and the vine keeps growing. */
+    private Outcome pickGlowBerries(ActionContext context, BlockPos pos, BlockState state) {
+        if (!CaveVines.hasGlowBerries(state)) return Outcome.FAILURE;
+        Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);
+        if (approach != Outcome.SUCCESS) return approach;
+        return CaveVines.use(context.actor(), state, context.level(), pos).consumesAction() ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
     /** Collects the real drops and keeps one seed item to restart the plant at age zero in place. */

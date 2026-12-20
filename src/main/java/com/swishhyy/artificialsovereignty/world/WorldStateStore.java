@@ -1,7 +1,6 @@
 package com.swishhyy.artificialsovereignty.world;
 
 import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -25,7 +24,8 @@ public final class WorldStateStore {
     public static final int FORMAT_VERSION = 2;
     static final int KEPT_BACKUPS = 8;
     static final long BACKUP_INTERVAL_MILLIS = 5 * 60 * 1000L;
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    /** Compact output: saves are machine-read, and pretty printing roughly doubles their size and write time. */
+    private static final Gson GSON = new Gson();
     private static final java.lang.reflect.Type KINGDOMS = new TypeToken<Map<String, KingdomState>>() {}.getType();
 
     private WorldStateStore() {}
@@ -88,6 +88,7 @@ public final class WorldStateStore {
         Map<String, KingdomState> stored = GSON.fromJson(kingdoms, KINGDOMS);
         if (stored == null || stored.values().stream().anyMatch(Objects::isNull))
             throw new IOException("Invalid kingdom save");
+        stored.forEach(com.swishhyy.artificialsovereignty.world.diplomacy.LegacySanctions::migrate);
         return new HashMap<>(stored);
     }
 
@@ -100,6 +101,21 @@ public final class WorldStateStore {
         var envelope = new JsonObject();
         envelope.addProperty("formatVersion", FORMAT_VERSION);
         envelope.add("kingdoms", GSON.toJsonTree(kingdoms, KINGDOMS));
+        return GSON.toJson(envelope) + "\n";
+    }
+
+    /** One kingdom as a JSON tree; call on the server thread. The tree is not shared with the live state. */
+    public static JsonElement tree(KingdomState kingdom) {
+        return GSON.toJsonTree(kingdom, KingdomState.class);
+    }
+
+    /** The versioned envelope around already-built kingdom trees; safe off the server thread if the trees are not mutated. */
+    public static String serializeTrees(Map<String, JsonElement> trees) {
+        var kingdoms = new JsonObject();
+        trees.forEach(kingdoms::add);
+        var envelope = new JsonObject();
+        envelope.addProperty("formatVersion", FORMAT_VERSION);
+        envelope.add("kingdoms", kingdoms);
         return GSON.toJson(envelope) + "\n";
     }
 

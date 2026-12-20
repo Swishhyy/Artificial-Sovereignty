@@ -16,7 +16,13 @@ public record KnowledgeQuery(Kind kind, String subject) {
     private static final Pattern IDENTIFIER = Pattern.compile("([a-z0-9_.-]{1,32}:)?[a-z0-9_./-]{1,64}");
 
     public enum Kind {
-        RECIPE("recipe"), USES("uses"), TOOL("tool"), WORKSTATION("workstation");
+        RECIPE("recipe"), USES("uses"), TOOL("tool"), WORKSTATION("workstation"),
+        /** Multi-stage plan down to raw materials, ignoring stock. */
+        REQUIRES("requires"),
+        /** The same plan against the King's carried items and recorded storage. */
+        CRAFTABLE("craftable"),
+        BLOCK("block"), ITEM("item"), FOOD("food"), ANIMAL("animal"), MOB("mob"), BIOME("biome"),
+        ENCHANTMENT("enchantment"), BREWING("brewing"), STRUCTURE("structure"), DIMENSION("dimension");
 
         final String prefix;
 
@@ -31,10 +37,15 @@ public record KnowledgeQuery(Kind kind, String subject) {
             if (!lower.startsWith(kind.prefix + ":")) continue;
             String subject = lower.substring(kind.prefix.length() + 1).trim();
             if (!IDENTIFIER.matcher(subject).matches()) throw new IllegalArgumentException(
-                "expected " + kind.prefix + ":<item or block ID>");
+                "expected " + kind.prefix + ":<registry ID>");
             return Optional.of(new KnowledgeQuery(kind, subject));
         }
         return Optional.empty();
+    }
+
+    /** Canonical spelling ("recipe:bread" for "Recipe: minecraft:bread"), so the same question is recognised. */
+    public String term() {
+        return kind.prefix + ":" + shortId(subject);
     }
 
     /** "minecraft:oak_planks" reads as "oak_planks"; modded namespaces are kept. */

@@ -1,0 +1,21 @@
+{
+  "maxRetries": 2,
+  "baseBackoffMillis": 1000,
+  "maxBackoffMillis": 30000,
+  "requestTimeoutSeconds": 60,
+  "unhealthyAfterFailures": 3,
+  "fallbackCooldownSeconds": 300,
+  "kings": {
+    "north": {
+      "dailyRequestBudget": 500,
+      "dailyTokenBudget": 1000000,
+      "fallback": null
+    },
+    "south": {
+      "dailyRequestBudget": 500,
+      "dailyTokenBudget": 1000000,
+      "fallback": null
+    }
+  },
+  "configVersion": 1
+}

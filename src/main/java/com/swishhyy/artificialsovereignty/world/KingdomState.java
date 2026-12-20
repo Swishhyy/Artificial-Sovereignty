@@ -19,7 +19,6 @@ public final class KingdomState {
     public String objective = "";
     public String memory = "";
     public Chronicle chronicle = new Chronicle();
-    public String history = "";
     public String knowledgeNotes = "";
     public boolean collapsed;
     public long lastUpkeepDay = -1;
@@ -74,4 +73,132 @@ public final class KingdomState {
         if (management == null) management = new com.swishhyy.artificialsovereignty.management.Management();
         return management;
     }
+
+    /** Squads, war declarations and combat records; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.military.Military military;
+
+    public com.swishhyy.artificialsovereignty.military.Military military() {
+        if (military == null) military = new com.swishhyy.artificialsovereignty.military.Military();
+        return military;
+    }
+
+    /** Designated heir and interregnum progress; null in saves made before configurable succession. */
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession;
+
+    public com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord succession() {
+        if (succession == null) succession = new com.swishhyy.artificialsovereignty.world.succession.SuccessionRecord();
+        return succession;
+    }
+
+    /** Construction projects and registered storage; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction;
+
+    public com.swishhyy.artificialsovereignty.construction.ConstructionRecords construction() {
+        if (construction == null) construction = new com.swishhyy.artificialsovereignty.construction.ConstructionRecords();
+        return construction;
+    }
+
+    /** Bed census and housing problems; null in saves made before housing checks existed. */
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing;
+
+    public com.swishhyy.artificialsovereignty.world.housing.HousingRecord housing() {
+        if (housing == null) housing = new com.swishhyy.artificialsovereignty.world.housing.HousingRecord();
+        return housing;
+    }
+
+    /** Layered event memory; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory;
+
+    public com.swishhyy.artificialsovereignty.memory.KingdomMemory eventMemory() {
+        if (eventMemory == null) eventMemory = new com.swishhyy.artificialsovereignty.memory.KingdomMemory();
+        return eventMemory;
+    }
+    /** Name and colors the King chose; null until it chooses (and in older saves), which keeps vanilla-style defaults. */
+    public com.swishhyy.artificialsovereignty.identity.KingdomIdentity identity;
+
+    /** Contracts posted for players; null in saves made before contracts existed. */
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts;
+
+    public com.swishhyy.artificialsovereignty.players.ContractBoard contracts() {
+        if (contracts == null) contracts = new com.swishhyy.artificialsovereignty.players.ContractBoard();
+        return contracts;
+    }
+
+    /** Named fields, farm production history and livestock census; null in saves made before farming records existed. */
+    public com.swishhyy.artificialsovereignty.farming.FarmingRecord farming;
+
+    public com.swishhyy.artificialsovereignty.farming.FarmingRecord farming() {
+        if (farming == null) farming = new com.swishhyy.artificialsovereignty.farming.FarmingRecord();
+        return farming;
+    }
+
+    /** Portals the kingdom has lit, found or travelled through; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals;
+
+    public com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory portals() {
+        if (portals == null) portals = new com.swishhyy.artificialsovereignty.world.dimensions.PortalMemory();
+        return portals;
+    }
+
+    /** Designated mines, quarries and other extraction sites; null in saves made before it existed. Use ExtractionSites.of. */
+    public com.swishhyy.artificialsovereignty.world.mining.ExtractionSites extraction;
+
+    /** Material requests, routes, currency, wages, budgets, trade statistics and deals; null in older saves. */
+    public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy;
+
+    public com.swishhyy.artificialsovereignty.economy.EconomyRecords economy() {
+        if (economy == null) economy = new com.swishhyy.artificialsovereignty.economy.EconomyRecords();
+        return economy;
+    }
+
+    /** Facts the kingdom looked up; null in saves made before the ledger existed. */
+    public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger;
+
+    public com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger knowledgeLedger() {
+        if (knowledgeLedger == null) knowledgeLedger = new com.swishhyy.artificialsovereignty.knowledge.KnowledgeLedger();
+        return knowledgeLedger;
+    }
+
+    /** Measured production rates, estimated (pending) and settled offline transactions; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation;
+
+    public com.swishhyy.artificialsovereignty.simulation.SimulationLedger simulation() {
+        if (simulation == null) simulation = new com.swishhyy.artificialsovereignty.simulation.SimulationLedger();
+        return simulation;
+    }
+
+    /** Player petitions, agreements, contract progress and foreign affairs; null in saves made before they existed. */
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations;
+
+    public com.swishhyy.artificialsovereignty.diplomacy.Relations relations() {
+        if (relations == null) relations = new com.swishhyy.artificialsovereignty.diplomacy.Relations();
+        return relations;
+    }
+
+    /** Directions thrown eyes of ender were seen to fly; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings eyeBearings;
+
+    public com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings eyeBearings() {
+        if (eyeBearings == null) eyeBearings = new com.swishhyy.artificialsovereignty.world.dimensions.EyeBearings();
+        return eyeBearings;
+    }
+
+    /** Scouting before the claim is founded; null in saves founded at spawn, which never scout. */
+    public com.swishhyy.artificialsovereignty.world.settlement.SettlementRecord settlement;
+
+    /** True while the King scouts and its claim is not founded yet. */
+    public boolean scouting() {
+        return settlement != null && settlement.scouting;
+    }
+
+    /** Recent harm and deaths by cause; null in saves made before it existed. */
+    public com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger survival;
+
+    public com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger survival() {
+        if (survival == null) survival = new com.swishhyy.artificialsovereignty.world.survival.SurvivalLedger();
+        return survival;
+    }
+
+    /** What would stop a recruitment now: empty when the King could recruit, null until first checked; recomputed on housing checks. */
+    public transient String recruitmentBlocker;
 }

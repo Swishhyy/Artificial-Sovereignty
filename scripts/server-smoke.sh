@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # This script owns an isolated development run directory, never a real world.
-if [ -e smoke-run ]; then echo "Refusing to overwrite smoke-run; remove or rename the previous disposable test directory."; exit 1; fi
-mkdir -p smoke-run/config/artificial-sovereignty
-printf 'eula=true\n' > smoke-run/eula.txt
-printf 'online-mode=false\nserver-ip=127.0.0.1\nserver-port=25575\nenable-rcon=true\nrcon.port=25576\nrcon.password=sovereignty-local-smoke\nview-distance=3\nsimulation-distance=3\nlevel-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],"biome":"minecraft:plains","structure_overrides":[],"features":false,"lakes":false}\n' > smoke-run/server.properties
-PYTHON=python3
-if ! python3 -c 1 >/dev/null 2>&1; then PYTHON=python; fi
+. "$(dirname "$0")/smoke-lib.sh"
+smoke_prepare_run_dir smoke-run
 "$PYTHON" - <<'PY'
-import http.server, json, os, pathlib, queue, socket, struct, subprocess, threading, time
+import http.server, json, os, re, pathlib, queue, socket, struct, subprocess, threading, time
+import sys
+sys.path.insert(0, os.environ["SMOKE_LIB_DIR"])
+from smoke_common import forceload_smoke_area, kill, launch as smoke_launch, rcon_command, wait_ready
 
 run = pathlib.Path("smoke-run")
 config = {
@@ -25,6 +24,8 @@ config = {
                "startingVillagers":1, "startingBread":10, "deathPolicy":"collapse"}]
 }
 (run / "config/artificial-sovereignty/config.json").write_text(json.dumps(config))
+# The scenarios place Kings side by side and use their claims at once: no separation, no scouting.
+(run / "config/artificial-sovereignty/settlement.json").write_text(json.dumps({"minKingdomSeparation": 0, "scoutingDays": 0}))
 calls = []
 class MockModel(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
@@ -61,64 +62,30 @@ class MockModel(http.server.BaseHTTPRequestHandler):
 mock = http.server.ThreadingHTTPServer(("127.0.0.1",25577),MockModel)
 threading.Thread(target=mock.serve_forever, daemon=True).start()
 
-def packet(s, ident, typ, body):
-    payload=struct.pack("<ii",ident,typ)+body.encode()+b"\x00\x00"
-    s.sendall(struct.pack("<i",len(payload))+payload)
-    def recv(n):
-        result=b""
-        while len(result)<n:
-            part=s.recv(n-len(result))
-            if not part: raise RuntimeError("RCON disconnected")
-            result+=part
-        return result
-    length=struct.unpack("<i",recv(4))[0]
-    raw=recv(length)
-    return struct.unpack("<ii",raw[:8])[0], raw[8:-2].decode(errors="replace")
 def command(cmd):
-    with socket.create_connection(("127.0.0.1",25576), timeout=5) as s:
-        ident,_=packet(s,11,3,"sovereignty-local-smoke")
-        if ident != 11: raise RuntimeError("RCON auth failed")
-        return packet(s,12,2,cmd)[1]
+    return rcon_command(cmd)
 
 def launch():
-    gradle = str(pathlib.Path("gradlew.bat").resolve()) if os.name == "nt" else "./gradlew"
-    p = subprocess.Popen([gradle,"runServer","-PsovereigntySmoke","--console=plain"], stdout=subprocess.PIPE,
-                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
-                         start_new_session=True)
-    q=queue.Queue()
-    def read():
-        with (run/"smoke.log").open("a", encoding="utf-8") as f:
-            for line in p.stdout:
-                print(line,end="",flush=True); f.write(line); f.flush(); q.put(line)
-        q.put(None)
-    threading.Thread(target=read,daemon=True).start()
-    return p,q
+    return smoke_launch(run, "-PsovereigntySmoke")
 
 def saved():
     data = json.loads((run/"world/data/artificial-sovereignty.json").read_text())
     assert data["formatVersion"] >= 2
     return data["kingdoms"]
 
+def inventory(inspection):
+    # Only the King's inventory line: work reports also list consumed and produced items.
+    match = re.search(r"^King inventory: .*$", inspection, re.M)
+    return match.group(0) if match else ""
+
 def ready():
-    deadline=time.monotonic()+180
-    while time.monotonic()<deadline:
-        try: line=q.get(timeout=1)
-        except queue.Empty: continue
-        if line is None: raise RuntimeError("Dedicated server exited before startup")
-        if "Done (" in line: break
-    else: raise RuntimeError("Dedicated server startup timeout")
+    wait_ready(q)
 
 p,q=launch()
 try:
     ready()
     # Generate a fresh region in a disposable flat world; no player/client or real API needed.
-    for _ in range(15):
-        try:
-            print(command("forceload add 1024 1024"))
-            print(command("forceload add 1280 1280"))
-            break
-        except (OSError, RuntimeError): time.sleep(1)
-    else: raise RuntimeError("Could not connect RCON")
+    forceload_smoke_area(command)
     deadline=time.monotonic()+90
     while time.monotonic()<deadline:
         status=command("sovereignty status")
@@ -139,12 +106,21 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in inventory(buyer) and "carrot=" not in inventory(buyer) and "iron_ingot=1" in buyer and "raw_iron=" not in inventory(buyer) and "coal=" not in inventory(buyer) and "oak_planks=3" in buyer and "bread=6" in buyer and "wheat=1" in buyer and "oak_planks=1" in seller and "bread=9" in seller:
             check=command("execute at "+king+" if block ~1 ~ ~-2 oak_door[open=true] if block ~-1 ~ ~-2 carrots run sovereignty status")
             if "king=spawned" not in check: continue
             print("Physical harvest, barter, smelting, planting and door operation passed",buyer,seller)
             break
-    else: raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
+    else:
+        print(command("data get entity "+king+" Pos"))
+        for probe in ["~1 ~ ~-2 oak_door[open=true]", "~1 ~ ~-2 oak_door", "~-1 ~ ~-2 carrots", "~-1 ~-1 ~-2 farmland"]:
+            print(probe, command("execute at "+king+" if block "+probe+" run sovereignty status")[:20])
+        raise RuntimeError("Harvest, barter or smelting failed: "+buyer+seller)
+    debug=command("sovereignty debug")
+    reports=list((run/"world/data/as-debug").glob("report-*.txt"))
+    if "Debug report written" not in debug or not reports or "== Events for" not in reports[0].read_text(encoding="utf-8"):
+        raise RuntimeError("Debug report missing: "+debug)
+    print("Debug report passed", reports[0].name)
     command("stop")
     p.wait(timeout=60)
     assert p.returncode==0
@@ -165,7 +141,7 @@ try:
         time.sleep(1)
         buyer=command("sovereignty inspect smoke")
         seller=command("sovereignty inspect rival")
-        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in buyer and "carrot=" not in buyer and "iron_ingot=1" in buyer and "raw_iron=" not in buyer and "coal=" not in buyer and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
+        if "King behavior: smoke_craft state=stopped" in buyer and "oak_door=" not in inventory(buyer) and "carrot=" not in inventory(buyer) and "iron_ingot=1" in buyer and "raw_iron=" not in inventory(buyer) and "coal=" not in inventory(buyer) and "oak_planks=3" in buyer and "wheat=1" in buyer and "bread=6" in buyer and "bread=9" in seller:
             break
     else: raise RuntimeError("Inventory lost on offline restart: "+buyer+seller)
     command("stop")
@@ -209,10 +185,5 @@ try:
     print("Sovereignty dedicated-server smoke test passed")
 finally:
     mock.shutdown()
-    if p.poll() is None:
-        if os.name == "nt":
-            subprocess.run(["taskkill","/F","/T","/PID",str(p.pid)])
-        else:
-            import signal
-            os.killpg(p.pid,signal.SIGTERM)
+    kill(p)
 PY
