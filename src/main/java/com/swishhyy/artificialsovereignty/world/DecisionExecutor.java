@@ -119,7 +119,10 @@ final class DecisionExecutor {
                             .map(Object::toString).filter(id -> id.contains(lower)).limit(24).toList());
                 }
                 state.knowledgeNotes = safe(notes.render(), com.swishhyy.artificialsovereignty.knowledge.KnowledgeNotes.MAX_CHARACTERS);
-                state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 200);
+                // Answers wait for a review two minutes on: a King that asks in every decision would otherwise
+                // turn its questions into a model call every few seconds.
+                state.nextReviewTick = Math.min(state.nextReviewTick,
+                    server.getTickCount() + com.swishhyy.artificialsovereignty.world.ReviewPacing.ROUTINE_SPACING_TICKS);
             }
             if (blueprint != null) state.blueprints.put(blueprint.id(), blueprint);
             if (game.configuration().rules().allowPlayerJoining() && !game.configuration().world().membershipMode().equals("deny") && response.has("membership")) {
