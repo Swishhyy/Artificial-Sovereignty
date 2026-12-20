@@ -168,4 +168,16 @@ class CivilizationTest {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
             () -> KingDecision.parse("{\"a\":1,\"b\":1,\"c\":1,\"d\":1,\"e\":1,\"f\":1,\"g\":1,\"h\":1,\"i\":1}"));
     }
+
+    @Test
+    void misplacedJobStatesAndAssignAllAreMovedNotRejected() {
+        var decision = KingDecision.parse("""
+            {"behavior":{"id":"chop","initialState":"look","assignAll":true,
+              "look":{"action":"observe","arguments":{},"onSuccess":"STOP","onFailure":"STOP"}}}""");
+        assertTrue(decision.getAsJsonObject("behavior").getAsJsonObject("states").has("look"));
+        assertTrue(decision.get("assignAll").getAsBoolean());
+        var error = assertThrows(IllegalArgumentException.class, () -> KingDecision.parse("""
+            {"behavior":{"id":"x","initialState":"a","states":{"a":{"action":"settle","onSuccess":"STOP","onFailure":"STOP"}}}}"""));
+        assertTrue(error.getMessage().contains("is a decision field"), error.getMessage());
+    }
 }

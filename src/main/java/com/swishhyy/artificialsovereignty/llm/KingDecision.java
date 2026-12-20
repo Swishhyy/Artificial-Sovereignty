@@ -60,6 +60,7 @@ public final class KingDecision {
             }
         for (var entry : decision.entrySet())
             if (!FIELDS.contains(entry.getKey())) DecisionFields.get(entry.getKey()).validate(entry.getValue());
+        if (decision.has("behavior") && decision.get("behavior").isJsonObject()) tidyBehavior(decision, ignored);
         if (!ignored.isEmpty()) decision.add(IGNORED, ignored);
         TEXT_LIMITS.forEach((field, limit) -> {
             if (decision.has(field)) requireString(decision.get(field), field, limit, "\"" + field + "\":\"text\"");
@@ -161,6 +162,30 @@ public final class KingDecision {
                     + ", got " + entry.get("response") + "; e.g. " + example);
             if (entry.has("membersExempt") && !isBoolean(entry.get("membersExempt")))
                 throw new IllegalArgumentException("Field '" + where + ".membersExempt' must be true or false; e.g. " + example);
+        }
+    }
+
+    /** True for a top-level decision field name, built in or registered. */
+    public static boolean isField(String name) {
+        return name != null && (FIELDS.contains(name) || DecisionFields.get(name) != null);
+    }
+
+    // Small models put states beside "states" and assignAll inside the job; both have one clear meaning, so move them.
+    private static void tidyBehavior(JsonObject decision, com.google.gson.JsonArray moved) {
+        JsonObject behavior = decision.getAsJsonObject("behavior");
+        for (String key : new java.util.ArrayList<>(behavior.keySet())) {
+            if (com.swishhyy.artificialsovereignty.behavior.BehaviorMachine.MACHINE_FIELDS.contains(key)) continue;
+            JsonElement value = behavior.get(key);
+            if (value.isJsonObject() && value.getAsJsonObject().has("action")) {
+                if (!behavior.has("states") || !behavior.get("states").isJsonObject()) behavior.add("states", new JsonObject());
+                JsonObject states = behavior.getAsJsonObject("states");
+                if (states.has(key)) continue;
+                states.add(key, behavior.remove(key));
+                moved.add("behavior." + key + " (moved into states)");
+            } else if (key.equals("assignAll") && !decision.has("assignAll")) {
+                decision.add("assignAll", behavior.remove(key));
+                moved.add("behavior.assignAll (moved to the top level)");
+            }
         }
     }
 

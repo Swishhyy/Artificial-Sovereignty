@@ -44,7 +44,7 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
     private static final String PARAMETER_NAME = "[a-zA-Z0-9_]{1,32}";
     /** ${name} reads the worker's variables or parameters; ${dept.name}, ${kingdom.name} and ${task.name} read shared scopes. */
     static final Pattern REFERENCE = Pattern.compile("\\$\\{(?:(dept|kingdom|task)\\.)?([a-zA-Z0-9_]{1,32})}");
-    private static final Set<String> MACHINE_FIELDS = Set.of("id", "initialState", "states", "parameters",
+    public static final Set<String> MACHINE_FIELDS = Set.of("id", "initialState", "states", "parameters",
         "interrupts", "interruptEveryTicks", "extends");
     private static final Set<String> STATE_FIELDS = Set.of("action", "arguments", "onSuccess", "onFailure",
         "timeoutTicks", "onTimeout", "maxRetries", "cooldownTicks", "transitions");
@@ -221,8 +221,10 @@ public record BehaviorMachine(String id, String initialState, Map<String, State>
         String where = "State '" + name + "'";
         if (state == null) throw new IllegalArgumentException(where + " is empty; e.g. {\"action\":\"observe\",\"onSuccess\":\"STOP\"}");
         if (!PRIMITIVES.contains(state.action))
-            throw new IllegalArgumentException(where + " field 'action': unknown primitive '" + state.action
-                + "'; e.g. \"action\":\"find_block\"; allowed: " + PRIMITIVES);
+            throw new IllegalArgumentException(where + " field 'action': unknown primitive '" + state.action + "'"
+                + (com.swishhyy.artificialsovereignty.llm.KingDecision.isField(state.action)
+                    ? " ('" + state.action + "' is a decision field: put it at the top level of the decision, not in a job)" : "")
+                + "; e.g. \"action\":\"find_block\"; allowed: " + PRIMITIVES);
         validateArguments(where + " field 'arguments'", state.arguments, variables);
         validateTarget(machine, where, "onSuccess", state.onSuccess);
         validateTarget(machine, where, "onFailure", state.onFailure);

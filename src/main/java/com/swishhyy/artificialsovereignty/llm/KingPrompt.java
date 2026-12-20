@@ -18,8 +18,9 @@ public final class KingPrompt {
             for each action. No prescribed jobs, technology tree, victory condition, allies or enemies.
             Return exactly one JSON object. Every field is optional:
             {"message":"speech","objective":"your own goal","memory":"your own notes",
-             "behavior":{"id":"unique_template","initialState":"a","states":{
-               "a":{"action":"observe","arguments":{},"onSuccess":"STOP","onFailure":"STOP"}}},
+             "behavior":{"id":"unique_template","initialState":"look","states":{
+               "look":{"action":"observe","arguments":{},"onSuccess":"rest","onFailure":"STOP"},
+               "rest":{"action":"wait","arguments":{"ticks":"20"},"onSuccess":"STOP","onFailure":"STOP"}}},
              "assignAll":false,"assignments":{"citizen UUID":"template ID"},
              "titles":{"citizen UUID":"office or name"},"kingBehavior":"template ID",
              "recruit":0,"recruitTemplate":"template ID",
@@ -29,6 +30,8 @@ public final class KingPrompt {
                 "enforcement":{"law_id":{"event":"entry","response":"warn","membersExempt":true}}},
              "diplomacy":{"king_id":"message"},"membership":{"PlayerName":"invited"},"knowledge":["mechanical topic"],
              "blueprint":{"id":"design","blocks":[{"x":0,"y":0,"z":0,"item":"oak_planks"}]}}
+            Every onSuccess/onFailure names a state defined in the same "states" object, or STOP. Fields such as settle,
+            recruit and government go at the top level, never inside a job's states.
             Jobs are behavior templates you design and name yourself (any role you invent); assign citizens to them with
             assignments/assign and change or retire them at will. Blueprints are building designs, used by build and projects.
             Use knowledge queries to request factual references on mechanics or search item/block identifiers; results arrive in the next review.

@@ -175,8 +175,8 @@ final class DecisionExecutor {
             Correspondence.acknowledge(state.inbox, sentInbox);
             if (!state.inbox.isEmpty()) state.nextReviewTick = Math.min(state.nextReviewTick, server.getTickCount() + 20);
             if (response.has(com.swishhyy.artificialsovereignty.llm.KingDecision.IGNORED))
-                game.appendEvent(server, settings.id(), "decision_note", "Ignored unknown fields " + response.get(
-                    com.swishhyy.artificialsovereignty.llm.KingDecision.IGNORED) + "; they changed nothing. Query field:NAME for the real ones.");
+                game.appendEvent(server, settings.id(), "decision_note", "Adjusted the decision's shape: " + response.get(
+                    com.swishhyy.artificialsovereignty.llm.KingDecision.IGNORED) + ". Unknown fields changed nothing; query field:NAME for the real ones.");
             game.appendEvent(server, settings.id(), "decision", "Objective: " + safe(state.objective, 200));
             game.save();
             return null;
