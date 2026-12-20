@@ -10,7 +10,7 @@ public enum FeatureKind {
     CAVE(24), STRUCTURE(16), ROUTE(8), EXTRACTION(8), CIVILIZATION(48);
 
     private static final Set<String> DANGEROUS = Set.of("lava", "fire", "soul_fire", "cactus", "magma_block",
-        "campfire", "soul_campfire", "powder_snow", "wither_rose", "sweet_berry_bush");
+        "campfire", "soul_campfire", "powder_snow", "wither_rose", "sweet_berry_bush", "pointed_dripstone");
     /** Blocks only generated structures (dungeons, trial chambers, ruins, strongholds) contain. */
     private static final Set<String> STRUCTURAL = Set.of("spawner", "trial_spawner", "vault", "end_portal_frame",
         "suspicious_sand", "suspicious_gravel");

@@ -77,10 +77,15 @@ public final class FellTreeAction implements WorldAction {
             seen.add(candidate);
             if (sameTree) continue;
             FellingPlan plan = planAt(context, args, candidate, site);
+            if (plan != null && unreachable(context.citizen(), plan.base)) continue;
             if (plan != null) return plan;
             if (++tried >= MAX_TREES_TRIED) break;
         }
-        context.report().accept("fell_tree found no tree it may fell within " + radius + " blocks (fallen logs and logs without natural leaves are skipped); move closer to a standing tree or raise radius up to " + MAX_SEARCH_RADIUS + ".");
+        var skipped = context.citizen().unreachableTrees;
+        context.report().accept("fell_tree found no tree it may fell within " + radius + " blocks (fallen logs and logs without natural leaves are skipped"
+            + (skipped == null || skipped.isEmpty() ? "" : ", as are " + skipped.size() + " trees it found no path to")
+            + "); move closer to a standing tree or raise radius up to " + MAX_SEARCH_RADIUS + ".");
+        if (skipped != null) skipped.clear(); // the land may have changed by the next try
         return null;
     }
 
@@ -116,6 +121,7 @@ public final class FellTreeAction implements WorldAction {
 
     private Outcome step(ActionContext context, FellingPlan plan, boolean replant) {
         Outcome approach = GatheringSupport.approach(context, plan.base, GatheringSupport.REACH);
+        if (approach == Outcome.FAILURE) rememberUnreachable(context.citizen(), plan.base);
         if (approach != Outcome.SUCCESS) return approach;
         ServerLevel level = context.level();
         while (!plan.remaining.isEmpty() && !isLog(level, plan.remaining.peek(), plan.log)) {
@@ -211,6 +217,18 @@ public final class FellTreeAction implements WorldAction {
                 logs.add(probe.immutable());
         logs.sort(java.util.Comparator.comparingDouble(pos -> context.actor().distanceToSqr(pos.getX(), pos.getY(), pos.getZ())));
         return logs.size() > MAX_CANDIDATES ? logs.subList(0, MAX_CANDIDATES) : logs;
+    }
+
+    /** Trees remembered as out of reach; a short list, so the citizen tries the next tree instead of the same one forever. */
+    private static final int MAX_UNREACHABLE = 16;
+
+    private static boolean unreachable(CitizenState citizen, BlockPos base) {
+        return citizen.unreachableTrees != null && citizen.unreachableTrees.contains(base.asLong());
+    }
+
+    private static void rememberUnreachable(CitizenState citizen, BlockPos base) {
+        if (citizen.unreachableTrees == null || citizen.unreachableTrees.size() >= MAX_UNREACHABLE) citizen.unreachableTrees = new java.util.HashSet<>();
+        citizen.unreachableTrees.add(base.asLong());
     }
 
     private static boolean isLog(ServerLevel level, BlockPos pos, Block log) {

@@ -61,7 +61,8 @@ public class Citizen extends PathfinderMob implements InventoryCarrier {
      */
     @Override
     public int getMaxFallDistance() {
-        return getComfortableFallDistance(0.0F);
+        // One block under the safe fall: a step taken at walking speed still lands without damage.
+        return Math.max(1, getComfortableFallDistance(0.0F) - 1);
     }
 
     @Override

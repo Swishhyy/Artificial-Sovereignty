@@ -237,9 +237,16 @@ final class WorldActions {
 
     private Outcome harvest(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("harvest: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) return Outcome.FAILURE;
+        if (!(state.getBlock() instanceof CropBlock crop) || !crop.isMaxAge(state)) {
+            report.accept("harvest: " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " at " + pos.toShortString()
+                + (state.getBlock() instanceof CropBlock ? " is not ripe yet" : " is not a crop") + "; find_block with mature=true finds a ripe one.");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
         var drops = Block.getDrops(state, level, pos, null, actor, actor.getMainHandItem());
@@ -250,9 +257,15 @@ final class WorldActions {
             case "minecraft:beetroots" -> Items.BEETROOT_SEEDS;
             default -> null;
         };
-        if (seed == null) return Outcome.FAILURE;
+        if (seed == null) {
+            report.accept("harvest: " + BuiltInRegistries.BLOCK.getKey(crop) + " is not a replantable field crop; fell_tree, mine_block or another action gathers it.");
+            return Outcome.FAILURE;
+        }
         var replant = drops.stream().filter(s -> s.is(seed) && !s.isEmpty()).findFirst();
-        if (replant.isEmpty() || !level.setBlock(pos, crop.defaultBlockState(), 3)) return Outcome.FAILURE;
+        if (replant.isEmpty() || !level.setBlock(pos, crop.defaultBlockState(), 3)) {
+            report.accept("harvest: the crop at " + pos.toShortString() + " gave no seed to replant.");
+            return Outcome.FAILURE;
+        }
         replant.get().shrink(1);
         for (ItemStack stack : drops) {
             if (stack.isEmpty()) continue;
@@ -571,8 +584,7 @@ final class WorldActions {
             report.accept("sleep: the bed at " + pos.toShortString() + (loaded(pos) ? " is gone." : " is in an unloaded area."));
             return Outcome.FAILURE;
         }
-        Outcome approach = navigate(pos, 2);
-        if (approach == Outcome.FAILURE) report.accept("sleep: could not find a path to the bed at " + pos.toShortString() + ".");
+        Outcome approach = navigate(pos, 2); // navigate says why it cannot reach the bed
         if (approach != Outcome.SUCCESS) return approach;
         var state = level.getBlockState(pos);
         BlockPos head = state.getValue(BedBlock.PART) == BedPart.HEAD ? pos : pos.relative(state.getValue(BedBlock.FACING));
@@ -603,8 +615,14 @@ final class WorldActions {
                     + " cannot be tilled; only dirt, grass_block or dirt_path.");
                 return Outcome.FAILURE;
             }
-            if (!level.getBlockState(pos.above()).isAir()) {
-                report.accept("till: something stands on " + pos.toShortString() + "; clear the block above first.");
+            BlockPos above = pos.above();
+            var cover = level.getBlockState(above);
+            // Like a player, knock away grass or flowers on the block first; anything else must be cleared deliberately.
+            if (!cover.isAir() && cover.canBeReplaced() && cover.getFluidState().isEmpty() && mayEdit.test(above))
+                level.destroyBlock(above, true, actor);
+            if (!level.getBlockState(above).isAir()) {
+                report.accept("till: " + BuiltInRegistries.BLOCK.getKey(level.getBlockState(above).getBlock()) + " stands on "
+                    + pos.toShortString() + "; clear it first.");
                 return Outcome.FAILURE;
             }
             if (!holdHoe()) {

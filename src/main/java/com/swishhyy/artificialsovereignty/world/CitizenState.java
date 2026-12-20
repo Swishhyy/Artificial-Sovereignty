@@ -35,6 +35,8 @@ public final class CitizenState {
     public transient boolean abandonStep;
     /** Failed steps since the last successful one; a long streak hands the body back to the default routine. */
     public transient int failStreak;
+    /** Trees (base positions) this citizen found no path to; skipped by fell_tree until the list is cleared. */
+    public transient java.util.Set<Long> unreachableTrees;
     public transient String lastFailure;
     public transient long lastObservation;
     /** The last observation journaled, so an unchanged one is not written again. */

@@ -22,6 +22,7 @@ parser.add_argument("--cli-command", default="",
                     help='with --provider cli: the argument vector as a JSON list, e.g. \'["node", "codex.js", "exec", "-"]\'')
 parser.add_argument("--kings", type=int, default=2)
 parser.add_argument("--villagers", type=int, default=2, help="starting villagers and starter beds per King")
+parser.add_argument("--bread", type=int, default=20, help="starting bread per King")
 parser.add_argument("--run-dir", default="live-run")
 parser.add_argument("--port", type=int, default=25585)
 parser.add_argument("--separation", type=int, default=320, help="blocks between kingdom sites")
@@ -41,7 +42,7 @@ rcon_port, password = options.port + 1, "sovereignty-local-experiment"
     f"rcon.port={rcon_port}\nrcon.password={password}\nview-distance=4\nsimulation-distance=4\n")
 kings = [{"id": f"king_{i + 1}", "enabled": True, "provider": options.provider, "model": options.model,
           "endpoint": options.endpoint, "apiKeyEnvironmentVariable": "", "cliCommand": json.loads(options.cli_command) if options.cli_command else [],
-          "startingVillagers": options.villagers, "startingBread": 20, "deathPolicy": "succession",
+          "startingVillagers": options.villagers, "startingBread": options.bread, "deathPolicy": "succession",
           "startingItems": {"wooden_axe": 1, "wooden_pickaxe": 1, "wheat_seeds": 8}, "starterBeds": options.villagers}
          for i in range(options.kings)]
 config = {"rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 5, "requireDedicatedBed": True,
