@@ -28,7 +28,9 @@ public final class PlaceBannerAction implements WorldAction {
         }
         var identity = context.kingdom().identity;
         BannerDesign design = identity == null || Boolean.parseBoolean(args.get("any")) ? null : identity.banner;
-        ItemStack banner = BannerItems.carried(context, stack -> design == null || matches(design, stack));
+        // The banners a King spawned with keep counting as the kingdom's after it designs its own.
+        BannerDesign starting = com.swishhyy.artificialsovereignty.identity.KingdomBanner.fromColors(context.kingId(), identity);
+        ItemStack banner = BannerItems.carried(context, stack -> design == null || matches(design, stack) || matches(starting, stack));
         if (banner.isEmpty()) {
             context.report().accept("place_banner needs a carried " + (design == null ? "banner" : design.toString()) + ".");
             return Outcome.FAILURE;

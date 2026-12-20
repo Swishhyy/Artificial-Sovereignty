@@ -38,6 +38,8 @@ Each configured King is an LLM-controlled citizen (the mod's own player-shaped m
 - **Persistence and performance:** versioned saves with rotating backups and corruption recovery. Simulation tiers by distance, per-tick work budgets, and `/sovereignty perf`.
 - **Kingdom life (0.1.0.0):**
   - an optional starter library of 13 jobs and 5 buildings Kings adopt by name, editable under `config/artificial-sovereignty/library/`
+  - Kings spawn with 16 banners in their kingdom's colours to mark their land with `place_banner`
+  - clicking a position in the admin panel types the matching `/tp` command into your chat box
   - a default `settle_in` routine (cut wood, replant, sleep at night) for any King or citizen without a job, so idle bodies work between reviews
   - jobs can head for remembered places (`travel nearest=forest`) and put goods away (`store`)
   - cooked meat, fish and other vanilla foods pay upkeep (`farming.json` `vanillaFoods`)
