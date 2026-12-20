@@ -174,6 +174,26 @@ directly: a detained citizen stops working and walks to the prison.
 Pardons (`justice.pardon`) lift wanted status, fines, restitution, exile, arrest and detention. Unpaid fines
 lapse after `fineExpiryDays` if set.
 
+### Theft and retaliation
+
+A theft from a kingdom's containers names the thief only when a citizen or the King saw it (16 blocks, line of
+sight); then the player's record, the kingdom's laws and the place they were seen are updated. An unseen theft is
+journaled as `items_missing` with the players who were near. Citizens' state machines can react without a model
+call through the `theft` condition (`minutes`, `seen=true`).
+
+Kings may answer with ordinary justice (warnings, fines, wanted status, arrest, bounties) or with four optional
+retaliation actions, each switchable in `retaliation.json`:
+
+- `hunt_player player=Name`: close in on a player a citizen can see, or walk to where the kingdom's people last saw
+  them in the past ten minutes (within 64 blocks). There is no tracking beyond that.
+- `harm_pet player=Name`: strike a tamed animal that player owns until it dies.
+- `entomb player=Name item=<block>`: wall in a player standing within 6 blocks, using the citizen's own blocks.
+- `seize_from_container player=Name x,y,z`: take goods from a container at a known position.
+
+Harm_pet, entomb and seize count toward `maxPerPlayerPerDay` (1 by default). Nothing is done to offline or
+just-respawned players, and player hostility settings, protected areas, other claims and creative or spectator
+mode always win. Which response, if any, is entirely the King's decision.
+
 ### Bounties, citizenship, offices
 
 - **Bounties** (`civics.bounties`, at most 8, up to 64 items, up to 30 days) target players with a criminal

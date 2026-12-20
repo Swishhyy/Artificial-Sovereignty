@@ -1392,9 +1392,14 @@ public final class SovereigntyGame {
             return com.swishhyy.artificialsovereignty.world.mining.MiningConditions.check(context, args);
         var condition = "check_condition".equals(action) ? com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.get(args.get("condition")) : null;
         if (condition != null) return com.swishhyy.artificialsovereignty.world.action.ConditionRegistry.evaluate(condition, context, args);
-        return new WorldActions(villager, worker, context.king(), context.mayEdit(),
+        var actions = new WorldActions(villager, worker, context.king(), context.mayEdit(),
             pos -> mayGather(state, (ServerLevel) villager.level(), pos), context.mayAttack(),
-            context.report(), state.blueprints).perform(action, args);
+            context.report(), state.blueprints);
+        var outcome = actions.perform(action, args);
+        if (actions.chestMoved != null)
+            com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.noteChestTransfer(context, actions.chestMoved,
+                WorldActions.item(args.get("item")), actions.chestDelta);
+        return outcome;
     }
 
     private static int boundedInt(String input, int fallback, int minimum, int maximum) {

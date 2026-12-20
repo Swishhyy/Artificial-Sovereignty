@@ -54,6 +54,9 @@ final class WorldActions {
     private final Predicate<LivingEntity> mayAttack;
     private final Consumer<String> report;
     private final Map<String, Blueprint> blueprints;
+    /** Set by a successful chest transfer_items, so the caller can ledger registered storage. */
+    BlockPos chestMoved;
+    int chestDelta;
 
     WorldActions(Citizen actor, CitizenState citizen, Citizen king,
                  Predicate<BlockPos> mayEdit, Predicate<BlockPos> mayGather, Predicate<LivingEntity> mayAttack,
@@ -97,7 +100,7 @@ final class WorldActions {
         return com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.id(value);
     }
 
-    private static Item item(String value) {
+    static Item item(String value) {
         Item item = BuiltInRegistries.ITEM.getValue(id(value));
         if (item == null || item == Items.AIR) throw new IllegalArgumentException("unknown item '" + value + "'; use an item ID like oak_planks");
         return item;
@@ -412,9 +415,12 @@ final class WorldActions {
             other = king.getInventory();
         }
         Container own = actor.getInventory();
-        boolean success = "take".equals(args.get("direction"))
-            ? PhysicalInventory.transfer(other, own, item, count)
-            : PhysicalInventory.transfer(own, other, item, count);
+        boolean take = "take".equals(args.get("direction"));
+        boolean success = take ? PhysicalInventory.transfer(other, own, item, count) : PhysicalInventory.transfer(own, other, item, count);
+        if (success && "chest".equals(args.get("target"))) {
+            chestMoved = position(args);
+            chestDelta = take ? -count : count;
+        }
         return success ? Outcome.SUCCESS : Outcome.FAILURE;
     }
 
