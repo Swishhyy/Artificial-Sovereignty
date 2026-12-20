@@ -39,6 +39,7 @@ public final class AdminPanelState {
     private static int journalFromDay = NO_DAY;
     private static int journalToDay = NO_DAY;
     private static String template = "";
+    private static boolean journalMoreFilters;
     private static int autoRefreshIndex;
     private static AdminRequest queued;
     /** Last request sent and not yet answered by a view of its page, or null. */
@@ -80,6 +81,8 @@ public final class AdminPanelState {
     public static void tab(AdminPage page) { tab = page; }
     public static String king() { return king; }
     public static void king(String id) { king = id; }
+    public static boolean journalMoreFilters() { return journalMoreFilters; }
+    public static void toggleJournalMoreFilters() { journalMoreFilters = !journalMoreFilters; }
     public static String journalText() { return journalText; }
     public static void journalText(String text) { journalText = text; }
     public static String journalCategory() { return journalCategory; }
