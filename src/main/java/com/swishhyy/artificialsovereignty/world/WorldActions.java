@@ -264,13 +264,33 @@ final class WorldActions {
 
     private Outcome mine(Map<String, String> args) {
         BlockPos pos = position(args);
-        if (!loaded(pos) || !mayEdit.test(pos)) return Outcome.FAILURE;
+        if (!loaded(pos) || !mayEdit.test(pos)) {
+            report.accept("mine_block: " + pos.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         var state = level.getBlockState(pos);
-        if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) return Outcome.FAILURE;
-        if (args.containsKey("block") && !state.is(block(args.get("block")))) return Outcome.FAILURE;
-        if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) return Outcome.FAILURE;
+        String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+        if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) {
+            report.accept("mine_block: " + name + " at " + pos.toShortString() + (state.isAir() ? " is already gone." : " cannot be mined this way."));
+            return Outcome.FAILURE;
+        }
+        if (args.containsKey("block") && !state.is(block(args.get("block")))) {
+            report.accept("mine_block: " + pos.toShortString() + " holds " + name + ", not " + args.get("block") + ".");
+            return Outcome.FAILURE;
+        }
+        holdBestFor(state);
+        if (state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)) {
+            report.accept("mine_block: " + name + " drops nothing without the right tool, and none is carried; ask knowledge about " + name + ".");
+            return Outcome.FAILURE;
+        }
         Outcome approach = navigate(pos, 3);
         if (approach != Outcome.SUCCESS) return approach;
+        if (pos.equals(actor.blockPosition().below()) && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()
+                && level.getBlockState(pos.below(2)).getCollisionShape(level, pos.below(2)).isEmpty()
+                && level.getBlockState(pos.below(3)).getCollisionShape(level, pos.below(3)).isEmpty()) {
+            report.accept("mine_block refused: the worker stands on " + pos.toShortString() + " over a drop.");
+            return Outcome.FAILURE;
+        }
         String hazard = com.swishhyy.artificialsovereignty.world.mining.MiningHazards.singleBlock(level, pos, actor.blockPosition());
         if (hazard != null) {
             report.accept("mine_block refused: " + hazard + ".");
@@ -463,6 +483,23 @@ final class WorldActions {
         actor.setItemSlot(EquipmentSlot.MAINHAND, taken);
         if (!held.isEmpty()) inventory.addItem(held);
         return true;
+    }
+
+    /** Like a player, takes the carried item that breaks this block fastest into the hand, if it beats what is held. */
+    private void holdBestFor(net.minecraft.world.level.block.state.BlockState state) {
+        var inventory = actor.getInventory();
+        float best = actor.getMainHandItem().getDestroySpeed(state);
+        int slot = -1;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            float speed = inventory.getItem(i).getDestroySpeed(state);
+            boolean needed = state.requiresCorrectToolForDrops() && !actor.getMainHandItem().isCorrectToolForDrops(state)
+                && inventory.getItem(i).isCorrectToolForDrops(state);
+            if (speed > best || slot < 0 && needed) {
+                best = speed;
+                slot = i;
+            }
+        }
+        if (slot >= 0) hold(slot);
     }
 
     /** True when a hoe is in hand, taking a carried one into the hand first if needed. */

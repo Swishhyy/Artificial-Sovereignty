@@ -55,6 +55,15 @@ public class Citizen extends PathfinderMob implements InventoryCarrier {
             .add(Attributes.FOLLOW_RANGE, FOLLOW_RANGE);
     }
 
+    /**
+     * Paths never plan a drop that hurts. Vanilla mobs with a target accept falls scaled by their health, which sent
+     * fighting or hunting citizens off cliffs; a citizen is as careful as a player whatever it is doing.
+     */
+    @Override
+    public int getMaxFallDistance() {
+        return getComfortableFallDistance(0.0F);
+    }
+
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));

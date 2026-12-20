@@ -71,10 +71,34 @@ public final class GatheringSupport {
 
     /** SUCCESS when within range, RUNNING while walking, FAILURE if unreachable or too far. */
     public static Outcome approach(ActionContext context, BlockPos pos, double range) {
-        if (!loaded(context.level(), pos) || !near(context, pos, MAX_TRAVEL)) return Outcome.FAILURE;
+        if (!loaded(context.level(), pos) || !near(context, pos, MAX_TRAVEL)) {
+            context.report().accept("Cannot walk to " + pos.toShortString() + ": it is " + (loaded(context.level(), pos)
+                ? "too far away; use travel to get closer first" : "not loaded") + ".");
+            return Outcome.FAILURE;
+        }
         if (near(context, pos, range)) return Outcome.SUCCESS;
-        return context.actor().getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, WALK_SPEED)
-            ? Outcome.RUNNING : Outcome.FAILURE;
+        if (context.actor().getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, WALK_SPEED)) return Outcome.RUNNING;
+        context.report().accept("No walkable path to " + pos.toShortString() + " from " + context.actor().blockPosition().toShortString() + ".");
+        return Outcome.FAILURE;
+    }
+
+    /** A fall this high does no damage; a worker never breaks the block holding it up over a deeper drop. */
+    static final int SAFE_DROP = 3;
+    private static final int DROP_SCAN = 32;
+
+    /**
+     * How far the actor would fall if the block at pos went: 0 unless pos is right under its feet, else the air
+     * (or other block it cannot stand on) below pos, counted up to {@value #DROP_SCAN}.
+     */
+    static int dropUnder(ActionContext context, BlockPos pos) {
+        var box = context.actor().getBoundingBox();
+        if (pos.getY() != (int) Math.floor(box.minY - 0.01) || pos.getX() + 1 <= box.minX || pos.getX() >= box.maxX
+            || pos.getZ() + 1 <= box.minZ || pos.getZ() >= box.maxZ) return 0;
+        ServerLevel level = context.level();
+        int drop = 0;
+        for (BlockPos below = pos.below(); drop < DROP_SCAN && loaded(level, below)
+                && level.getBlockState(below).getCollisionShape(level, below).isEmpty(); below = below.below()) drop++;
+        return drop + 1;
     }
 
     /** Puts real drops into the actor's inventory; anything that does not fit falls at the actor. */
@@ -127,6 +151,12 @@ public final class GatheringSupport {
         ServerLevel level = context.level();
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || level.getBlockEntity(pos) != null) return false;
+        int drop = dropUnder(context, pos);
+        if (drop > SAFE_DROP) {
+            context.report().accept("Did not break " + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " at " + pos.toShortString()
+                + ": the worker stands on it over a " + drop + "-block drop.");
+            return false;
+        }
         ItemStack tool = context.actor().getMainHandItem();
         float hardness = state.getDestroySpeed(level, pos);
         List<ItemStack> drops = Block.getDrops(state, level, pos, null, context.actor(), tool);

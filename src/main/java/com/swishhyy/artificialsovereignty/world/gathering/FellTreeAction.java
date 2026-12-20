@@ -124,7 +124,10 @@ public final class FellTreeAction implements WorldAction {
         }
         if (plan.remaining.isEmpty()) return finishLeaves(context, plan, replant);
         BlockPos target = plan.remaining.peek();
-        if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) return Outcome.FAILURE;
+        if (!GatheringSupport.loaded(level, target) || !context.mayEdit().test(target)) {
+            context.report().accept("The tree's log at " + target.toShortString() + " is not loaded or outside the land you may change.");
+            return Outcome.FAILURE;
+        }
         BlockState state = level.getBlockState(target);
         int needed = GatheringSupport.breakAttempts(context, state, target);
         if (needed > MAX_ATTEMPTS_PER_LOG) {
@@ -132,7 +135,10 @@ public final class FellTreeAction implements WorldAction {
             return Outcome.FAILURE;
         }
         if (++plan.attemptsOnCurrent < needed) return Outcome.RUNNING;
-        if (!GatheringSupport.breakAndCollect(context, target)) return Outcome.FAILURE;
+        if (!GatheringSupport.breakAndCollect(context, target)) {
+            context.report().accept("Could not break the log at " + target.toShortString() + ".");
+            return Outcome.FAILURE;
+        }
         if (plan.site != null) SiteWork.record(context, plan.site, BuiltInRegistries.BLOCK.getKey(plan.log).toString());
         plan.remaining.poll();
         plan.attemptsOnCurrent = 0;
@@ -150,9 +156,11 @@ public final class FellTreeAction implements WorldAction {
         }
         if (plan.leaves.isEmpty()) return replant ? replant(context, plan) : Outcome.SUCCESS;
         BlockPos leaf = plan.leaves.peek();
-        if (!context.mayEdit().test(leaf)) return Outcome.FAILURE;
-        if (++plan.attemptsOnCurrent < GatheringSupport.breakAttempts(context, level.getBlockState(leaf), leaf)) return Outcome.RUNNING;
-        if (!GatheringSupport.breakAndCollect(context, leaf)) return Outcome.FAILURE;
+        // The logs are already taken: a leaf it may not or should not break (one it stands on) is left, not a failure.
+        if (context.mayEdit().test(leaf)) {
+            if (++plan.attemptsOnCurrent < GatheringSupport.breakAttempts(context, level.getBlockState(leaf), leaf)) return Outcome.RUNNING;
+            GatheringSupport.breakAndCollect(context, leaf);
+        }
         plan.leaves.poll();
         plan.attemptsOnCurrent = 0;
         context.citizen().actionTicks = 0;
