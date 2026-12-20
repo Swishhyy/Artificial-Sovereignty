@@ -24,7 +24,7 @@ class StarterLibraryTest {
         }
         assertEquals(jobFiles, library.jobs().size(), "a shipped job failed validation (see the log)");
         assertEquals(buildingFiles, library.buildings().size(), "a shipped building failed validation (see the log)");
-        assertEquals(13, library.jobs().size());
+        assertEquals(15, library.jobs().size());
         assertEquals(5, library.buildings().size());
         for (String entry : Files.readAllLines(SHIPPED.resolve("index.txt")))
             assertTrue(Files.exists(SHIPPED.resolve(entry.strip())), "index lists a missing file " + entry);

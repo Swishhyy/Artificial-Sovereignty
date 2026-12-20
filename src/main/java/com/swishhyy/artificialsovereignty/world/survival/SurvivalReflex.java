@@ -19,7 +19,7 @@ import net.minecraft.world.item.Items;
  * Involuntary self-preservation for managed villagers, configured in survival.json: step out of lava, fire
  * and other dangerous blocks, and (only if the administrator opts in) eat carried food when badly hurt.
  * Runs from the villager's own server tick.
- * It never fights, flees from creatures or leaves the kingdom's rules; those stay the King's decisions.
+ * It never flees from creatures or leaves the kingdom's rules; fighting back is SelfDefense, run ahead of the job.
  */
 public final class SurvivalReflex {
     static final int INTERVAL_TICKS = 10;

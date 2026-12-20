@@ -1,3 +1,21 @@
+# Artificial Sovereignty 0.1.0.2 — changes since 0.1.0.0
+
+- **Plans and lessons:** Kings keep a multi-step `plan` across reviews and set up what the next step needs. They write
+  one-line `lessons` that are shown at every later review and inherited by successors.
+- **Kings lead, citizens labour:** a King with citizens holds court instead of felling trees, and labour jobs given to
+  himself are refused (`rules.kingLabours` re-enables them).
+- **Self-defence:** members fight back at mobs that hurt them; `defend` lists mob types to attack on sight. Never players.
+- **Getting unstuck like a player:** pillar up with carried blocks (up to 20), dig down, dig through natural ground, bridge
+  small gaps, drop off tree canopies.
+- **Animals:** new `rancher` job (lure two animals to a pen and breed them), `hunt keep=N` keeps a breeding stock, and
+  shears, rods, bows and animal food go into the hand automatically.
+- **Knowledge:** `obtain:ITEM` lists every way to get an item so Kings weigh routes (mine, trade, loot, scout).
+- **Players and operators:** messages to a busy King are queued and answered in turn; a player message skips the review
+  spacing; the chat cooldown default is 10 seconds; `/sovereignty decree <king> <order>` gives a binding order.
+- **Releases:** tagged releases publish the JAR for the auto-updater.
+
+Not yet tested with a real model in a long game: plans, lessons, self-defence and the rancher job.
+
 # Artificial Sovereignty 0.1.0.0 — release notes
 
 Fabric mod for Minecraft 26.4 (Java 25, Fabric Loader 0.20.1+, Fabric API 0.169.4+26.4). Mod Menu 22 is optional. MIT licence.

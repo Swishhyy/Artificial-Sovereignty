@@ -23,6 +23,7 @@ public final class SurvivalRecorder {
     public static void died(KingdomState kingdom, LivingEntity member, DamageSource source, long day, boolean king) {
         HurtMemory.forget(member.getUUID());
         SurvivalReflex.forget(member.getUUID());
+        com.swishhyy.artificialsovereignty.world.military.SelfDefense.forget(member.getUUID());
         kingdom.survival().died(day, source == null ? "unknown" : cause(source), king);
     }
 }

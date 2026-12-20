@@ -4,7 +4,7 @@ set -euo pipefail
 # never a real world. Uses the same ports as server-smoke.sh, so never run both at once.
 RUN=smoke-run-wave1
 . "$(dirname "$0")/smoke-lib.sh"
-smoke_prepare_run_dir "$RUN" 'difficulty=peaceful\n'
+smoke_prepare_run_dir "$RUN" 'pause-when-empty-seconds=0\ndifficulty=peaceful\n'
 RUN="$RUN" "$PYTHON" - <<'PY'
 import http.server, json, os, pathlib, queue, re, socket, struct, subprocess, threading, time
 import sys
@@ -15,13 +15,13 @@ run = pathlib.Path(os.environ["RUN"])
 config = {
     "rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 5,
               "requireDedicatedBed": True, "requireSafeBed": True, "allowPlayerHostility": False,
-              "allowKingWarfare": False, "allowPlayerJoining": False},
+              "allowKingWarfare": False, "allowPlayerJoining": False, "kingLabours": True},
     "limits": {"maxTotalVillagers": 8, "maxVillagersPerKing": 8, "maxRequestsPerMinute": 60,
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "",
                "cliCommand": [], "startingVillagers": 2, "startingBread": 10, "deathPolicy": "succession",
-               "startingItems": {"iron_axe": 1, "stone": 2, "shears": 1, "wheat": 2}, "starterBeds": 1},
+               "startingItems": {"iron_axe": 1, "stone": 2, "shears": 1, "wheat": 2, "cobblestone": 16, "iron_pickaxe": 1}, "starterBeds": 1},
               {"id": "rival", "enabled": True, "provider": "ollama", "model": "test-rival",
                "endpoint": "http://127.0.0.1:25577", "apiKeyEnvironmentVariable": "", "cliCommand": [],
                "startingVillagers": 1, "startingBread": 10, "deathPolicy": "collapse"}]
@@ -196,6 +196,37 @@ try:
     if y > ky + 1 or abs(x - kx) > 3 or abs(z - kz) > 3:
         raise RuntimeError(f"King stayed stranded at {x},{y},{z} instead of coming down to {kx},{ky},{kz}")
     print("Canopy rescue passed at", x, y, z)
+
+    # 3c. No path: the King digs into a sealed stone room, then pillars up onto a 6-block column.
+    print(command(f"fill {kx+4} {ky} {kz-2} {kx+14} {ky+3} {kz+2} minecraft:stone hollow"))
+    into = {"id": "into", "initialState": "go", "states": {"go": state("move_to", {"x": str(kx+12), "y": str(ky+1), "z": str(kz)}, "STOP", 3)}}
+    serve("dig", {"objective": "wave1-dig", "behavior": into, "kingBehavior": "into"}, "wave1-dig")
+    try:
+        wait_for("dig behavior", 180, lambda: "King behavior: into state=stopped" in command("sovereignty inspect smoke"), 2)
+    except RuntimeError:
+        print("King at", king_pos(), command("sovereignty inspect smoke"))
+        raise
+    x, y, z = king_pos()
+    if not (kx+8 < x < kx+14 and abs(z - kz) < 2):
+        raise RuntimeError(f"King did not dig into the stone room: at {x},{y},{z}")
+    print("Dig-through passed at", x, y, z)
+    print(command(f"tp {KING} {kx} {ky} {kz}"))
+    print(command(f"fill {kx-6} {ky} {kz} {kx-6} {ky+5} {kz} minecraft:stone"))
+    up = {"id": "up", "initialState": "go", "states": {"go": state("move_to", {"x": str(kx-6), "y": str(ky+6), "z": str(kz)}, "STOP", 3)}}
+    serve("pillar", {"objective": "wave1-pillar", "behavior": up, "kingBehavior": "up"}, "wave1-pillar")
+    try:
+        wait_for("pillar behavior", 180, lambda: "King behavior: up state=stopped" in command("sovereignty inspect smoke"), 2)
+    except RuntimeError:
+        print("King at", king_pos(), command("sovereignty inspect smoke"))
+        raise
+    x, y, z = king_pos()
+    if y < ky + 5:
+        raise RuntimeError(f"King did not climb to the column top: at {x},{y},{z}")
+    print("Pillar climb passed at", x, y, z)
+    print(command(f"tp {KING} {kx} {ky} {kz}"))
+    # Clear both test structures so later walks are not blocked by them.
+    print(command(f"fill {kx+4} {ky} {kz-2} {kx+14} {ky+3} {kz+2} minecraft:air"))
+    print(command(f"fill {kx-6} {ky} {kz} {kx-6} {ky+6} {kz} minecraft:air"))
 
     # 4. Travel ~100 blocks east through force-loaded chunks, then explore past a planted landmark.
     dest_x, dest_z = kx + 100, kz

@@ -1,0 +1,14 @@
+{
+  "summary": "Finds two animals of a species, lures them with their food into a pen at pen_x,pen_y,pen_z, and breeds them there. Carry their food (wheat: cows and sheep; carrots: pigs; seeds: chickens).",
+  "id": "rancher",
+  "initialState": "find",
+  "interrupts": [{"when": {"condition": "time", "from": "12600", "to": "23400"}, "to": "night"}],
+  "states": {
+    "find": {"action": "find_entity", "arguments": {"species": "${species}", "radius": "32"}, "onSuccess": "lure", "onFailure": "rest"},
+    "lure": {"action": "lure", "arguments": {"species": "${species}", "radius": "16", "x": "${pen_x}", "y": "${pen_y}", "z": "${pen_z}"}, "onSuccess": "breed", "onFailure": "rest"},
+    "breed": {"action": "breed", "arguments": {"species": "${species}", "radius": "8"}, "onSuccess": "rest", "onFailure": "find"},
+    "rest": {"action": "wait", "arguments": {"ticks": "2400"}, "onSuccess": "find", "onFailure": "find"},
+    "night": {"action": "sleep", "arguments": {}, "onSuccess": "night", "onFailure": "find", "cooldownTicks": 1200}
+  },
+  "parameters": {"species": "sheep", "pen_x": "0", "pen_y": "0", "pen_z": "0"}
+}

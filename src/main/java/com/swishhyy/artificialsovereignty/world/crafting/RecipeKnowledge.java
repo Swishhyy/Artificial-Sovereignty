@@ -63,6 +63,11 @@ public final class RecipeKnowledge {
         return KnowledgeQuery.answer(term, RecipePlanner.lines(plan, againstStock), "");
     }
 
+    /** Workstations with a recipe that makes {@code item}, e.g. crafting_table or furnace; empty when nothing makes it. */
+    public static List<String> stationsMaking(MinecraftServer server, Item item) {
+        return all(server).filter(recipe -> recipe.output() == item).map(Described::station).distinct().sorted().toList();
+    }
+
     private static String recipes(MinecraftServer server, String term, Item item) {
         List<String> lines = all(server).filter(recipe -> recipe.output() == item)
             .map(Described::line).sorted().toList();

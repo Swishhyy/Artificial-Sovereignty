@@ -821,6 +821,11 @@ public final class SovereigntyGame {
                              CitizenState citizen, Citizen villager) {
         if (citizen.completed) com.swishhyy.artificialsovereignty.world.behavior.ActionStep.countIdle(state, citizen, server.getTickCount());
         if (com.swishhyy.artificialsovereignty.world.military.Captivity.held(server, citizen, villager)) return;
+        var threat = com.swishhyy.artificialsovereignty.world.military.SelfDefense.target(state, villager);
+        if (threat != null && com.swishhyy.artificialsovereignty.world.military.SelfDefense.fight(actionContext(server, settings, state, citizen, villager), threat)) {
+            citizen.currentWork = "defend";
+            return;
+        }
         if (com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.engage(state, citizen, server.getTickCount())) dirty.mark(settings.id());
         if (citizen.template == null || citizen.completed) return;
         dirty.mark(settings.id());
@@ -1021,7 +1026,10 @@ public final class SovereigntyGame {
         }
         String doing = citizenWork(state, entity.getStringUUID());
         appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard (" + source.getMsgId() + ")" : attacker.getName().getString())
-            + " hurt " + entity.getName().getString() + " at " + entity.blockPosition().toShortString() + (doing == null ? "" : " during " + doing));
+            + " hurt " + entity.getName().getString() + " at " + entity.blockPosition().toShortString() + (doing == null ? "" : " during " + doing)
+            + (attacker instanceof net.minecraft.world.entity.Mob mob && (state.defendAgainst == null
+                || !state.defendAgainst.contains(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath()))
+                ? "; it fought back. List it in defend to attack its kind on sight." : ""));
         if (attacker != null && inClaim(state, (ServerLevel) entity.level(), entity.blockPosition())) {
             String alarm = com.swishhyy.artificialsovereignty.world.management.EmergencyCoordinator.citizenAttacked(state,
                 attacker.getName().getString(), server.getTickCount(), server.overworld().getGameTime() / 24000L);
@@ -1549,6 +1557,7 @@ public final class SovereigntyGame {
             pos -> mayGather(state, (ServerLevel) villager.level(), pos), context.mayAttack(),
             context.report(), state.blueprints);
         actions.recipes = state.recipeBook();
+        actions.context = context;
         var outcome = actions.perform(action, args);
         if (outcome == BehaviorInterpreter.Outcome.SUCCESS) {
             String learned = com.swishhyy.artificialsovereignty.world.crafting.RecipeMemory.learn(state.recipeBook(), action, args);

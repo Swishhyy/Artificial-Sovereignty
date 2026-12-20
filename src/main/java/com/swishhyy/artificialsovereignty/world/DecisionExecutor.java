@@ -226,8 +226,13 @@ final class DecisionExecutor {
         java.util.function.BiConsumer<String, String> events = (category, text) -> game.appendEvent(server, settings.id(), category, text);
         if (response.has("kingBehavior")) {
             String template = response.get("kingBehavior").getAsString();
-            if (com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(state, template, events)) state.kingBehavior.assign(template);
-            else skipped(server, settings, "kingBehavior", template);
+            if (!com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(state, template, events)) skipped(server, settings, "kingBehavior", template);
+            else {
+                String labour = state.workers.isEmpty() || game.configuration().rules().kingMayLabour() ? null : com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.labour(state.templates.get(template));
+                if (labour == null) state.kingBehavior.assign(template);
+                else game.appendEvent(server, settings.id(), "assignment_skipped", "kingBehavior: " + safe(template, 64) + " uses " + labour
+                    + ", which is labour; a King with citizens assigns labour to them and keeps court (hold_court) or leads, guards, scouts and trades.");
+            }
         } else if (state.workers.isEmpty() && response.has("behavior") && !response.has("assignments") && !response.has("assign")
             && (state.kingBehavior.template == null || state.kingBehavior.completed)) {
             // With no citizens and an idle body, a new job assigned to nobody can only be meant for the King itself.

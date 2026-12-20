@@ -10,8 +10,10 @@ jobs/get_home.json
 jobs/guard.json
 jobs/hauler.json
 jobs/herder.json
+jobs/hold_court.json
 jobs/hunter.json
 jobs/miner.json
+jobs/rancher.json
 jobs/scout.json
 jobs/settle_in.json
 jobs/shepherd.json

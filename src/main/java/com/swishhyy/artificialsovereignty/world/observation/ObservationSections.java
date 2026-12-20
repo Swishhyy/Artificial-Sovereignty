@@ -18,6 +18,12 @@ public final class ObservationSections {
     static {
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
+        register("your plan", 1400, context -> context.kingdom().plan == null
+            ? com.swishhyy.artificialsovereignty.planning.Plan.EXAMPLES : context.kingdom().plan.render());
+        register("lessons learned", 2200, context -> context.kingdom().lessons == null || context.kingdom().lessons.isEmpty()
+            ? null : "- " + String.join("\n- ", context.kingdom().lessons));
+        register("defend on sight", 300, context -> context.kingdom().defendAgainst == null || context.kingdom().defendAgainst.isEmpty()
+            ? null : String.join(", ", new java.util.TreeSet<>(context.kingdom().defendAgainst)));
         register("jobs", JobsSection.MAX_CHARACTERS, context -> JobsSection.render(context.kingdom().templates, context.kingdom().workers));
         register("recipes you remember", 700, context -> context.kingdom().recipeBook == null ? null
             : context.kingdom().recipeBook.render(700));

@@ -43,6 +43,15 @@ public final class SelectToolAction implements WorldAction {
         if (slot >= 0) equip(context, slot);
     }
 
+    /** Like a player, switches to a carried item that fits when the hand holds none; true when the hand now fits. */
+    public static boolean hold(ActionContext context, java.util.function.Predicate<ItemStack> fits) {
+        if (fits.test(context.actor().getMainHandItem())) return true;
+        SimpleContainer inventory = context.actor().getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (!inventory.getItem(slot).isEmpty() && fits.test(inventory.getItem(slot))) return equip(context, slot);
+        return false;
+    }
+
     /** The inventory slot holding a better tool for {@code state} than the hand, or -1. */
     private static int bestSlot(ActionContext context, BlockState state) {
         SimpleContainer inventory = context.actor().getInventory();

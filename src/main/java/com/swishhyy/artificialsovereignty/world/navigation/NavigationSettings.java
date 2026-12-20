@@ -25,7 +25,7 @@ public record NavigationSettings(Boolean allowBuilding, Integer maxBridgeLength,
     public NavigationSettings {
         if (allowBuilding == null) allowBuilding = true;
         if (maxBridgeLength == null) maxBridgeLength = 16;
-        if (maxScaffoldHeight == null) maxScaffoldHeight = 12;
+        if (maxScaffoldHeight == null) maxScaffoldHeight = 20;
         if (allowVehicles == null) allowVehicles = true;
     }
 

@@ -223,7 +223,7 @@ public final class PrimitiveCatalog {
         add("leash", "operation=leash (species, radius; uses a carried lead), tie (fence position; ties animals you lead) or unleash\n"
             + "  (animals you lead, or those at the fence x,y,z); leads return to inventory. Leashes snap beyond 12 blocks.");
         add("feed_animal", "species, optional radius 1-16; feeds carried food to the nearest young animal so it grows up sooner.");
-        add("hunt", "species, optional radius 1-16; only if the server allows hunting. Melee blows at the nearest visible adult\n"
+        add("hunt", "species, optional radius 1-16, keep=N spares N adults for breeding; only if the server allows hunting. Melee blows at the nearest visible adult\n"
             + "  (never pets, named or player-led animals, or animals in another claim); real drops when it dies.");
         add("treat", "item (food, potion or golden apple carried), optional citizen=<UUID> else nearest injured member within\n"
             + "  radius 1-16; gives it to them with vanilla effects plus food healing. See the injured observation.");

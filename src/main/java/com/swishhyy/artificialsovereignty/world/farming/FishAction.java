@@ -30,11 +30,11 @@ public final class FishAction implements WorldAction {
 
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        ItemStack rod = context.actor().getMainHandItem();
-        if (!rod.is(Items.FISHING_ROD)) {
-            context.report().accept("fish needs a fishing rod in the main hand.");
+        if (!com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction.hold(context, stack -> stack.is(Items.FISHING_ROD))) {
+            context.report().accept("fish needs a fishing rod: carry one (craft from 3 sticks and 2 string).");
             return Outcome.FAILURE;
         }
+        ItemStack rod = context.actor().getMainHandItem();
         ServerLevel level = context.level();
         BlockPos water = openWater(context);
         if (water == null) {

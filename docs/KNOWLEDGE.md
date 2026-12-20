@@ -10,6 +10,7 @@ A decision may contain `"knowledge": ["term", ...]`. Answers are written to the 
 |---|---|
 | `recipe:<item>` | Recipes that make the item, from the live recipe registry (shaped, shapeless, tags, remainders, workstation). |
 | `uses:<item>` | Recipes that use the item. |
+| `obtain:<item>` | Every way to come by an item: workstations that make it, blocks that drop it, and the routes no registry lists (trade, structure loot, mob drops). |
 | `requires:<item>` | A multi-stage plan down to raw materials, ignoring what the kingdom owns. |
 | `craftable:<item>` | The same plan checked against the King's carried items and recorded storage. |
 | `tool:<block>` | Which tools harvest the block and whether a correct tool is required for drops. |
