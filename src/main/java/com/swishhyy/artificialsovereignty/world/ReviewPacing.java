@@ -14,8 +14,20 @@ public final class ReviewPacing {
 
     private ReviewPacing() {}
 
+    /** Most doublings of the routine spacing for a King whose reviews keep changing nothing (2 min becomes 32). */
+    static final int MAX_STALL_DOUBLINGS = 4;
+
     /** The review tick after a routine outcome at {@code now}; never later than the review already scheduled. */
     public static long afterRoutineOutcome(long nextReviewTick, long now, long lastRequestTick) {
-        return Math.min(nextReviewTick, Math.max(now + PULL_IN_DELAY_TICKS, lastRequestTick + ROUTINE_SPACING_TICKS));
+        return afterRoutineOutcome(nextReviewTick, now, lastRequestTick, 0);
+    }
+
+    /**
+     * As above, but each review in a row that changed nothing doubles the spacing, so a stuck job failing every few
+     * seconds stops buying a model call every two minutes. Scheduled, diplomatic and player-triggered reviews are unaffected.
+     */
+    public static long afterRoutineOutcome(long nextReviewTick, long now, long lastRequestTick, int unchangedReviews) {
+        long spacing = ROUTINE_SPACING_TICKS << Math.min(MAX_STALL_DOUBLINGS, Math.max(0, unchangedReviews));
+        return Math.min(nextReviewTick, Math.max(now + PULL_IN_DELAY_TICKS, lastRequestTick + spacing));
     }
 }

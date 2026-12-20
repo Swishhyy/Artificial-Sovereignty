@@ -847,7 +847,7 @@ public final class SovereigntyGame {
                 citizen.completed = !subroutine;
                 appendEvent(server, settings.id(), reason == null ? "behavior_finished" : "behavior_stopped",
                     citizen.uuid + (reason == null ? " finished " + ended : " " + ended + ": " + safe(reason, 200)));
-                state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
+                state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
             }
         } catch (RuntimeException exception) {
             citizen.completed = true;
@@ -868,7 +868,7 @@ public final class SovereigntyGame {
         citizen.lastOutcomeTick = server.getTickCount();
         appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + action + " " + args
             + (reason == null ? "" : ": " + safe(reason, 160)));
-        state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick);
+        state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
 
     int population() {
