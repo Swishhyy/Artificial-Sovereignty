@@ -38,7 +38,7 @@ Maintainers must follow this convention, or the updater ignores the release:
 - **Jar asset:** exactly one asset named `artificial-sovereignty-<modVersion>.jar`. `-sources` and `-dev` jars never match that name.
 - **Optional checksum:** `artificial-sovereignty-<modVersion>.jar.sha256`, holding the lowercase or uppercase hex SHA-256 as its first token (the output of `sha256sum`). When it is present, the download must match it.
 
-There is no release workflow in this repository yet. Releases must be tagged and uploaded by hand following this convention.
+Releasing is one step: set `version` in `gradle.properties`, merge it, then push the matching tag (for example `git tag v0.1.0.1+mc26.4` then `git push origin v0.1.0.1+mc26.4`). The `release` workflow checks that the tag matches `gradle.properties`, builds, and publishes the release with the jar and its `.sha256` checksum.
 
 Without `includePrereleases`, the updater reads `/releases/latest`, which is a single release. If that release targets another Minecraft version, the answer is "no update", even if an older release would suit. With `includePrereleases`, it reads the newest 10 releases and picks the highest suitable version.
 

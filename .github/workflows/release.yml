@@ -1,0 +1,39 @@
+# Publishes a GitHub release when a version tag is pushed, for players and the in-game updater.
+# Tag format (the updater's): v<version>+mc<minecraft>, e.g. v0.1.0.1+mc26.4, where <version> matches gradle.properties.
+
+name: release
+on:
+  push:
+    tags: ['v*+mc*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: gradle/actions/wrapper-validation@v6
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: check the tag matches the build version
+        run: |
+          version=$(grep '^version=' gradle.properties | cut -d= -f2)
+          minecraft=$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)
+          expected="v${version}+mc${minecraft}"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then echo "Tag $GITHUB_REF_NAME does not match $expected"; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: chmod +x ./gradlew && ./gradlew build
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jar="artificial-sovereignty-${VERSION}.jar"
+          (cd build/libs && sha256sum "$jar" > "$jar.sha256")
+          gh release create "$GITHUB_REF_NAME" "build/libs/$jar" "build/libs/$jar.sha256" \
+            --title "Artificial Sovereignty $VERSION" --generate-notes

@@ -186,6 +186,17 @@ try:
     wait_for("baby cow", 60, lambda: count("@e[type=minecraft:cow]") == 3)
     print("Felling, tool selection, stonecutting, shearing and breeding passed")
 
+    # 3b. Stranded on a forest canopy (every way off is a long drop), the King breaks the leaves under it and walks home.
+    print(command(f"fill {kx+5} {ky+5} {kz-2} {kx+9} {ky+5} {kz+2} minecraft:oak_leaves[distance=1,persistent=false]"))
+    print(command(f"tp {KING} {kx+7} {ky+6} {kz}"))
+    down = {"id": "down", "initialState": "go", "states": {"go": state("travel", {"x": str(kx), "z": str(kz)}, "STOP", 2)}}
+    serve("canopy", {"objective": "wave1-canopy", "behavior": down, "kingBehavior": "down"}, "wave1-canopy")
+    wait_for("canopy behavior", 120, lambda: "King behavior: down state=stopped" in command("sovereignty inspect smoke"), 2)
+    x, y, z = king_pos()
+    if y > ky + 1 or abs(x - kx) > 3 or abs(z - kz) > 3:
+        raise RuntimeError(f"King stayed stranded at {x},{y},{z} instead of coming down to {kx},{ky},{kz}")
+    print("Canopy rescue passed at", x, y, z)
+
     # 4. Travel ~100 blocks east through force-loaded chunks, then explore past a planted landmark.
     dest_x, dest_z = kx + 100, kz
     print(command(f"forceload add {kx-16} {kz-16} {dest_x+48} {kz+16}"))

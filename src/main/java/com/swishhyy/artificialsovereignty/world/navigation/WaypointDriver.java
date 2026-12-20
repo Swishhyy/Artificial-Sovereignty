@@ -38,7 +38,7 @@ final class WaypointDriver {
             // Real progress: keep the runtime's per-state attempt cap from ending a long journey; the journey's own timeout bounds it.
             case ADVANCED -> context.citizen().actionTicks = 1;
             case TURNED -> {
-                if (journey.exhausted())
+                if (journey.exhausted() && !com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayEdit()))
                     return fail(context, "stuck at " + describe(here) + " after trying every heading toward " + describe(goal));
             }
             case STALLED -> CitizenMotion.openGateToward(level, actor, new BlockPos(goal.x(), actor.getBlockY(), goal.z()));
@@ -62,9 +62,12 @@ final class WaypointDriver {
                 return Step.RUNNING;
             }
         }
+        // Landing, or a way down off a canopy, before giving up on this heading.
+        if (com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.airborne(actor)
+                || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayEdit())) return Step.RUNNING;
         journey.turn();
         if (journey.exhausted())
-            return fail(context, "no safe loaded path from " + describe(here) + " toward " + describe(goal) + " (edge of the loaded area?)");
+            return fail(context, "no safe loaded path from " + describe(here) + " toward " + describe(goal) + " (each way is blocked, a drop of more than 3 blocks, or not loaded)");
         return Step.RUNNING;
     }
 

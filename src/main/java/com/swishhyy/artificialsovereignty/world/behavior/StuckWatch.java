@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
 
 /**
  * Notices a citizen that is trying to walk but has not moved, and works through ways out the way a player would:
@@ -50,6 +51,23 @@ public final class StuckWatch {
         var random = body.getRandom();
         body.getNavigation().moveTo(body.getX() + random.nextInt(2 * SIDESTEP + 1) - SIDESTEP, body.getY(),
             body.getZ() + random.nextInt(2 * SIDESTEP + 1) - SIDESTEP, SIDESTEP_SPEED);
+    }
+
+    /** Just spawned or mid-jump: Minecraft plans no path until the body lands, so a walk waits instead of failing. */
+    public static boolean airborne(Citizen body) {
+        return !body.onGround() && !body.isInLiquid() && !body.isPassenger();
+    }
+
+    /**
+     * A body stranded on a forest canopy, where every way down is too far to drop, breaks the natural leaf under its
+     * feet and comes down one layer, as a player would. Leaves someone placed are never broken.
+     */
+    public static boolean dropThroughLeaves(Citizen body, Predicate<BlockPos> mayEdit) {
+        if (!(body.level() instanceof ServerLevel level) || !body.onGround()) return false;
+        BlockPos below = body.blockPosition().below();
+        var state = level.getBlockState(below);
+        boolean natural = state.is(BlockTags.LEAVES) && !(state.hasProperty(LeavesBlock.PERSISTENT) && state.getValue(LeavesBlock.PERSISTENT));
+        return natural && mayEdit.test(below) && level.destroyBlock(below, true, body);
     }
 
     /** Breaks leaves and replaceable plants around the body's feet and head; returns how many were cleared. */
