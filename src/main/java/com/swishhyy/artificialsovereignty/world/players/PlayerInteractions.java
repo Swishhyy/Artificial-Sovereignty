@@ -72,7 +72,7 @@ public final class PlayerInteractions {
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
             !level.isClientSide() && hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer speaker && entity instanceof Citizen villager
-                ? speak(speaker, villager) : InteractionResult.PASS);
+                ? (speaker.isShiftKeyDown() && host.kingdomOf(villager) != null ? peek(speaker, villager) : speak(speaker, villager)) : InteractionResult.PASS);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
             if (taken > 0 && host.active() && entity.level() instanceof ServerLevel level) hurt(level.getServer(), entity, com.swishhyy.artificialsovereignty.world.diplomacy.Culprit.of(source));
         });
@@ -129,6 +129,11 @@ public final class PlayerInteractions {
         } else if (victim instanceof ServerPlayer player && attacker instanceof Citizen citizen && host.kingdomOf(citizen) != null) {
             reputation.citizenHurtPlayer(server, host.kingdomOf(citizen), player);
         }
+    }
+
+    private InteractionResult peek(ServerPlayer player, Citizen villager) {
+        InventoryPeek.open(player, villager);
+        return InteractionResult.SUCCESS;
     }
 
     private InteractionResult speak(ServerPlayer player, Citizen villager) {
