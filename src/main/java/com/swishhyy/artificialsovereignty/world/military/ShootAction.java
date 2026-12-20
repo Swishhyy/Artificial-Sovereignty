@@ -15,6 +15,7 @@ public final class ShootAction implements WorldAction {
         int range = arguments.containsKey("range") ? Integer.parseInt(arguments.get("range")) : DEFAULT_RANGE;
         if (range < MIN_RANGE || range > Engagement.SIGHT_RANGE)
             throw new IllegalArgumentException("range must be " + MIN_RANGE + "-" + (int) Engagement.SIGHT_RANGE);
+        com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction.hold(context, Engagement::isRanged);
         if (!Engagement.isRanged(context.actor().getMainHandItem())) throw new IllegalArgumentException("shoot needs a bow or crossbow in hand");
         LivingEntity target = Engagement.nearestTarget(context, context.actor().position(), range, arguments.get("name"));
         return target == null ? Outcome.FAILURE : Engagement.shoot(context, target);

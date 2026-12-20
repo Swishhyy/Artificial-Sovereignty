@@ -13,7 +13,7 @@ run = pathlib.Path("smoke-run")
 config = {
     "rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 5,
               "requireDedicatedBed": True, "requireSafeBed": True, "allowPlayerHostility": False,
-              "allowKingWarfare": False, "allowPlayerJoining": False},
+              "allowKingWarfare": False, "allowPlayerJoining": False, "kingLabours": True},
     "limits": {"maxTotalVillagers": 8, "maxVillagersPerKing": 8, "maxRequestsPerMinute": 4,
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",

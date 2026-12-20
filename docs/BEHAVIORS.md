@@ -358,7 +358,7 @@ Self-protection is behavior the King writes: for example an interrupt on `hurt_r
 The mod ships ready-made jobs and buildings a King may adopt instead of writing its own:
 
 - Jobs: `farmer`, `field_maker`, `woodcutter`, `miner`, `scout`, `herder`, `hunter`, `shepherd`, `fisher`, `hauler`,
-  `guard`, `get_home`, `settle_in`. Most end with the `store` action and sleep at night.
+  `guard`, `get_home`, `settle_in`, `rancher` (find two animals, lure them to a pen, breed them), `hold_court`. Most end with the `store` action and sleep at night.
 - Buildings: `small_house`, `storage_shed`, `animal_pen`, `farm_plot`, `wall_section`.
 
 `{"adopt":{"farmer":{"crop":"carrots","storage":"granary"},"small_house":{"as":"stone_house","wall":"cobblestone"}}}`
@@ -368,7 +368,25 @@ decision), and hunting jobs need hunting allowed. The King sees a one-line catal
 own and can query `library:NAME` for the full design. Admins edit the library under
 `config/artificial-sovereignty/library/` (see [CONFIGURATION.md](CONFIGURATION.md)).
 
-**Default routine.** Anyone without a job, the King's own body included, runs `settle_in`: fell nearby trees with the
+**Plans.** The `plan` field keeps a goal and up to 8 steps across reviews:
+`{"plan":{"goal":"bolster defences","steps":["wall","two guards","iron gear"]}}`, then `{"plan":{"done":[1]}}` as steps
+finish, `{"plan":{"clear":true}}` to drop it. The King sees it every review with the next open step marked, and sets up
+the jobs, assignments and buildings that step needs. A King without a plan is shown two example plans. New and finished
+plans are kept in long-term memory.
+
+**Lessons.** `{"lessons":["sheep: lure with wheat, pen first, keep 4"]}` adds up to 3 one-line lessons per decision.
+The last 30 are shown at every later review, saved with the kingdom (so a successor inherits them) and written to
+long-term memory. This is how a kingdom gets better over days without any training.
+
+**Kings lead, citizens labour.** A King with at least one citizen runs `hold_court` (guard his seat, sleep at night)
+when idle, and a labour job (felling, mining, farming, building...) assigned to himself is refused with a reason.
+Server owners can allow it with `rules.kingLabours: true` in `config.json`. A King with no citizens still works.
+
+**Getting past obstacles.** When no path leads to a target, a citizen works its way there like a player: it pillars
+up with carried blocks (up to `maxScaffoldHeight`, default 20), digs down, digs through natural ground (never
+anything placed by someone, never outside its claim) with its best tool, and bridges small gaps.
+
+**Default routine.** Anyone without a job (except a King with citizens, see above) runs `settle_in`: fell nearby trees with the
 best axe carried, replant, pick up the drops, travel to a remembered forest when none are near, and sleep at night.
 It keeps a new kingdom gathering wood between the King's reviews without any model calls. It stops as soon as the King
 names a job in `kingBehavior` or `assignments`, and resumes a minute after that job stops. To change what idle bodies do, edit

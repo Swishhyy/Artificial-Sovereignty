@@ -35,7 +35,7 @@ public final class EventJournal {
     private static final Pattern LINE = Pattern.compile("^- (\\S+) day (-?\\d+) \\[([a-z0-9_]+)] (.*)$");
     private static final Pattern DAY_FILE = Pattern.compile("day-(\\d+)\\.md");
     /** Decisions that shape the kingdom; kept in history alongside every critical event. */
-    private static final Set<String> HISTORY_CATEGORIES = Set.of("founding", "spawn", "identity", "government",
+    private static final Set<String> HISTORY_CATEGORIES = Set.of("founding", "spawn", "identity", "government", "plan", "lesson",
         "appointment", "membership", "rebellion_ended", "leadership_challenge", "factions", "project", "outpost", "zones",
         "military", "treaty", "stance", "sanctions", "diplomacy", "justice", "trial", "prison", "player_agreement", "starvation",
         "population", "decision_rolled_back", "history");

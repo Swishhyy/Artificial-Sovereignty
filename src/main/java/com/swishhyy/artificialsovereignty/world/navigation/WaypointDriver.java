@@ -43,6 +43,7 @@ final class WaypointDriver {
             }
             case STALLED -> CitizenMotion.openGateToward(level, actor, new BlockPos(goal.x(), actor.getBlockY(), goal.z()));
         }
+        if (Pathmaker.climbing(context)) return Step.RUNNING;
         Point waypoint = journey.waypoint();
         if (waypoint != null) {
             if (here.distanceTo(waypoint) > ARRIVAL_DISTANCE && !actor.getNavigation().isDone()) return Step.RUNNING;
@@ -62,9 +63,13 @@ final class WaypointDriver {
                 return Step.RUNNING;
             }
         }
-        // Landing, or a way down off a canopy, before giving up on this heading.
+        // Landing, a way down off a canopy, or working the way on (dig, bridge) before giving up on this heading.
         if (com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.airborne(actor)
                 || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayEdit())) return Step.RUNNING;
+        // The goal is only x,z: aim at its surface where loaded, so a body high above it descends instead of bridging.
+        int goalY = level.hasChunkAt(new BlockPos(goal.x(), 0, goal.z()))
+            ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, goal.x(), goal.z()) : actor.getBlockY();
+        if (Pathmaker.step(context, new BlockPos(goal.x(), goalY, goal.z())) != null) return Step.RUNNING;
         journey.turn();
         if (journey.exhausted())
             return fail(context, "no safe loaded path from " + describe(here) + " toward " + describe(goal) + " (each way is blocked, a drop of more than 3 blocks, or not loaded)");

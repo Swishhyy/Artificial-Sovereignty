@@ -14,7 +14,7 @@ import java.util.Comparator;
 import java.util.Map;
 
 /**
- * hunt: species, optional radius 1-16 (default 8), only when farming.json allowHunting is true. Strikes the
+ * hunt: species, optional radius 1-16 (default 8), optional keep=N to spare N adults for breeding, only when farming.json allowHunting is true. Strikes the
  * nearest visible adult of that species with the held weapon like attack does; the animal drops its real
  * loot when it dies. Pets, named animals, animals led by a player and animals in another kingdom's claim
  * or a protected area are never hunted. Succeeds on each landed blow; loop until the target is gone.
@@ -33,6 +33,13 @@ public final class HuntAction implements WorldAction {
                 animal -> huntable(context, animal) && animal.getType() == species && actor.distanceTo(animal) <= radius && actor.hasLineOfSight(animal))
             .stream().min(Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
         if (prey == null) return Outcome.FAILURE;
+        // keep=N spares a breeding stock: no blow while N or fewer adults of the species are within twice the radius.
+        int keep = com.swishhyy.artificialsovereignty.world.gathering.GatheringSupport.number(args, "keep", 0, 0, 64);
+        if (keep > 0 && context.level().getEntitiesOfClass(Animal.class, actor.getBoundingBox().inflate(radius * 2.0),
+                animal -> animal.getType() == species && animal.isAlive() && !animal.isBaby()).size() <= keep) {
+            context.report().accept("hunt kept " + keep + " adult " + species.getDescription().getString() + " for breeding.");
+            return Outcome.FAILURE;
+        }
         // Engagement re-checks permission on each blow; for a hunt only this kind of animal is a permitted target.
         ActionContext hunting = new ActionContext(context.server(), context.settings(), context.kingdom(), context.citizen(), actor,
             context.king(), context.mayEdit(), target -> target == prey && huntable(context, target), context.report());

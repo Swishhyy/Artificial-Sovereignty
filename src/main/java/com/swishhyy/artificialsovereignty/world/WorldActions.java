@@ -57,6 +57,8 @@ final class WorldActions {
     /** The kingdom's crafting memory: a grid that worked before lets craft item=NAME run without one. */
     com.swishhyy.artificialsovereignty.knowledge.RecipeBook recipes;
     /** Set by a successful chest transfer_items, so the caller can ledger registered storage. */
+    /** This step's context, for the shared way-making fallback when no path leads to a target. */
+    com.swishhyy.artificialsovereignty.world.action.ActionContext context;
     BlockPos chestMoved;
     int chestDelta;
 
@@ -174,12 +176,15 @@ final class WorldActions {
             return Outcome.FAILURE;
         }
         if (near(pos, range)) return Outcome.SUCCESS;
+        if (context != null && com.swishhyy.artificialsovereignty.world.navigation.Pathmaker.climbing(context)) return Outcome.RUNNING;
         if (sameWalk && actor.getNavigation().isInProgress()) return Outcome.RUNNING; // keep walking the path (or stretch) already found
-        if (actor.getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, 0.9)) return Outcome.RUNNING;
+        if (com.swishhyy.artificialsovereignty.world.navigation.Pathmaker.walk(actor, pos, 0.9)) return Outcome.RUNNING;
         // Path searches reach about 48 blocks; a farther or winding target is approached in shorter stretches.
         if (!near(pos, SHORT_HOP) && (stretchToward(pos, HOP) || stretchToward(pos, SHORT_HOP))) return Outcome.RUNNING;
         if (com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.airborne(actor)
                 || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, mayEdit)) return Outcome.RUNNING;
+        Outcome worked = context == null ? null : com.swishhyy.artificialsovereignty.world.navigation.Pathmaker.step(context, pos);
+        if (worked != null) return worked;
         report.accept("No walkable path to " + pos.toShortString() + " from " + actor.blockPosition().toShortString() + ".");
         return Outcome.FAILURE;
     }

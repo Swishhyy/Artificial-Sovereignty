@@ -30,6 +30,11 @@ final class PillarTask extends MotionTask {
 
     @Override
     void tick(ServerLevel level, Citizen actor) {
+        // Teleported, pushed or walked off: this climb no longer belongs to the body.
+        if (Math.abs(actor.getBlockX() - base.getX()) > 1 || Math.abs(actor.getBlockZ() - base.getZ()) > 1) {
+            done();
+            return;
+        }
         if (++ticks > TICKS_PER_BLOCK * (height + 1)) {
             fail("pillar stalled after " + placed + " of " + height + " blocks");
             return;

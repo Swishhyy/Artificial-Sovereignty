@@ -42,6 +42,12 @@ public final class KingdomState {
     public Map<String, WorkReport> reports = new HashMap<>();
     public TemplateHistory templateHistory = new TemplateHistory();
     public List<CitizenState> workers = new ArrayList<>();
+    /** The King's standing plan ("plan" field); null when none. */
+    public com.swishhyy.artificialsovereignty.planning.Plan plan;
+    /** One-line lessons the King wrote ("lessons" field), oldest first; null in older saves. */
+    public List<String> lessons;
+    /** Mob types members attack on sight ("defend" field); null in older saves. */
+    public java.util.Set<String> defendAgainst;
     /** Null in saves from before geography existed; use {@link GeographyMemory#of}. */
     public GeographyMemory geography = new GeographyMemory();
     public CitizenState kingBehavior = new CitizenState();

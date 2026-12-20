@@ -40,6 +40,9 @@ public final class DecisionHandlers {
         register(com.swishhyy.artificialsovereignty.economy.DealsField.NAME, new com.swishhyy.artificialsovereignty.world.logistics.DealsHandler());
         register(com.swishhyy.artificialsovereignty.farming.FieldsField.NAME, new com.swishhyy.artificialsovereignty.world.farming.FieldsHandler());
         register(com.swishhyy.artificialsovereignty.world.housing.AlarmField.NAME, new com.swishhyy.artificialsovereignty.world.housing.AlarmHandler());
+        register(com.swishhyy.artificialsovereignty.planning.PlanField.NAME, new com.swishhyy.artificialsovereignty.world.planning.PlanHandler());
+        register(com.swishhyy.artificialsovereignty.planning.LessonsField.NAME, new com.swishhyy.artificialsovereignty.world.planning.LessonsHandler());
+        register(com.swishhyy.artificialsovereignty.military.DefendField.NAME, new com.swishhyy.artificialsovereignty.world.military.DefendHandler());
         register(com.swishhyy.artificialsovereignty.simulation.OfflineRecruitsField.NAME, new com.swishhyy.artificialsovereignty.world.simulation.OfflineRecruitsHandler());
         register(com.swishhyy.artificialsovereignty.management.EmergencyField.NAME, new com.swishhyy.artificialsovereignty.world.management.EmergencyDecision());
         register(com.swishhyy.artificialsovereignty.governance.CivicsField.NAME, new com.swishhyy.artificialsovereignty.world.governance.CivicsHandler());

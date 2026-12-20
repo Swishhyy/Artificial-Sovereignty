@@ -21,6 +21,8 @@ public record KnowledgeQuery(Kind kind, String subject) {
         REQUIRES("requires"),
         /** The same plan against the King's carried items and recorded storage. */
         CRAFTABLE("craftable"),
+        /** Every way to come by an item: recipes, blocks that drop it, and the routes no registry lists. */
+        OBTAIN("obtain"),
         BLOCK("block"), ITEM("item"), FOOD("food"), ANIMAL("animal"), MOB("mob"), BIOME("biome"),
         ENCHANTMENT("enchantment"), BREWING("brewing"), STRUCTURE("structure"), DIMENSION("dimension");
 

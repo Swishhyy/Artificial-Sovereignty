@@ -1,0 +1,11 @@
+{
+  "summary": "A King's own routine once citizens do the labour: keeps watch around his seat, fights monsters that come close, and sleeps at night.",
+  "id": "hold_court",
+  "initialState": "watch",
+  "interrupts": [{"when": {"condition": "time", "from": "12600", "to": "23400"}, "to": "night"}],
+  "states": {
+    "watch": {"action": "guard", "arguments": {"radius": "8", "watch": "60"}, "onSuccess": "watch", "onFailure": "rest"},
+    "rest": {"action": "wait", "arguments": {"ticks": "100"}, "onSuccess": "watch", "onFailure": "watch"},
+    "night": {"action": "sleep", "arguments": {}, "onSuccess": "night", "onFailure": "watch", "cooldownTicks": 1200}
+  }
+}

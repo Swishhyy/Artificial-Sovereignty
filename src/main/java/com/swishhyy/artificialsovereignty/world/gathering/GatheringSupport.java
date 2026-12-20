@@ -2,6 +2,7 @@ package com.swishhyy.artificialsovereignty.world.gathering;
 
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.world.behavior.StuckWatch;
+import com.swishhyy.artificialsovereignty.world.navigation.Pathmaker;
 import com.swishhyy.artificialsovereignty.world.action.ActionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -87,8 +88,11 @@ public final class GatheringSupport {
             return Outcome.FAILURE;
         }
         if (near(context, pos, range)) return Outcome.SUCCESS;
-        if (context.actor().getNavigation().moveTo(pos.getX() + .5, pos.getY(), pos.getZ() + .5, WALK_SPEED)) return Outcome.RUNNING;
+        if (Pathmaker.climbing(context)) return Outcome.RUNNING;
+        if (Pathmaker.walk(context.actor(), pos, WALK_SPEED)) return Outcome.RUNNING;
         if (StuckWatch.airborne(context.actor()) || StuckWatch.dropThroughLeaves(context.actor(), context.mayEdit())) return Outcome.RUNNING;
+        Outcome worked = Pathmaker.step(context, pos);
+        if (worked != null) return worked;
         context.report().accept("No walkable path to " + pos.toShortString() + " from " + context.actor().blockPosition().toShortString() + ".");
         return Outcome.FAILURE;
     }

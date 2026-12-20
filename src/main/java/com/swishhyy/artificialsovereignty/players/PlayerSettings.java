@@ -23,7 +23,7 @@ public record PlayerSettings(Boolean allowTrading, Boolean allowContracts, Boole
     public static final int LIMIT_MAX_CONTRACTS = 32;
     public static final int MAX_CHAT_COOLDOWN_SECONDS = 3600;
     /** One provider-bound message per player per minute, so one player cannot take every request slot. */
-    public static final int DEFAULT_KING_CHAT_COOLDOWN_SECONDS = 60;
+    public static final int DEFAULT_KING_CHAT_COOLDOWN_SECONDS = 10;
 
     // shortcut: one process-wide value set by the game on load/reload; decision handlers have no game access.
     private static volatile PlayerSettings active = defaults();

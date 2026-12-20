@@ -37,6 +37,8 @@ public final class KnowledgeAnswers {
         return switch (query.kind()) {
             case RECIPE, USES, TOOL, WORKSTATION -> RecipeKnowledge.answer(server, query, term);
             case REQUIRES -> RecipeKnowledge.plan(server, term, query.subject(), Map.of(), false);
+            case OBTAIN -> ObtainKnowledge.answer(server, term, query.subject(), king == null ? null : (ServerLevel) king.level(),
+                king == null ? null : king.blockPosition());
             case CRAFTABLE -> RecipeKnowledge.plan(server, term, query.subject(), KingdomStock.of(kingdom, king), true);
             default -> {
                 ServerLevel level = king == null ? null : (ServerLevel) king.level();

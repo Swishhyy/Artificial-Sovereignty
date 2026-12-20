@@ -28,11 +28,23 @@ final class TemporaryBlocks {
     static BlockItem buildingItem(String id) {
         BlockItem item = Sites.blockItem(id);
         if (item == null) throw new IllegalArgumentException("item must be a placeable block, e.g. dirt or cobblestone");
-        var block = item.getBlock();
-        if (block instanceof FallingBlock || block instanceof EntityBlock
-            || !block.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO))
-            throw new IllegalArgumentException(id + " is not a solid, non-falling full block to stand on");
+        if (!standable(item)) throw new IllegalArgumentException(id + " is not a solid, non-falling full block to stand on");
         return item;
+    }
+
+    static boolean standable(BlockItem item) {
+        var block = item.getBlock();
+        return !(block instanceof FallingBlock) && !(block instanceof EntityBlock)
+            && block.defaultBlockState().isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    }
+
+    /** A carried block to build with, with at least {@code count} of it, or null. */
+    static BlockItem carried(Citizen actor, int count) {
+        var inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++)
+            if (inventory.getItem(slot).getItem() instanceof BlockItem item && standable(item)
+                    && PhysicalInventory.count(inventory, item) >= count) return item;
+        return null;
     }
 
     static void requireBuildingAllowed() {

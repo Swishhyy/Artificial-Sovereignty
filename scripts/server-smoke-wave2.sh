@@ -17,7 +17,7 @@ run = pathlib.Path(os.environ["RUN"])
 config = {
     "rules": {"recruitmentBread": 5, "dailyUpkeepBread": 1, "minimumBedLight": 5,
               "requireDedicatedBed": True, "requireSafeBed": True, "allowPlayerHostility": False,
-              "allowKingWarfare": True, "allowPlayerJoining": False},
+              "allowKingWarfare": True, "allowPlayerJoining": False, "kingLabours": True},
     "limits": {"maxTotalVillagers": 8, "maxVillagersPerKing": 8, "maxRequestsPerMinute": 60,
                "reviewIntervalDays": 1, "maxBehaviorStepsPerTick": 2},
     "kings": [{"id": "smoke", "enabled": True, "provider": "ollama", "model": "test-model",

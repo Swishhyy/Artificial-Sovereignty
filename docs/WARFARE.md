@@ -14,6 +14,13 @@ Every target is checked against the attacking kingdom's permission (`mayAttack`)
 
 Targets are only chosen from loaded entities the citizen can see (line of sight) within 24 blocks. Nobody is tracked across the world. The older `move_to target=hostile:Name` keeps its existing 64-block pursuit rule.
 
+## Self-defence
+
+Every member fights back at a mob that hurt it in the last 5 seconds, ahead of its job, and returns to the job when the
+mob dies or gets more than 16 blocks away. The King's `defend` field (`{"defend":["zombie","spider"]}`, `[]` clears)
+makes members attack those mob types on sight within 8 blocks. Players are never included: they follow the King's
+relationships and the server's hostility settings. The first time a mob type hurts a member, the King's journal says so.
+
 ## Primitives
 
 | Primitive | Behaviour |

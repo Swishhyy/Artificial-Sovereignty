@@ -34,6 +34,9 @@ public final class LureAction implements WorldAction {
         int radius = GatheringSupport.number(args, "radius", DEFAULT_RADIUS, 2, Livestock.MAX_RADIUS);
         BlockPos destination = GatheringSupport.position(context, args);
         var actor = context.actor();
+        // Like a player, takes carried food this species follows into the hand.
+        context.level().getEntitiesOfClass(Animal.class, actor.getBoundingBox().inflate(radius), animal -> animal.getType() == species)
+            .stream().findFirst().ifPresent(sample -> com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction.hold(context, sample::isFood));
         ItemStack bait = actor.getMainHandItem();
         List<Animal> followers = context.level().getEntitiesOfClass(Animal.class, actor.getBoundingBox().inflate(radius),
                 animal -> animal.getType() == species && animal.isAlive() && !animal.isLeashed() && Livestock.unclaimed(animal)

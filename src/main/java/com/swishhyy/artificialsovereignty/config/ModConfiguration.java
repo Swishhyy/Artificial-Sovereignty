@@ -42,7 +42,18 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
     public record Rules(int recruitmentBread, int dailyUpkeepBread, int minimumBedLight,
                         boolean requireDedicatedBed, boolean requireSafeBed,
                         boolean allowPlayerHostility, boolean allowKingWarfare,
-                        boolean allowPlayerJoining) {}
+                        boolean allowPlayerJoining, Boolean kingLabours) {
+        public Rules(int recruitmentBread, int dailyUpkeepBread, int minimumBedLight, boolean requireDedicatedBed, boolean requireSafeBed,
+                     boolean allowPlayerHostility, boolean allowKingWarfare, boolean allowPlayerJoining) {
+            this(recruitmentBread, dailyUpkeepBread, minimumBedLight, requireDedicatedBed, requireSafeBed, allowPlayerHostility,
+                allowKingWarfare, allowPlayerJoining, null);
+        }
+
+        /** Whether a King with citizens may take labour jobs himself; off unless set (older files lack it). */
+        public boolean kingMayLabour() {
+            return Boolean.TRUE.equals(kingLabours);
+        }
+    }
 
     /**
      * @param reviewIntervalMinutes real minutes between a King's scheduled reviews; null in older files, which then
@@ -190,18 +201,19 @@ public record ModConfiguration(Rules rules, Limits limits, List<King> kings, Wor
         boolean flag = "true".equals(value);
         if ("rules".equals(scope)) {
             Rules next = switch (field) {
-                case "recruitmentBread" -> new Rules(Integer.parseInt(value), rules.dailyUpkeepBread, rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
-                case "dailyUpkeepBread" -> new Rules(rules.recruitmentBread, Integer.parseInt(value), rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
-                case "minimumBedLight" -> new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, Integer.parseInt(value), rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining);
+                case "recruitmentBread" -> new Rules(Integer.parseInt(value), rules.dailyUpkeepBread, rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining, rules.kingLabours);
+                case "dailyUpkeepBread" -> new Rules(rules.recruitmentBread, Integer.parseInt(value), rules.minimumBedLight, rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining, rules.kingLabours);
+                case "minimumBedLight" -> new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, Integer.parseInt(value), rules.requireDedicatedBed, rules.requireSafeBed, rules.allowPlayerHostility, rules.allowKingWarfare, rules.allowPlayerJoining, rules.kingLabours);
                 default -> {
-                    if (!Set.of("requireDedicatedBed","requireSafeBed","allowPlayerHostility","allowKingWarfare","allowPlayerJoining").contains(field)
+                    if (!Set.of("requireDedicatedBed","requireSafeBed","allowPlayerHostility","allowKingWarfare","allowPlayerJoining","kingLabours").contains(field)
                         || !Set.of("true","false").contains(value)) throw new IllegalArgumentException("Invalid rule or boolean");
                     yield new Rules(rules.recruitmentBread, rules.dailyUpkeepBread, rules.minimumBedLight,
                         field.equals("requireDedicatedBed") ? flag : rules.requireDedicatedBed,
                         field.equals("requireSafeBed") ? flag : rules.requireSafeBed,
                         field.equals("allowPlayerHostility") ? flag : rules.allowPlayerHostility,
                         field.equals("allowKingWarfare") ? flag : rules.allowKingWarfare,
-                        field.equals("allowPlayerJoining") ? flag : rules.allowPlayerJoining);
+                        field.equals("allowPlayerJoining") ? flag : rules.allowPlayerJoining,
+                        field.equals("kingLabours") ? Boolean.valueOf(flag) : rules.kingLabours);
                 }
             };
             var updated = new ModConfiguration(next, limits, kings, world);

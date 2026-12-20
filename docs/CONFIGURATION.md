@@ -119,7 +119,7 @@ Optional outpost caps (`maxOutposts`, `maxOutpostRadius`, `maxOutpostDistance`) 
 `config/artificial-sovereignty/gameplay/navigation.json` is optional and re-read by `/sovereignty reload`. Missing fields take their defaults; an invalid value (out of range) is rejected like other settings files.
 
 - `allowBuilding` (true): lets citizens place `bridge` and `scaffold` blocks from their own inventory. Placement still needs the kingdom's normal edit rights (`allowWorldEdits`, own claim, outside protected areas).
-- `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (12, at most 32): caps for one bridge or scaffold step.
+- `maxBridgeLength` (16, at most 64) and `maxScaffoldHeight` (20, at most 32): caps for one bridge or scaffold step.
 - `allowVehicles` (true): lets citizens mount boats, minecarts and tamed saddled horses, place carried boat or minecart items, and ride them. See [BEHAVIORS.md](BEHAVIORS.md#travel-exploration-and-geography).
 
 ## Goals (`gameplay/goals.json`)

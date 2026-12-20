@@ -1,0 +1,65 @@
+package com.swishhyy.artificialsovereignty.world.military;
+
+import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
+import com.swishhyy.artificialsovereignty.entity.Citizen;
+import com.swishhyy.artificialsovereignty.world.KingdomState;
+import com.swishhyy.artificialsovereignty.world.action.ActionContext;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * A member's reflex against mobs, ahead of its job: fight back at a mob that just hurt it, and attack mob types the
+ * King listed in "defend" on sight. Never players; they stay under the King's relationships and the server's hostility rule.
+ */
+public final class SelfDefense {
+    static final double SIGHT = 8;
+    static final double LEASH = 16;
+    static final int SCAN_TICKS = 10;
+    /** Ticks after a hit during which the attacker counts as the one to fight back at. */
+    static final int RETALIATE_TICKS = 100;
+
+    // shortcut: process-wide and unsaved, like HurtMemory; a restart only drops a fight in progress.
+    private static final Map<UUID, LivingEntity> FIGHTS = new HashMap<>();
+
+    private SelfDefense() {}
+
+    /** The mob this member should fight now, or null; cheap enough to call every tick. */
+    public static LivingEntity target(KingdomState kingdom, Citizen body) {
+        LivingEntity fight = FIGHTS.get(body.getUUID());
+        if (fight != null && (!fight.isAlive() || fight.level() != body.level() || body.distanceTo(fight) > LEASH)) {
+            FIGHTS.remove(body.getUUID());
+            fight = null;
+        }
+        if (fight != null || body.tickCount % SCAN_TICKS != 0) return fight;
+        LivingEntity attacker = body.getLastHurtByMob();
+        if (attacker instanceof Mob && !(attacker instanceof Player) && attacker.isAlive()
+                && body.tickCount - body.getLastHurtByMobTimestamp() < RETALIATE_TICKS && body.distanceTo(attacker) <= LEASH) fight = attacker;
+        var listed = kingdom.defendAgainst;
+        if (fight == null && listed != null && !listed.isEmpty())
+            fight = body.level().getEntitiesOfClass(Mob.class, new AABB(body.blockPosition()).inflate(SIGHT),
+                    mob -> mob.isAlive() && listed.contains(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath()) && body.hasLineOfSight(mob))
+                .stream().min(Comparator.comparingDouble(body::distanceToSqr)).orElse(null);
+        if (fight != null) FIGHTS.put(body.getUUID(), fight);
+        return fight;
+    }
+
+    /** One step of the fight; false when the fight is over or not permitted, so the job carries on. */
+    public static boolean fight(ActionContext context, LivingEntity target) {
+        if (!context.mayAttack().test(target) || Engagement.engage(context, target) == Outcome.FAILURE) {
+            FIGHTS.remove(context.actor().getUUID());
+            return false;
+        }
+        return true;
+    }
+
+    public static void forget(UUID member) {
+        FIGHTS.remove(member);
+    }
+}

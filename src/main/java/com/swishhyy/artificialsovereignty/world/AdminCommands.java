@@ -34,6 +34,9 @@ final class AdminCommands {
             dispatcher.register(Commands.literal("sovereignty")
                 .then(Commands.literal("review").then(Commands.argument("king", StringArgument.word())
                     .executes(ctx -> review(game, ctx.getSource(), StringArgumentType.getString(ctx, "king")))))
+                .then(Commands.literal("decree").then(Commands.argument("king", StringArgument.word())
+                    .then(Commands.argument("order", StringArgument.greedyString()).executes(ctx -> decree(game, ctx.getSource(),
+                        StringArgumentType.getString(ctx, "king"), StringArgumentType.getString(ctx, "order"))))))
                 .then(Commands.literal("protect")
                     .then(Commands.literal("add").then(Commands.argument("dimension", IdentifierArgument.id())
                         .then(Commands.argument("x", StringArgument.word()).then(Commands.argument("z", StringArgument.word())
@@ -74,6 +77,19 @@ final class AdminCommands {
         }
         game.request(source.getServer(), kingId, "Administrator requested a strategic review.", source.getPlayer());
         source.sendSuccess(() -> Component.literal("Requested a review from King " + kingId + "."), false);
+        return 1;
+    }
+
+    /** An operator's binding order: the King is asked at once and told to carry it out with its own actions. */
+    private static int decree(SovereigntyGame game, CommandSourceStack source, String kingId, String order) {
+        if (!source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) return 0;
+        var king = game.configuration().kings().stream().filter(k -> k.id().equals(kingId)).findFirst().orElse(null);
+        if (king == null || !king.enabled()) {
+            source.sendFailure(Component.literal("No enabled King " + kingId));
+            return 0;
+        }
+        game.request(source.getServer(), kingId, "DECREE: " + order.strip(), source.getPlayer());
+        source.sendSuccess(() -> Component.literal("Decree sent to King " + kingId + "."), true);
         return 1;
     }
 

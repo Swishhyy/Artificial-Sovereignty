@@ -14,11 +14,11 @@ import java.util.Map;
 public final class ShearAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
-        ItemStack shears = context.actor().getMainHandItem();
-        if (!shears.is(Items.SHEARS)) {
-            context.report().accept("shear requires shears in the main hand.");
+        if (!com.swishhyy.artificialsovereignty.world.gathering.SelectToolAction.hold(context, stack -> stack.is(Items.SHEARS))) {
+            context.report().accept("shear needs shears: carry a pair (craft from 2 iron ingots, or take them from storage).");
             return Outcome.FAILURE;
         }
+        ItemStack shears = context.actor().getMainHandItem();
         Sheep sheep = Livestock.nearby(context, Sheep.class, Livestock.radius(args), Sheep::readyForShearing)
             .stream().findFirst().orElse(null);
         if (sheep == null) return Outcome.FAILURE;
