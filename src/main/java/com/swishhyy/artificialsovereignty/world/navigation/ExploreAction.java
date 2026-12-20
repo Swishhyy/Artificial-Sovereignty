@@ -32,8 +32,16 @@ public final class ExploreAction implements WorldAction {
                 yield Outcome.SUCCESS;
             }
             case FAILED -> {
+                // One unreachable point (water, the loaded edge) should not end the whole walk: go on to the next.
+                if (!journey.timedOut() && !journey.onLastLeg()) {
+                    journey.finishLeg();
+                    yield Outcome.RUNNING;
+                }
                 citizen.journey = null;
-                yield Outcome.FAILURE;
+                if (journey.discoveries() == 0) yield Outcome.FAILURE;
+                context.report().accept("Exploration ended early at " + context.actor().blockPosition().toShortString()
+                    + " (could not reach its last point) with " + journey.discoveries() + " new features recorded");
+                yield Outcome.SUCCESS;
             }
         };
     }

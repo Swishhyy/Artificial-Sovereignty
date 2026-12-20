@@ -42,12 +42,16 @@ public final class ProjectsHandler implements DecisionHandler {
         SiteRules rules = new SiteRules(context, kingdom);
         for (String id : ids) rules.occupy(id, existing.get(id));
 
+        Map<String, Blueprint> adopted = new HashMap<>();
+        // The decision's own "blueprint" is published before projects take effect, so a project may already use it.
+        Blueprint published = published(context.decision());
+        if (published != null && !kingdom.blueprints.containsKey(published.id())) adopted.put(published.id(), published);
         List<ConstructionProject> created = new ArrayList<>();
         for (ProjectsField.Create order : orders.create()) {
             if (!ids.add(order.id())) throw new IllegalArgumentException("Project " + order.id() + " already exists; cancel it first");
             checkStorage(context, kingdom, order);
             checkOwner(kingdom, order);
-            Blueprint section = expand(kingdom, order.id(), order.design());
+            Blueprint section = expand(kingdom, order.id(), order.design(), adopted);
             Blueprint design = order.path() == null ? section : PathStamp.stamp(section, order.path());
             var project = new ConstructionProject(order.id(), design, order.x(), order.y(), order.z(), kingdom.kingDimension,
                 order.path() == null ? order.orientation() : Orientation.NONE, order.storage(), context.day());
@@ -61,20 +65,25 @@ public final class ProjectsHandler implements DecisionHandler {
         Map<ConstructionProject, Blueprint> redesigns = new HashMap<>();
         for (ProjectsField.Revise order : orders.revise()) {
             ConstructionProject project = changeable(existing, ids, orders, order.id(), "revise");
-            Blueprint section = expand(kingdom, order.id(), order.design());
+            Blueprint section = expand(kingdom, order.id(), order.design(), adopted);
             redesigns.put(project, project.path == null ? section : PathStamp.stamp(section, project.path));
             rules.check(probe(project, redesigns.get(project)));
         }
         for (ProjectsField.Extend order : orders.extend()) {
             ConstructionProject project = changeable(existing, ids, orders, order.id(), "extend");
-            Blueprint wing = expand(kingdom, order.id(), order.design());
+            Blueprint wing = expand(kingdom, order.id(), order.design(), adopted);
             Blueprint base = redesigns.getOrDefault(project, project.blueprint);
             redesigns.put(project, attach(order.id(), base, wing, order));
             rules.check(probe(project, redesigns.get(project)));
         }
         if (ids.size() > ConstructionRecords.MAX_PROJECTS)
             throw new IllegalArgumentException("At most " + ConstructionRecords.MAX_PROJECTS + " projects; cancel some first");
+        if (published != null) adopted.remove(published.id());
         return () -> {
+            adopted.forEach((id, blueprint) -> {
+                kingdom.blueprints.put(id, blueprint);
+                context.events().append(context.kingId(), "adopted", "Adopted library building " + id + " because a project named it; use adopt to change it.");
+            });
             var projects = kingdom.construction().projects;
             for (String id : orders.cancel()) {
                 projects.remove(id);
@@ -95,12 +104,41 @@ public final class ProjectsHandler implements DecisionHandler {
         };
     }
 
-    private static Blueprint expand(KingdomState kingdom, String project, ProjectsField.Design design) {
+    /**
+     * The kingdom's blueprints, plus the library building named id when the kingdom keeps none of that name; that
+     * building is recorded in adopted so it is copied in only when the decision applies.
+     */
+    public static Map<String, Blueprint> withLibrary(KingdomState kingdom, String id, Map<String, Blueprint> adopted) {
+        if (kingdom.blueprints.containsKey(id)) return kingdom.blueprints;
+        if (adopted.containsKey(id)) {
+            Map<String, Blueprint> blueprints = new HashMap<>(kingdom.blueprints);
+            blueprints.put(id, adopted.get(id));
+            return blueprints;
+        }
+        var building = com.swishhyy.artificialsovereignty.library.StarterLibrary.active().buildings().get(id);
+        if (building == null) return kingdom.blueprints;
+        adopted.put(id, building.blueprint());
+        Map<String, Blueprint> blueprints = new HashMap<>(kingdom.blueprints);
+        blueprints.put(id, building.blueprint());
+        return blueprints;
+    }
+
+    private static Blueprint published(com.google.gson.JsonObject decision) {
+        if (decision == null || !decision.has("blueprint") || !decision.get("blueprint").isJsonObject()) return null;
         try {
-            return BlueprintExpansion.expand(kingdom.blueprints, design.blueprint(), design.options());
+            Blueprint blueprint = new com.google.gson.Gson().fromJson(decision.get("blueprint"), Blueprint.class);
+            return blueprint == null || blueprint.id() == null ? null : blueprint;
+        } catch (RuntimeException malformed) {
+            return null; // the blueprint field reports its own errors
+        }
+    }
+
+    private static Blueprint expand(KingdomState kingdom, String project, ProjectsField.Design design, Map<String, Blueprint> adopted) {
+        try {
+            return BlueprintExpansion.expand(withLibrary(kingdom, design.blueprint(), adopted), design.blueprint(), design.options());
         } catch (IllegalArgumentException invalid) {
             throw new IllegalArgumentException("Project " + project + ": " + invalid.getMessage()
-                + ". A blueprint published in this decision can be used from the next one");
+                + ". Publish it under blueprint in this decision, or name a library building: " + com.swishhyy.artificialsovereignty.library.StarterLibrary.active().buildings().keySet());
         }
     }
 
