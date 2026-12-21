@@ -35,6 +35,25 @@ public final class Succession {
         return true;
     }
 
+    /** Kings replaced after dying before the kingdom founded a claim or gained a citizen. */
+    public static final int MAX_FAILED_STARTS = 3;
+
+    /**
+     * A King who dies before founding a claim or gaining a citizen leaves nothing to rule or inherit, so instead of
+     * collapsing the kingdom starts over: a new King of the next generation arrives and founds again, keeping the
+     * kingdom's memory and lessons. Returns false (and changes nothing) once the kingdom has a claim or a citizen,
+     * or after {@link #MAX_FAILED_STARTS} such restarts.
+     */
+    public static boolean restartFailedStart(KingdomState kingdom) {
+        if (kingdom.kingUuid != null || kingdom.claimEstablished || !kingdom.workers.isEmpty()
+            || kingdom.failedStarts >= MAX_FAILED_STARTS) return false;
+        kingdom.failedStarts++;
+        kingdom.collapsed = false;
+        kingdom.successionPending = false;
+        kingdom.generation++;
+        return true;
+    }
+
     /** Ends an interregnum with no citizens left to succeed. */
     public static void collapse(KingdomState kingdom) {
         kingdom.collapsed = true;

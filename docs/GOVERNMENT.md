@@ -46,7 +46,9 @@ Every 20 ticks during an interregnum:
 2. Before `maxPendingTicks` has passed, only the preferred successor can be crowned, and only while its entity is loaded and alive.
 3. After that, the first loaded citizen in the ranking is crowned.
 4. If every citizen is unloaded, the kingdom keeps waiting, with no time limit. These passes do not count toward `maxPendingTicks`, so a server with nobody loaded does not skip the preferred successor.
-5. The kingdom collapses only when it has no citizens left.
+5. The kingdom collapses only when it has no citizens left. The exception is a King who dies before the kingdom
+   founded a claim or gained any citizen: a new King of the next generation arrives and founds again, with the
+   kingdom's memory and lessons, up to 3 times.
 
 Waiting time is saved, and it counts only while the server is running.
 

@@ -26,6 +26,10 @@ public final class KingdomState {
     public long lastUpkeepDay = -1;
     public long nextReviewTick;
     public int generation = 1;
+    /** Kings lost before the kingdom founded a claim or gained a citizen; each one is replaced, up to a limit. */
+    public int failedStarts;
+    /** Tick each failure text was last journaled for any citizen, so a failure many citizens share is written once. */
+    public transient java.util.Map<String, Integer> failureJournaled = new java.util.HashMap<>();
     public int centerX, centerZ;
     public boolean claimEstablished;
     /** Game time of the last theft from the kingdom's containers (0: none) and the thief's name when a citizen saw it. */

@@ -1047,6 +1047,12 @@ public final class SovereigntyGame {
         if (failure.equals(citizen.journaledFailure) && server.getTickCount() - citizen.journaledFailureTick < REPEATED_FAILURE_QUIET_TICKS) return;
         citizen.journaledFailure = failure;
         citizen.journaledFailureTick = server.getTickCount();
+        // Ten homeless citizens failing to sleep is one fact for the King, not ten lines.
+        if (state.failureJournaled == null) state.failureJournaled = new java.util.HashMap<>();
+        Integer shared = state.failureJournaled.get(failure);
+        if (shared != null && server.getTickCount() - shared < REPEATED_FAILURE_QUIET_TICKS) return;
+        if (state.failureJournaled.size() > 64) state.failureJournaled.clear();
+        state.failureJournaled.put(failure, server.getTickCount());
         appendEvent(server, settings.id(), "action_failure", who(citizen) + " failed " + failure);
         state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
@@ -1159,8 +1165,12 @@ public final class SovereigntyGame {
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
-            if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
+            boolean succession = settings != null && settings.deathPolicy().equals("succession");
+            if (Succession.kingDied(state, uuid, succession)) {
                 appendEvent(server, entry.getKey(), "king_death", kingSummary);
+                if (succession && Succession.restartFailedStart(state))
+                    appendEvent(server, entry.getKey(), "king_death", "The King fell before founding a realm or gaining a citizen, so a new King will arrive and try again ("
+                        + state.failedStarts + " of " + Succession.MAX_FAILED_STARTS + "). Found a claim and shelter before the first night.");
                 save();
                 return;
             }
