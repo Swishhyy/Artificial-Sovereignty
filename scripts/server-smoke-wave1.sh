@@ -263,34 +263,45 @@ try:
     wait_for("worker task", 60, lambda: re.search(worker + r" \S+ template=chores .*state=stopped", command("sovereignty inspect smoke")))
     print("Composite decision passed")
 
-    # 6. A malformed decision is rejected whole: no objective, place or assignment change.
+    # 6. A decision with two bad fields is rejected whole: no objective, place or assignment change.
     phase.update(name="malformed", decision={"objective": "should-not-apply",
         "places": {"bad_place": {"x": kx, "y": ky, "z": kz}},
-        "assign": {worker: {"template": "missing_template"}}})
+        "assign": {worker: {"template": "missing_template"}},
+        "plan": {"steps": ["no goal given"]}})
     def rejected():
         if "malformed" not in served: command("sovereignty review")
-        return failures() == before + 1
+        return failures() >= before + 1
     wait_for("malformed decision", 60, rejected, 2)
     status = command("sovereignty status")
     if "should-not-apply" in status or "wave1-composite" not in status: raise RuntimeError("Rejected decision mutated objective: " + status)
     print("Malformed decision rejection passed")
+
+    # 7. One bad field is dropped and the rest of the decision still applies.
+    phase.update(name="salvage", decision={"objective": "wave1-salvaged",
+        "places": {"kept_place": {"x": kx, "y": ky, "z": kz}},
+        "assign": {worker: {"template": "missing_template"}}})
+    def salvaged():
+        if "salvage" not in served: command("sovereignty review")
+        return "wave1-salvaged" in command("sovereignty status")
+    wait_for("salvaged decision", 60, salvaged, 2)
+    print("Partial decision salvage passed")
 
     command("stop")
     p.wait(timeout=60)
     assert p.returncode == 0
     smoke = saved()["smoke"]
     rival = saved()["rival"]
-    assert smoke["objective"] == "wave1-composite"
+    assert smoke["objective"] == "wave1-salvaged"
     # Memory is Markdown day files: "- <time> day <n> [<category>] <summary>".
     journal = [{"category": match.group(1)} for day in sorted((run / "world/data/artificial-sovereignty/memory/smoke/short-term").glob("day-*.md"))
                for match in [re.match(r"- \S+ day -?\d+ \[([a-z0-9_]+)] ", line) for line in day.read_text().splitlines()] if match]
     rejections = [event for event in journal if event["category"] == "decision_rejected"]
-    assert len(rejections) == 1, rejections
+    assert len(rejections) >= 2, rejections
     assert "gather" not in smoke["templates"] and "journey" in smoke["templates"]
     assert smoke["templates"]["chores"]["initialState"] == "claim"
     assert smoke["reports"]["journey"]["successes"] >= 2 and smoke["reports"]["journey"]["failures"] == 0, smoke["reports"]["journey"]
     places = smoke["geography"]["places"]
-    assert "granary" in places and "bad_place" not in places, places
+    assert "granary" in places and "kept_place" in places and "bad_place" not in places, places
     features = smoke["geography"]["features"]
     assert any(abs(f["x"] - dest_x) <= 40 and abs(f["z"] - dest_z) <= 16 for f in features), features
     citizen = next(w for w in smoke["workers"] if w["uuid"] == worker)

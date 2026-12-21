@@ -966,7 +966,7 @@ public final class SovereigntyGame {
             // Same throttle as action failures so a misbehaving template cannot flood the King's event log.
             if (!notices.isEmpty() && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
                 citizen.lastOutcomeTick = server.getTickCount();
-                appendEvent(server, settings.id(), "behavior_notice", citizen.uuid + " " + safe(String.join("; ", notices), 300));
+                appendEvent(server, settings.id(), "behavior_notice", who(citizen) + " " + safe(String.join("; ", notices), 300));
             }
             citizen.savedState = citizen.interpreter.resumeToken();
             String stalled = com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.rescueStalled(state, citizen);
@@ -1029,6 +1029,11 @@ public final class SovereigntyGame {
             if (player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) player.sendSystemMessage(alert);
     }
 
+    /** "Aldric (uuid)": the name players see, with the id the King uses to assign jobs. */
+    private static String who(CitizenState citizen) {
+        return com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName) + " (" + citizen.uuid + ")";
+    }
+
     /** Ten minutes: an identical failure from the same citizen within this is not written again. */
     private static final int REPEATED_FAILURE_QUIET_TICKS = 12_000;
 
@@ -1042,7 +1047,13 @@ public final class SovereigntyGame {
         if (failure.equals(citizen.journaledFailure) && server.getTickCount() - citizen.journaledFailureTick < REPEATED_FAILURE_QUIET_TICKS) return;
         citizen.journaledFailure = failure;
         citizen.journaledFailureTick = server.getTickCount();
-        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + failure);
+        // Ten homeless citizens failing to sleep is one fact for the King, not ten lines.
+        if (state.failureJournaled == null) state.failureJournaled = new java.util.HashMap<>();
+        Integer shared = state.failureJournaled.get(failure);
+        if (shared != null && server.getTickCount() - shared < REPEATED_FAILURE_QUIET_TICKS) return;
+        if (state.failureJournaled.size() > 64) state.failureJournaled.clear();
+        state.failureJournaled.put(failure, server.getTickCount());
+        appendEvent(server, settings.id(), "action_failure", who(citizen) + " failed " + failure);
         state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
 
@@ -1154,8 +1165,12 @@ public final class SovereigntyGame {
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             var settings = config.kings().stream().filter(k -> k.id().equals(entry.getKey())).findFirst().orElse(null);
-            if (Succession.kingDied(state, uuid, settings != null && settings.deathPolicy().equals("succession"))) {
+            boolean succession = settings != null && settings.deathPolicy().equals("succession");
+            if (Succession.kingDied(state, uuid, succession)) {
                 appendEvent(server, entry.getKey(), "king_death", kingSummary);
+                if (succession && Succession.restartFailedStart(state))
+                    appendEvent(server, entry.getKey(), "king_death", "The King fell before founding a realm or gaining a citizen, so a new King will arrive and try again ("
+                        + state.failedStarts + " of " + Succession.MAX_FAILED_STARTS + "). Found a claim and shelter before the first night.");
                 save();
                 return;
             }
@@ -1705,9 +1720,17 @@ public final class SovereigntyGame {
 
     private long today() { return ProviderUsage.utcDay(System.currentTimeMillis()); }
 
+    /** The longest-waiting King gets the next shared slot, so one slow or retrying King cannot starve the rest. */
+    private final com.swishhyy.artificialsovereignty.llm.RequestQueue requestQueue = new com.swishhyy.artificialsovereignty.llm.RequestQueue();
+
     private boolean acquireRequestSlot(ModConfiguration.King settings) {
-        return providers.hasCapacity(settings) && budget.acquire(System.nanoTime() / 1_000_000L,
-            config.limits().maxRequestsPerMinute(), providers.settings().maxConcurrentRequests());
+        // A King whose own endpoint is full does not take a place in line it could not use.
+        if (!providers.hasCapacity(settings)) return false;
+        long now = System.nanoTime() / 1_000_000L;
+        if (!requestQueue.myTurn(settings.id(), now)) return false;
+        if (!budget.acquire(now, config.limits().maxRequestsPerMinute(), providers.settings().maxConcurrentRequests())) return false;
+        requestQueue.served(settings.id());
+        return true;
     }
 
     private boolean dailyBudgetAllows(String id, KingdomState state) {
@@ -1773,6 +1796,8 @@ public final class SovereigntyGame {
                     System.currentTimeMillis() - sentAt, prompt.length() + observation.length(),
                     rejection == null ? null : rejection.reason(), correction, System.currentTimeMillis());
                 if (rejection == null || !rejection.beforeMutation()) return;
+                // One bad field: keep the rest without another model call; the King is told which field to resend.
+                if (decisions.salvage(server, settings, state, response.text(), replyTo, sentInbox) != null) return;
                 String followUp = CorrectionPrompt.followUp(observation, rejection.reason(), response.text(), correction);
                 if (followUp != null && dailyBudgetAllows(id, state) && acquireRequestSlot(settings)) {
                     appendEvent(server, id, "decision_correction", "Asked the King once to correct its rejected decision.");

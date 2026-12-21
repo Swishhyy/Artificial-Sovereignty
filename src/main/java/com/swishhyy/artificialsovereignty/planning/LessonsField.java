@@ -30,9 +30,9 @@ public final class LessonsField implements DecisionField {
             throw new IllegalArgumentException("lessons must be a list of 1-" + MAX_PER_DECISION + " short texts");
         List<String> lessons = new ArrayList<>();
         for (JsonElement lesson : value.getAsJsonArray()) {
-            if (!JsonRead.isString(lesson) || lesson.getAsString().isBlank() || lesson.getAsString().length() > MAX_TEXT)
+            if (!JsonRead.isString(lesson) || lesson.getAsString().isBlank())
                 throw new IllegalArgumentException("each lesson needs text of 1-" + MAX_TEXT + " characters");
-            lessons.add(lesson.getAsString().replaceAll("\\p{Cntrl}", " ").strip());
+            lessons.add(PlanField.shorten(lesson.getAsString()));
         }
         return lessons;
     }

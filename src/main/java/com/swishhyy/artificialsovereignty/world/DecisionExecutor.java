@@ -42,6 +42,40 @@ final class DecisionExecutor {
     /** Returns null when the decision was applied. */
     Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
                        String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
+        return apply(server, settings, state, raw, replyTo, sentInbox, false);
+    }
+
+    /**
+     * Last resort for a decision that failed validation: applies it without the first top-level field whose removal
+     * makes it valid, so one bad field (a malformed law, say) no longer throws away the plan, jobs and speech around
+     * it. Returns the dropped field, or null when no single field explains the rejection. Costs no model call.
+     */
+    String salvage(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
+                   String raw, ServerPlayer replyTo, java.util.List<String> sentInbox) {
+        JsonObject full;
+        try {
+            full = KingDecision.parse(raw);
+        } catch (RuntimeException unreadable) {
+            return null;
+        }
+        if (full.size() < 2) return null;
+        for (String key : new java.util.ArrayList<>(full.keySet())) {
+            JsonObject rest = full.deepCopy();
+            rest.remove(key);
+            Rejection rejection = apply(server, settings, state, rest.toString(), replyTo, sentInbox, true);
+            if (rejection == null) {
+                game.appendEvent(server, settings.id(), "decision_note", "Applied the rest of the decision without its invalid '"
+                    + safe(key, 40) + "' field; send that field again, fixed, next time.");
+                return key;
+            }
+            if (!rejection.beforeMutation()) return null;
+        }
+        return null;
+    }
+
+    /** {@code quiet} rejections (salvage attempts) leave no journal entry, counter or player notice. */
+    private Rejection apply(MinecraftServer server, ModConfiguration.King settings, KingdomState state,
+                            String raw, ServerPlayer replyTo, java.util.List<String> sentInbox, boolean quiet) {
         boolean validated = false;
         // Saved data of every kingdom before mutation; restored if anything fails before the commit point.
         KingdomSnapshot snapshot = null;
@@ -207,6 +241,9 @@ final class DecisionExecutor {
                 game.appendEvent(server, settings.id(), "decision_rolled_back",
                     "A validated decision failed while applying and every change was undone: " + safe(exception.getMessage(), 200));
             }
+            Rejection rejection = new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
+                : safe(exception.getMessage(), 300), !validated || rolledBack);
+            if (quiet) return rejection;
             state.failedRequests++;
             state.nextReviewTick = server.getTickCount() + 1200;
             game.appendEvent(server, settings.id(), "decision_rejected", safe(exception.getMessage(), 200));
@@ -214,8 +251,7 @@ final class DecisionExecutor {
                 safe(exception.getMessage(), 300));
             if (replyTo != null) replyTo.sendSystemMessage(KingdomChat.notice(settings.id(), MessageTone.ERROR,
                 "Decision rejected; operators can read why in the panel Journal.", ""));
-            return new Rejection(exception.getMessage() == null ? exception.getClass().getSimpleName()
-                : safe(exception.getMessage(), 300), !validated || rolledBack);
+            return rejection;
         }
     }
 

@@ -54,7 +54,7 @@ The `projects` decision field orders, revises, extends, demolishes or cancels bu
  "demolish":["shed"],"cancel":["old_hall"]}}
 ```
 
-All orders are checked before anything changes. One bad order rejects the whole decision with an actionable message. A project is rejected when:
+All orders are checked before anything changes. One bad order rejects the whole field with an actionable message; the rest of the decision still applies when the field can be dropped on its own (see BEHAVIORS.md). A project is rejected when:
 
 - a position (or a door's upper half, or a bed's head) lies outside the King's claim and outposts;
 - it overlaps another project's positions, a registered storage block or a citizen's bed;

@@ -283,4 +283,24 @@ class SuccessionTest {
         citizen.uuid = uuid;
         return citizen;
     }
+
+    @org.junit.jupiter.api.Test void aKingLostBeforeFoundingIsReplacedAFewTimes() {
+        KingdomState kingdom = new KingdomState();
+        for (int attempt = 1; attempt <= Succession.MAX_FAILED_STARTS; attempt++) {
+            kingdom.kingUuid = "king-" + attempt;
+            org.junit.jupiter.api.Assertions.assertTrue(Succession.kingDied(kingdom, kingdom.kingUuid, true));
+            org.junit.jupiter.api.Assertions.assertTrue(Succession.restartFailedStart(kingdom));
+            org.junit.jupiter.api.Assertions.assertFalse(kingdom.collapsed || kingdom.successionPending);
+            org.junit.jupiter.api.Assertions.assertEquals(attempt + 1, kingdom.generation);
+        }
+        kingdom.kingUuid = "last";
+        Succession.kingDied(kingdom, "last", true);
+        org.junit.jupiter.api.Assertions.assertFalse(Succession.restartFailedStart(kingdom), "limit reached");
+
+        KingdomState founded = new KingdomState();
+        founded.kingUuid = "k";
+        founded.claimEstablished = true;
+        Succession.kingDied(founded, "k", true);
+        org.junit.jupiter.api.Assertions.assertFalse(Succession.restartFailedStart(founded), "a founded realm goes to succession");
+    }
 }

@@ -1,3 +1,20 @@
+# Artificial Sovereignty 0.1.0.5 — changes since 0.1.0.4
+
+- **One bad field no longer wastes a decision:** when a decision fails validation and dropping a single top-level
+  field (a malformed law, say) makes the rest valid, the rest is applied at once and the King is told which field to
+  send again. Only when no single field explains it is the King asked to correct the whole decision. This saves a
+  model call and keeps the plan, jobs and speech that were fine.
+- **Long plan steps and lessons are shortened** at a word boundary to 140 characters instead of rejecting the decision.
+- **A King lost before founding is replaced:** a King who dies before founding a claim or gaining a citizen (a zombie on
+  the first night, say) no longer collapses the kingdom. A new King of the next generation arrives and founds again,
+  keeping memory and lessons, up to 3 times. Needs `deathPolicy: "succession"`.
+- **Shared failures are written once:** when many citizens fail the same way (ten homeless citizens failing to sleep),
+  the journal records it once per 10 minutes instead of once per citizen.
+- **Kings take turns for request slots:** the King that has waited longest gets the next shared slot. Before, a slow,
+  often-retried King could keep a third King from ever being asked (0 requests in a live test).
+- **Clearer journal:** job-step failures and notices name the citizen ("Aldric (uuid)") instead of a bare UUID, and
+  `collect_items` says why it failed (nothing dropped nearby, pockets full, special item).
+
 # Artificial Sovereignty 0.1.0.4 — changes since 0.1.0.3
 
 - **Firm ground for beds and torches:** beds and torches are no longer placed on ice, sand or gravel, and torches not
