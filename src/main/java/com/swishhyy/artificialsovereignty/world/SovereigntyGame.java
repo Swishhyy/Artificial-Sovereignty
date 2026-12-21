@@ -706,6 +706,11 @@ public final class SovereigntyGame {
             if (loading.bodyChunks() == 0) continue;
             Citizen king = kingEntity(server, state);
             if (king != null) state.kingSeen = seen(king);
+            // Saves from 0.1.0.6 and earlier could lose an unloaded King's spot; where he spawned or his claim brings him back.
+            if (state.kingSeen == null && state.kingUuid != null) state.kingSeen = state.claimEstablished
+                ? new com.swishhyy.artificialsovereignty.world.loading.LastSeen(state.kingDimension, state.centerX, state.centerZ)
+                : state.scouting() ? new com.swishhyy.artificialsovereignty.world.loading.LastSeen(state.settlement.originDimension,
+                    state.settlement.originX, state.settlement.originZ) : null;
             keepAt(server, state.kingSeen, loading.bodyChunks());
             com.swishhyy.artificialsovereignty.world.loading.LastSeen claim = state.claimEstablished
                 ? new com.swishhyy.artificialsovereignty.world.loading.LastSeen(state.kingDimension, state.centerX, state.centerZ) : null;
