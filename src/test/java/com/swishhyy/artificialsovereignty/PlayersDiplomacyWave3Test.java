@@ -297,7 +297,9 @@ class PlayersDiplomacyWave3Test {
 
     @Test void interactionSwitchesDefaultOnAndValidate() {
         PlayerSettings defaults = PlayerSettings.defaults();
-        assertTrue(defaults.allowKingChat() && defaults.allowCitizenDialogue() && defaults.allowPetitions() && defaults.allowAgreements());
+        assertTrue(defaults.allowKingChat() && defaults.allowCitizenDialogue() && defaults.allowPetitions()
+            && defaults.allowAgreements() && defaults.allowCitizenInventoryEdit());
+        assertFalse(new PlayerSettings(null, null, null, null, null, null, null, null, null, false).allowCitizenInventoryEdit());
         assertEquals(PlayerSettings.DEFAULT_KING_CHAT_COOLDOWN_SECONDS, defaults.kingChatCooldownSeconds());
         assertThrows(IllegalArgumentException.class, () -> new PlayerSettings(null, null, null, null, null,
             PlayerSettings.MAX_CHAT_COOLDOWN_SECONDS + 1, null, null, null).validate());

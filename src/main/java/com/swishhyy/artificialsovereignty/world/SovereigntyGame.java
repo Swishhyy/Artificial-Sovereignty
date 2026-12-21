@@ -709,8 +709,40 @@ public final class SovereigntyGame {
             refreshClaimMap(server);
         }
         int updates = tickWorkers(server);
+        if (server.getTickCount() % com.swishhyy.artificialsovereignty.world.military.SelfDefense.COMBAT_TICK_INTERVAL == 0)
+            tickSelfDefense(server);
         appearance.tick(server);
         performance.recordModTick(System.nanoTime() - started, updates);
+    }
+
+    /** Steps active self-defense fights faster than normal job intervals so hits and swings stay responsive. */
+    private void tickSelfDefense(MinecraftServer server) {
+        var fighters = com.swishhyy.artificialsovereignty.world.military.SelfDefense.activeFighters();
+        if (fighters.isEmpty()) return;
+        for (UUID uuid : fighters) {
+            String id = managed.get(uuid);
+            KingdomState state = id == null ? null : kingdoms.get(id);
+            if (state == null || state.collapsed || state.successionPending || !enabledKings.contains(id)) {
+                com.swishhyy.artificialsovereignty.world.military.SelfDefense.forget(uuid);
+                continue;
+            }
+            String rawUuid = uuid.toString();
+            Citizen villager = villagerEntity(server, rawUuid);
+            if (villager == null || !villager.isAlive()) {
+                com.swishhyy.artificialsovereignty.world.military.SelfDefense.forget(uuid);
+                continue;
+            }
+            CitizenState citizen = rawUuid.equals(state.kingUuid) ? state.kingBehavior
+                : state.workers.stream().filter(worker -> rawUuid.equals(worker.uuid)).findFirst().orElse(null);
+            if (citizen == null || com.swishhyy.artificialsovereignty.world.military.Captivity.held(server, citizen, villager)
+                    || (citizen != state.kingBehavior && civic.holdsCitizen(server, state, citizen, villager))) continue;
+            ModConfiguration.King settings = config.kings().stream().filter(k -> k.enabled() && k.id().equals(id)).findFirst().orElse(null);
+            if (settings == null) continue;
+            LivingEntity threat = com.swishhyy.artificialsovereignty.world.military.SelfDefense.target(state, villager);
+            if (threat != null)
+                com.swishhyy.artificialsovereignty.world.military.SelfDefense.fight(
+                    actionContext(server, settings, state, citizen, villager), threat);
+        }
     }
 
     /**
@@ -1164,6 +1196,8 @@ public final class SovereigntyGame {
         com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.hurt(state, entity, source, server.getTickCount(),
             server.overworld().getGameTime() / 24000L);
         dirty.mark(id);
+        if (attacker instanceof net.minecraft.world.entity.Mob mob && !(attacker instanceof ServerPlayer) && !(attacker instanceof Citizen))
+            com.swishhyy.artificialsovereignty.world.military.SelfDefense.provoked(entity, mob);
         if (attacker instanceof ServerPlayer player) {
             Visit visit = visits.computeIfAbsent(id + ":" + player.getUUID(), ignored -> new Visit());
             if (!visit.allow("harm", server.getTickCount())) return;
@@ -1421,7 +1455,7 @@ public final class SovereigntyGame {
         return true;
     }
 
-    private boolean mayAttack(KingdomState state, LivingEntity entity) {
+    private boolean mayAttack(KingdomState state, Citizen actor, LivingEntity entity) {
         boolean inProtectedArea = false;
         for (var area : config.world().protectedAreas())
             if (entity.level() instanceof ServerLevel level && area.dimension().equals(dimension(level)) && Government.contains(area.x(), area.z(),
@@ -1434,7 +1468,15 @@ public final class SovereigntyGame {
             return owner != null && FriendlyFire.mayStrikeCitizen(kingdoms.get(owner) == state, config.rules().allowKingWarfare(),
                 inProtectedArea, state.government.relationships.get("king:" + owner));
         }
-        return entity instanceof Monster;
+        if (entity instanceof net.minecraft.world.entity.monster.Enemy) return true;
+        if (entity instanceof net.minecraft.world.entity.Mob mob) {
+            if (state.defendAgainst != null && state.defendAgainst.contains(
+                net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath())) return true;
+            if (actor != null && (com.swishhyy.artificialsovereignty.world.military.SelfDefense.isTarget(actor, mob)
+                || (actor.getLastHurtByMob() == mob && actor.tickCount - actor.getLastHurtByMobTimestamp()
+                    < com.swishhyy.artificialsovereignty.world.military.SelfDefense.RETALIATE_TICKS))) return true;
+        }
+        return false;
     }
 
     private void notifyTerritory(MinecraftServer server, String id, KingdomState state) {
@@ -1685,7 +1727,7 @@ public final class SovereigntyGame {
         boolean felling = "fell_tree".equals(worker.currentWork);
         return new ActionContext(server, settings, state, worker, villager, kingEntity(server, state),
             pos -> mayEdit(state, (ServerLevel) villager.level(), pos, true, felling),
-            entity -> mayAttack(state, entity),
+            entity -> mayAttack(state, villager, entity),
             summary -> {
                 worker.lastReport = summary;
                 if ((server.getTickCount() - worker.lastObservation >= 200 || worker.lastObservation == 0)

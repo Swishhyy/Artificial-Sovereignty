@@ -137,4 +137,9 @@ class MilitaryTest {
         assertEquals(4L, loaded.wars.get("king_b"));
         assertEquals(state.military().combat, loaded.combat);
     }
+
+    @Test void bareHandsAndSelfDefenseCadenceMatch() {
+        assertEquals(5, WeaponTiming.cooldownTicks(WeaponTiming.BASE_ATTACK_SPEED));
+        assertEquals(5, com.swishhyy.artificialsovereignty.world.military.SelfDefense.COMBAT_TICK_INTERVAL);
+    }
 }

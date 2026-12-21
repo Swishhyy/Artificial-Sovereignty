@@ -132,7 +132,9 @@ public final class PlayerInteractions {
     }
 
     private InteractionResult peek(ServerPlayer player, Citizen villager) {
-        InventoryPeek.open(player, villager);
+        String id = host.kingdomOf(villager);
+        boolean editable = id != null && PlayerSettings.forKing(id).allowCitizenInventoryEdit();
+        InventoryPeek.open(player, villager, editable);
         return InteractionResult.SUCCESS;
     }
 

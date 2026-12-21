@@ -1,3 +1,16 @@
+# Artificial Sovereignty 0.1.1.1 — changes since 0.1.1.0
+
+- **Responsive mob self-defence & unarmed punching:** active fights now step every 5 ticks (instead of waiting for routine
+  20/60/200-tick job intervals), lock on immediately when a mob damages a member, and play a visible arm swing on every
+  strike (including bare-hand punches at 1.0 damage / 5-tick cooldown). Melee reach is now 3.0 measured to the target's
+  bounding-box edge, sight/leash expanded to 10/24 blocks, transient pathing hiccups no longer cancel fights, `drawWeapon`
+  equips the strongest carried weapon, and `mayAttack` now permits all hostile `Enemy` mobs (slimes, magma cubes, phantoms,
+  ghasts, hoglins, etc.), `defend` entries, and active mob retaliation.
+- **Editable citizen & King inventories:** sneak-right-clicking a citizen or King now opens its live 36-slot carried
+  inventory and 6 equipment slots (head, chest, legs, feet, main hand, off hand) so players can add or remove items
+  directly without duplication, with armor slot validation and guaranteed drops on death. Controlled by
+  `"allowCitizenInventoryEdit": true` in `rules/players.json` (set to `false` for read-only peeking).
+
 # Artificial Sovereignty 0.1.1.0 — changes since 0.1.0.9
 
 - **Citizens and Kings resume work at dawn:** all 11 starter library jobs with a `night` state (`settle_in`, `hold_court`,

@@ -39,8 +39,9 @@ each King as a temporary waypoint (♔ and his name) wherever he is; these are n
 
 ## Talking to citizens and the King
 
-- **Sneak-right-click a citizen** (or the King) to see what it carries, wears and holds. The window shows
-  copies and ignores clicks, so nothing can be taken through it.
+- **Sneak-right-click a citizen** (or the King) to open its live carried inventory (slots 0-35) and worn/held gear
+  (head, chest, legs, feet, main hand, off hand) so you can add or remove items directly. When
+  `allowCitizenInventoryEdit` is off in `rules/players.json`, the window shows read-only copies instead.
 
 - **Right-click a citizen** (or the King) to hear a fixed, factual answer: its title, what it is doing
   (its task or current action), its department, the kingdom's laws, your membership and office, and the
@@ -165,7 +166,7 @@ Created with defaults on first start and re-read by `/sovereignty reload`.
 ```json
 { "allowTrading": true, "allowContracts": true, "allowDonations": true, "maxContracts": 8,
   "allowKingChat": true, "kingChatCooldownSeconds": 10, "allowCitizenDialogue": true,
-  "allowPetitions": true, "allowAgreements": true }
+  "allowPetitions": true, "allowAgreements": true, "allowCitizenInventoryEdit": true }
 ```
 
 - `allowTrading`: `@king trade`. When off, players are told it is disabled.
@@ -177,6 +178,7 @@ Created with defaults on first start and re-read by `/sovereignty reload`.
 - `allowCitizenDialogue`: right-clicking a citizen answers with its status. When off, the click does what vanilla does.
 - `allowPetitions`: `propose`, `apply` and `petition`.
 - `allowAgreements`: agreement petitions, the King's offers, and settling them. When off, a King decision that offers or accepts one is rejected.
+- `allowCitizenInventoryEdit`: sneak-right-clicking a citizen or King opens its live inventory and gear for adding/removing items. When off, the window shows read-only copies.
 
 A switch missing from the file counts as `true`. An invalid file stops startup or reload, so fix it or
 delete it to get the defaults back.

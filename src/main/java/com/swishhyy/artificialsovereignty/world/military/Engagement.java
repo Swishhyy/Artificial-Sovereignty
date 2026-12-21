@@ -36,7 +36,7 @@ public final class Engagement {
     /** How far a citizen can legitimately see a target; nothing beyond it is ever chosen or chased. */
     static final double SIGHT_RANGE = 24;
     /** Reach of a weapon without an attack_range component (swords, axes, bare hands). */
-    private static final double DEFAULT_REACH = 2.5;
+    private static final double DEFAULT_REACH = 3.0;
     /** How far a fighter steps back when a long weapon's target is inside its minimum reach. */
     private static final double BACK_OFF = 2;
     /** Below this distance a ranged fighter closes to melee rather than drawing. */
@@ -83,10 +83,11 @@ public final class Engagement {
         ItemStack weapon = actor.getMainHandItem();
         AttackRange range = weapon.get(DataComponents.ATTACK_RANGE);
         double reach = range == null ? DEFAULT_REACH : range.effectiveMaxRange(actor);
-        double distance = actor.distanceTo(target);
+        double distance = edgeDistance(actor, target);
         if (distance > reach) {
             raiseShield(actor);
-            return actor.getNavigation().moveTo(target, CHASE_SPEED) ? Outcome.RUNNING : Outcome.FAILURE;
+            boolean moving = actor.getNavigation().moveTo(target, CHASE_SPEED);
+            return (moving || actor.getNavigation().isInProgress()) ? Outcome.RUNNING : Outcome.FAILURE;
         }
         if (range != null && distance < range.effectiveMinRange(actor)) {
             Vec3 away = actor.position().add(actor.position().subtract(target.position()).normalize().scale(BACK_OFF));
@@ -103,6 +104,7 @@ public final class Engagement {
             return Outcome.RUNNING;
         }
         lowerShield(actor);
+        actor.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, true);
         DamageSource source = actor.damageSources().mobAttack(actor);
         float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source,
             (float) attribute(weapon, Attributes.ATTACK_DAMAGE, WeaponTiming.BASE_ATTACK_DAMAGE));
@@ -217,17 +219,34 @@ public final class Engagement {
             .stream().findFirst().orElse(null);
     }
 
-    /** Like a player, a fighter swaps a tool or empty hand for a weapon it carries before striking. */
+    /** Distance from the actor's eyes to the closest point on the target's bounding box. */
+    private static double edgeDistance(Citizen actor, LivingEntity target) {
+        Vec3 eye = actor.getEyePosition();
+        AABB box = target.getBoundingBox();
+        double cx = Math.clamp(eye.x, box.minX, box.maxX);
+        double cy = Math.clamp(eye.y, box.minY, box.maxY);
+        double cz = Math.clamp(eye.z, box.minZ, box.maxZ);
+        return eye.distanceTo(new Vec3(cx, cy, cz));
+    }
+
+    /** Like a player, a fighter equips the strongest weapon it carries before striking. */
     private static void drawWeapon(Citizen actor) {
-        if (actor.getMainHandItem().has(DataComponents.WEAPON)) return;
+        ItemStack held = actor.getMainHandItem();
+        double bestDamage = held.has(DataComponents.WEAPON) ? attackDamage(held) : Double.NEGATIVE_INFINITY;
+        int bestSlot = -1;
         var inventory = actor.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (!inventory.getItem(slot).has(DataComponents.WEAPON)) continue;
-            ItemStack held = actor.getMainHandItem();
-            if (!held.isEmpty() && !inventory.canAddItem(held)) return;
-            actor.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, inventory.removeItem(slot, 1));
-            if (!held.isEmpty()) inventory.addItem(held);
-            return;
+            ItemStack candidate = inventory.getItem(slot);
+            if (!candidate.has(DataComponents.WEAPON)) continue;
+            double candidateDamage = attackDamage(candidate);
+            if (candidateDamage > bestDamage) {
+                bestDamage = candidateDamage;
+                bestSlot = slot;
+            }
         }
+        if (bestSlot < 0) return;
+        if (!held.isEmpty() && !inventory.canAddItem(held)) return;
+        actor.setItemSlot(EquipmentSlot.MAINHAND, inventory.removeItem(bestSlot, 1));
+        if (!held.isEmpty()) inventory.addItem(held);
     }
 }
