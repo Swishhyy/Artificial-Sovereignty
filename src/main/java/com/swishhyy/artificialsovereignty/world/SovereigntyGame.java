@@ -1720,9 +1720,17 @@ public final class SovereigntyGame {
 
     private long today() { return ProviderUsage.utcDay(System.currentTimeMillis()); }
 
+    /** The longest-waiting King gets the next shared slot, so one slow or retrying King cannot starve the rest. */
+    private final com.swishhyy.artificialsovereignty.llm.RequestQueue requestQueue = new com.swishhyy.artificialsovereignty.llm.RequestQueue();
+
     private boolean acquireRequestSlot(ModConfiguration.King settings) {
-        return providers.hasCapacity(settings) && budget.acquire(System.nanoTime() / 1_000_000L,
-            config.limits().maxRequestsPerMinute(), providers.settings().maxConcurrentRequests());
+        // A King whose own endpoint is full does not take a place in line it could not use.
+        if (!providers.hasCapacity(settings)) return false;
+        long now = System.nanoTime() / 1_000_000L;
+        if (!requestQueue.myTurn(settings.id(), now)) return false;
+        if (!budget.acquire(now, config.limits().maxRequestsPerMinute(), providers.settings().maxConcurrentRequests())) return false;
+        requestQueue.served(settings.id());
+        return true;
     }
 
     private boolean dailyBudgetAllows(String id, KingdomState state) {

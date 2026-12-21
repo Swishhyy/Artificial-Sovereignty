@@ -10,6 +10,8 @@
   keeping memory and lessons, up to 3 times. Needs `deathPolicy: "succession"`.
 - **Shared failures are written once:** when many citizens fail the same way (ten homeless citizens failing to sleep),
   the journal records it once per 10 minutes instead of once per citizen.
+- **Kings take turns for request slots:** the King that has waited longest gets the next shared slot. Before, a slow,
+  often-retried King could keep a third King from ever being asked (0 requests in a live test).
 - **Clearer journal:** job-step failures and notices name the citizen ("Aldric (uuid)") instead of a bare UUID, and
   `collect_items` says why it failed (nothing dropped nearby, pockets full, special item).
 
