@@ -1,3 +1,10 @@
+# Artificial Sovereignty 0.1.0.9 — changes since 0.1.0.8
+
+- **Realm vitals:** every King review now opens with a 0-100 scorecard for food, health, armour, weapons, shelter
+  and safety, worked out from the loaded King and citizens (their health, worn armour, carried weapons and food, beds,
+  and who was hurt or killed in the last 3 days). It names the weakest vital and what raises it, so the King has a
+  concrete target for its plan instead of idling. Unloaded members are left out, not counted as empty.
+
 # Artificial Sovereignty 0.1.0.8 — changes since 0.1.0.7
 
 - **Kingdoms on Xaero's maps:** with Xaero's World Map or Minimap installed (optional, client side), every kingdom's
