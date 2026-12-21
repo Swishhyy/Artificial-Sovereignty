@@ -38,6 +38,9 @@ Any player can use it; it needs no operator permission.
   answer at its next decision. Your words and the King's spoken replies are kept in your conversation
   history (16 lines per player, 64 players per kingdom). Administrators can switch this off or add a
   cooldown (see the settings below); the deterministic commands keep working.
+- **`/msg <King> <words>`** (or `/tell`, `/w`) does the same from anywhere, by config id (`/msg king_2 ...`) or by
+  the King's own name (`/msg Aldric ...`), as if the King were a player. A real online player with that name always
+  gets the message instead. `@Aldric` works in chat too. Tab completion does not list Kings.
 
 ## Kingdom messages in chat
 

@@ -92,6 +92,43 @@ public final class SovereigntyGame {
     private static SovereigntyGame active;
     private final Map<UUID, String> managed = new HashMap<>();
 
+    /** A player's message to a King, from @king chat or /msg: commands first, then a request to the King. */
+    private void messageKing(ServerPlayer player, String kingId, String text) {
+        if (interactions.handleChat(player, kingId, text)) return;
+        if (playerPolicies.handlePlayerPolicy(player, kingId, text)) return;
+        if (!interactions.mayAskKing(player, kingId, text)) return;
+        request(player.level().getServer(), kingId, "Player " + player.getName().getString() + " says: " + text, player);
+    }
+
+    /** The id of the enabled, standing King called {@code word} (config id or personal name, any case), or null. */
+    private String kingIdNamed(String word) {
+        for (var settings : config.kings()) {
+            KingdomState state = kingdoms.get(settings.id());
+            if (!settings.enabled() || state == null || state.collapsed) continue;
+            if (settings.id().equalsIgnoreCase(word)) return settings.id();
+            if (state.kingUuid != null && com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state).equalsIgnoreCase(word)) return settings.id();
+        }
+        return null;
+    }
+
+    /**
+     * Handles "/msg King text" from a player when no online player has that name. Returns true when the command
+     * went to a King, so vanilla's "no player was found" never shows.
+     */
+    public static boolean whisperToKing(net.minecraft.commands.CommandSourceStack source, String command) {
+        SovereigntyGame game = active;
+        if (game == null || game.stateFile == null || !(source.getEntity() instanceof ServerPlayer player)) return false;
+        var whisper = com.swishhyy.artificialsovereignty.world.players.KingWhisper.parse(command);
+        if (whisper == null || source.getServer().getPlayerList().getPlayerByName(whisper.target()) != null) return false;
+        String kingId = game.kingIdNamed(whisper.target());
+        if (kingId == null) return false;
+        String kingName = com.swishhyy.artificialsovereignty.world.identity.KingNames.of(game.kingdoms.get(kingId));
+        player.sendSystemMessage(Component.translatable("commands.message.display.outgoing", "King " + kingName, whisper.text())
+            .withStyle(net.minecraft.ChatFormatting.GRAY, net.minecraft.ChatFormatting.ITALIC));
+        game.messageKing(player, kingId, whisper.text());
+        return true;
+    }
+
     public static boolean isControlled(Citizen villager) {
         if (active == null || active.stateFile == null) return false;
         String id = active.managed.get(villager.getUUID());
@@ -337,15 +374,10 @@ public final class SovereigntyGame {
             String content = message.signedContent().trim();
             int separator = content.indexOf(' ');
             if (!content.startsWith("@") || separator <= 1) return;
-            String kingId = content.substring(1, separator);
+            String target = content.substring(1, separator);
+            String kingId = game.kingIdNamed(target);
             String text = content.substring(separator + 1).trim();
-            if (text.length() > 0 && text.length() <= 300) {
-                if (game.interactions.handleChat(player, kingId, text)) return;
-                if (game.playerPolicies.handlePlayerPolicy(player, kingId, text)) return;
-                if (!game.interactions.mayAskKing(player, kingId, text)) return;
-                game.request(player.level().getServer(), kingId, "Player "
-                    + player.getName().getString() + " says: " + text, player);
-            }
+            if (text.length() > 0 && text.length() <= 300) game.messageKing(player, kingId == null ? target : kingId, text);
         });
         SovereigntyCommands.register(game);
         game.civic.register();
@@ -658,7 +690,11 @@ public final class SovereigntyGame {
         performance.recordModTick(System.nanoTime() - started, updates);
     }
 
-    /** Refreshes the chunk tickets that keep each claim and each loaded body simulated with no player nearby. */
+    /**
+     * Refreshes the chunk tickets that keep kingdoms simulated with no player nearby: each claim, each King (at his
+     * last seen spot when he is not loaded, so he wakes after a restart) and up to strayLoaders citizens that are out
+     * of range of both. Citizens in range ride on those tickets.
+     */
     private void keepKingdomsLoaded(MinecraftServer server) {
         var loading = com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.active();
         for (var settings : config.kings()) {
@@ -668,14 +704,35 @@ public final class SovereigntyGame {
                 com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(com.swishhyy.artificialsovereignty.world.construction.Sites.level(server, state.kingDimension),
                     state.centerX, state.centerZ, loading.claimChunks());
             if (loading.bodyChunks() == 0) continue;
-            keepAround(kingEntity(server, state), loading.bodyChunks());
-            for (CitizenState worker : state.workers) keepAround(villagerEntity(server, worker.uuid), loading.bodyChunks());
+            Citizen king = kingEntity(server, state);
+            if (king != null) state.kingSeen = seen(king);
+            keepAt(server, state.kingSeen, loading.bodyChunks());
+            com.swishhyy.artificialsovereignty.world.loading.LastSeen claim = state.claimEstablished
+                ? new com.swishhyy.artificialsovereignty.world.loading.LastSeen(state.kingDimension, state.centerX, state.centerZ) : null;
+            int strays = 0;
+            for (CitizenState worker : state.workers) {
+                Citizen body = villagerEntity(server, worker.uuid);
+                if (body != null) {
+                    var here = seen(body);
+                    boolean outOfClaim = claim == null || claim.farFrom(here.dimension, here.x, here.z, loading.claimChunks());
+                    boolean outOfKing = state.kingSeen == null || state.kingSeen.farFrom(here.dimension, here.x, here.z, loading.bodyChunks());
+                    worker.straySeen = outOfClaim && outOfKing ? here : null;
+                }
+                if (worker.straySeen != null && strays < loading.strayLoaders()) {
+                    keepAt(server, worker.straySeen, loading.bodyChunks());
+                    strays++;
+                }
+            }
         }
     }
 
-    private static void keepAround(Citizen body, int radius) {
-        if (body != null && body.level() instanceof ServerLevel level)
-            com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(level, body.getBlockX(), body.getBlockZ(), radius);
+    private static com.swishhyy.artificialsovereignty.world.loading.LastSeen seen(Citizen body) {
+        return new com.swishhyy.artificialsovereignty.world.loading.LastSeen(body.level().dimension().identifier().toString(), body.getBlockX(), body.getBlockZ());
+    }
+
+    private static void keepAt(MinecraftServer server, com.swishhyy.artificialsovereignty.world.loading.LastSeen spot, int radius) {
+        if (spot != null)
+            com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(com.swishhyy.artificialsovereignty.world.construction.Sites.level(server, spot.dimension), spot.x, spot.z, radius);
     }
 
     private void tickKingdoms(MinecraftServer server) {
