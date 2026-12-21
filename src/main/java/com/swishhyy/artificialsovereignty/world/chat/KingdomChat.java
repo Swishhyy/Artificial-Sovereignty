@@ -17,7 +17,7 @@ public final class KingdomChat {
     /** How chat names a kingdom's King and realm; ids until a world is loaded. */
     public record Names(String king, String realm) {}
     /** What a King may say in one message; shown whole rather than cut to the notice length. */
-    private static final int MAX_SPEECH_CHARS = 500;
+    public static final int MAX_SPEECH_CHARS = 500;
     private static java.util.function.Function<String, Names> names = id -> new Names(id, id);
 
     private KingdomChat() {}

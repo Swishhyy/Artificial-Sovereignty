@@ -26,6 +26,15 @@ public final class KnownKingdoms {
         return claimSighting(state, other) != null;
     }
 
+    /** The other kingdom ids a text names as whole words, so king_1 is not read out of king_10. */
+    public static List<String> namedIn(String self, String text, Iterable<String> ids) {
+        List<String> named = new ArrayList<>();
+        for (String id : ids)
+            if (!id.equals(self) && java.util.regex.Pattern.compile("(?<![\\w-])" + java.util.regex.Pattern.quote(id) + "(?![\\w-])").matcher(text).find())
+                named.add(id);
+        return named;
+    }
+
     /** "id claim seen at x,z" per known kingdom, or "location unknown" when none of its people saw the claim. */
     public static String others(String self, KingdomState state, Map<String, KingdomState> kingdoms) {
         List<String> known = new ArrayList<>();

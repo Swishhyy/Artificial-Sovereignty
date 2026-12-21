@@ -16,6 +16,12 @@ public final class DecreeFiles {
     /** Longest decree text sent to a King. */
     public static final int MAX_CHARS = 2000;
 
+    /** Follows every decree: without it a King refuses an order it cannot finish in one review. */
+    public static final String BINDING = " (Binding order. Kingdoms you know of but cannot locate must be scouted for. If it takes many"
+        + " days, set your plan to its steps and start the first now; unmet requirements are steps to do, not reasons to refuse.)";
+    /** Longest decree trigger: prefix, order and the note after it. */
+    public static final int MAX_TRIGGER_CHARS = "DECREE: ".length() + MAX_CHARS + BINDING.length();
+
     private DecreeFiles() {}
 
     /** The order itself, or the named file's text when it is written as file:NAME. */

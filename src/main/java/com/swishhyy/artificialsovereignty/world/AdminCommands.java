@@ -95,7 +95,8 @@ final class AdminCommands {
             source.sendFailure(Component.literal(safe(unreadable.getMessage(), 300)));
             return 0;
         }
-        game.request(source.getServer(), kingId, "DECREE: " + text, source.getPlayer());
+        game.introduceNamedKingdoms(source.getServer(), kingId, text);
+        game.request(source.getServer(), kingId, "DECREE: " + text + com.swishhyy.artificialsovereignty.config.DecreeFiles.BINDING, source.getPlayer());
         int length = text.length();
         source.sendSuccess(() -> Component.literal("Decree sent to King " + kingId + " (" + length + " characters)."), true);
         return 1;

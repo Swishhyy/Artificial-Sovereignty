@@ -211,7 +211,7 @@ final class DecisionExecutor {
                 }
             });
             if (response.has("message") && response.get("message").isJsonPrimitive()) afterCommit(server, settings, "the King's message", () -> {
-                String speech = safe(response.get("message").getAsString(), 200);
+                String speech = safe(response.get("message").getAsString(), KingdomChat.MAX_SPEECH_CHARS);
                 if (!speech.isBlank()) {
                     game.appendEvent(server, settings.id(), "king_message", speech);
                     Component line = KingdomChat.kingSays(settings.id(), speech);
