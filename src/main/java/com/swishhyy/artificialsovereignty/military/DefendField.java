@@ -18,7 +18,7 @@ public final class DefendField implements DecisionField {
     }
 
     @Override public String reference() {
-        return "[\"zombie\"]: mob types everyone attacks on sight within 8 blocks ([] clears). Anyone hurt by a mob fights back.";
+        return "[\"wolf\"]: extra mob types to attack on sight ([] clears). Every hostile mob (zombie, skeleton, spider, creeper...) attacks your people and is fought on sight already; creepers explode, so wall them out.";
     }
 
     @Override public void validate(JsonElement value) {

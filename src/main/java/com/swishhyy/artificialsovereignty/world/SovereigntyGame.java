@@ -1095,9 +1095,7 @@ public final class SovereigntyGame {
         String doing = citizenWork(state, entity.getStringUUID());
         appendEvent(server, id, "damage", (attacker == null ? "Environmental hazard (" + source.getMsgId() + ")" : attacker.getName().getString())
             + " hurt " + entity.getName().getString() + " at " + entity.blockPosition().toShortString() + (doing == null ? "" : " during " + doing)
-            + (attacker instanceof net.minecraft.world.entity.Mob mob && (state.defendAgainst == null
-                || !state.defendAgainst.contains(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath()))
-                ? "; it fought back. List it in defend to attack its kind on sight." : ""));
+            + (attacker instanceof net.minecraft.world.entity.Mob ? "; it fought back. Hostile mobs hunt your people, most at night: keep them behind lit walls." : ""));
         if (attacker != null && inClaim(state, (ServerLevel) entity.level(), entity.blockPosition())) {
             String alarm = com.swishhyy.artificialsovereignty.world.management.EmergencyCoordinator.citizenAttacked(state,
                 attacker.getName().getString(), server.getTickCount(), server.overworld().getGameTime() / 24000L);

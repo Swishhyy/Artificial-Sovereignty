@@ -41,10 +41,12 @@ public final class SelfDefense {
         LivingEntity attacker = body.getLastHurtByMob();
         if (attacker instanceof Mob && !(attacker instanceof Player) && attacker.isAlive()
                 && body.tickCount - body.getLastHurtByMobTimestamp() < RETALIATE_TICKS && body.distanceTo(attacker) <= LEASH) fight = attacker;
+        // Every hostile mob is fought on sight, like a player would; defend adds others (wolves, endermen...).
         var listed = kingdom.defendAgainst;
-        if (fight == null && listed != null && !listed.isEmpty())
+        if (fight == null)
             fight = body.level().getEntitiesOfClass(Mob.class, new AABB(body.blockPosition()).inflate(SIGHT),
-                    mob -> mob.isAlive() && listed.contains(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath()) && body.hasLineOfSight(mob))
+                    mob -> mob.isAlive() && (com.swishhyy.artificialsovereignty.entity.HostileTargets.fightOnSight(mob)
+                        || listed != null && listed.contains(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath())) && body.hasLineOfSight(mob))
                 .stream().min(Comparator.comparingDouble(body::distanceToSqr)).orElse(null);
         if (fight != null) FIGHTS.put(body.getUUID(), fight);
         return fight;
