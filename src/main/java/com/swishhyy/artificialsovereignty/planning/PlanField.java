@@ -58,9 +58,17 @@ public final class PlanField implements DecisionField {
     }
 
     private static String text(JsonElement value, String field) {
-        if (!JsonRead.isString(value) || value.getAsString().isBlank() || value.getAsString().length() > MAX_TEXT)
+        if (!JsonRead.isString(value) || value.getAsString().isBlank())
             throw new IllegalArgumentException(field + " needs text of 1-" + MAX_TEXT + " characters");
-        return value.getAsString().replaceAll("\\p{Cntrl}", " ").strip();
+        return shorten(value.getAsString());
+    }
+
+    /** Wordy models overshoot the limit; a long step is cut at a word boundary rather than costing the decision. */
+    static String shorten(String text) {
+        String clean = text.replaceAll("\\p{Cntrl}", " ").strip();
+        if (clean.length() <= MAX_TEXT) return clean;
+        int cut = clean.lastIndexOf(' ', MAX_TEXT - 1);
+        return clean.substring(0, cut > MAX_TEXT / 2 ? cut : MAX_TEXT - 1).strip() + "\u2026";
     }
 
     /** Applies an order to the kingdom's plan (null when none) and returns the plan to keep. */

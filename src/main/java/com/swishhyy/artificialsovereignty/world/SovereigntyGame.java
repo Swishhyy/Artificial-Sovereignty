@@ -966,7 +966,7 @@ public final class SovereigntyGame {
             // Same throttle as action failures so a misbehaving template cannot flood the King's event log.
             if (!notices.isEmpty() && server.getTickCount() - citizen.lastOutcomeTick >= 200) {
                 citizen.lastOutcomeTick = server.getTickCount();
-                appendEvent(server, settings.id(), "behavior_notice", citizen.uuid + " " + safe(String.join("; ", notices), 300));
+                appendEvent(server, settings.id(), "behavior_notice", who(citizen) + " " + safe(String.join("; ", notices), 300));
             }
             citizen.savedState = citizen.interpreter.resumeToken();
             String stalled = com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.rescueStalled(state, citizen);
@@ -1029,6 +1029,11 @@ public final class SovereigntyGame {
             if (player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) player.sendSystemMessage(alert);
     }
 
+    /** "Aldric (uuid)": the name players see, with the id the King uses to assign jobs. */
+    private static String who(CitizenState citizen) {
+        return com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName) + " (" + citizen.uuid + ")";
+    }
+
     /** Ten minutes: an identical failure from the same citizen within this is not written again. */
     private static final int REPEATED_FAILURE_QUIET_TICKS = 12_000;
 
@@ -1042,7 +1047,7 @@ public final class SovereigntyGame {
         if (failure.equals(citizen.journaledFailure) && server.getTickCount() - citizen.journaledFailureTick < REPEATED_FAILURE_QUIET_TICKS) return;
         citizen.journaledFailure = failure;
         citizen.journaledFailureTick = server.getTickCount();
-        appendEvent(server, settings.id(), "action_failure", citizen.uuid + " failed " + failure);
+        appendEvent(server, settings.id(), "action_failure", who(citizen) + " failed " + failure);
         state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
 
@@ -1773,6 +1778,8 @@ public final class SovereigntyGame {
                     System.currentTimeMillis() - sentAt, prompt.length() + observation.length(),
                     rejection == null ? null : rejection.reason(), correction, System.currentTimeMillis());
                 if (rejection == null || !rejection.beforeMutation()) return;
+                // One bad field: keep the rest without another model call; the King is told which field to resend.
+                if (decisions.salvage(server, settings, state, response.text(), replyTo, sentInbox) != null) return;
                 String followUp = CorrectionPrompt.followUp(observation, rejection.reason(), response.text(), correction);
                 if (followUp != null && dailyBudgetAllows(id, state) && acquireRequestSlot(settings)) {
                     appendEvent(server, id, "decision_correction", "Asked the King once to correct its rejected decision.");

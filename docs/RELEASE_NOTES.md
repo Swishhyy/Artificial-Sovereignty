@@ -1,3 +1,13 @@
+# Artificial Sovereignty 0.1.0.5 — changes since 0.1.0.4
+
+- **One bad field no longer wastes a decision:** when a decision fails validation and dropping a single top-level
+  field (a malformed law, say) makes the rest valid, the rest is applied at once and the King is told which field to
+  send again. Only when no single field explains it is the King asked to correct the whole decision. This saves a
+  model call and keeps the plan, jobs and speech that were fine.
+- **Long plan steps and lessons are shortened** at a word boundary to 140 characters instead of rejecting the decision.
+- **Clearer journal:** job-step failures and notices name the citizen ("Aldric (uuid)") instead of a bare UUID, and
+  `collect_items` says why it failed (nothing dropped nearby, pockets full, special item).
+
 # Artificial Sovereignty 0.1.0.4 — changes since 0.1.0.3
 
 - **Firm ground for beds and torches:** beds and torches are no longer placed on ice, sand or gravel, and torches not

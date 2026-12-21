@@ -129,6 +129,13 @@ A blueprint is a reusable relative block list (max 256 positions), each with an 
 
 The King chooses whether to use, revise or discard any design. The runtime bounds distances, checks resource costs and returns failure instead of inventing materials.
 
+## Rejected decisions
+
+Every field of a decision is checked before anything changes. When a check fails and removing one top-level field (a
+malformed `government`, a job with a bad state) makes the rest valid, the rest is applied straight away and the journal
+notes which field was dropped, so the King can send it again next time. Only when no single field explains the failure
+is the whole decision rejected and the King asked once to correct it.
+
 ## Advanced state machine options
 
 Every field below is optional, so older templates still work. Times are game ticks. The scheduler runs every 20 ticks, or every 60 when the citizen is hungry, so timing is accurate only to that interval.

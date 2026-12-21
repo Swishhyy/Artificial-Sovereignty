@@ -450,13 +450,24 @@ final class WorldActions {
         // Items under their pickup delay (fresh drops, a player's death drops) are waited for, never taken early.
         ItemEntity closest = nearby.stream().filter(e -> !e.hasPickUpDelay())
             .min(java.util.Comparator.comparingDouble(actor::distanceToSqr)).orElse(null);
-        if (closest == null) return nearby.isEmpty() ? Outcome.FAILURE : Outcome.RUNNING;
+        if (closest == null) {
+            if (!nearby.isEmpty()) return Outcome.RUNNING;
+            report.accept("collect_items: no dropped " + (filter == null ? "items" : BuiltInRegistries.ITEM.getKey(filter).getPath())
+                + " within 8 blocks to pick up.");
+            return Outcome.FAILURE;
+        }
         if (actor.distanceToSqr(closest) > 4) return navigate(closest.blockPosition(), 1.5);
         var stack = closest.getItem();
         // Never strip item components from special stacks: only ordinary default stacks are handled.
-        if (!ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem()))) return Outcome.FAILURE;
+        if (!ItemStack.isSameItemSameComponents(stack, new ItemStack(stack.getItem()))) {
+            report.accept("collect_items: leaves the named or enchanted item alone.");
+            return Outcome.FAILURE;
+        }
         int take = Math.min(stack.getCount(), PhysicalInventory.capacity(actor.getInventory(), stack.getItem()));
-        if (take <= 0 || !PhysicalInventory.put(actor.getInventory(), stack.getItem(), take)) return Outcome.FAILURE;
+        if (take <= 0 || !PhysicalInventory.put(actor.getInventory(), stack.getItem(), take)) {
+            report.accept("collect_items: pockets are full; store or drop something first.");
+            return Outcome.FAILURE;
+        }
         stack.shrink(take);
         if (stack.isEmpty()) closest.discard();
         return Outcome.SUCCESS;

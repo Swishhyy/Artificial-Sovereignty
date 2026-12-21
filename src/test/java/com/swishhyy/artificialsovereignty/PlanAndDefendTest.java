@@ -36,6 +36,15 @@ class PlanAndDefendTest {
         assertThrows(IllegalArgumentException.class, () -> order("{\"goal\":\"g\",\"steps\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]}"));
     }
 
+    @Test void wordyStepsAndLessonsAreShortenedNotRejected() {
+        String wordy = "Gather enough iron ore from the caves to the east and smelt it ".repeat(4);
+        var order = PlanField.order(JsonParser.parseString("{\"goal\":\"arm\",\"steps\":[\"" + wordy + "\"]}"));
+        String step = PlanField.apply(null, order, 1).steps.getFirst();
+        assertTrue(step.length() <= PlanField.MAX_TEXT && step.endsWith("\u2026") && step.startsWith("Gather enough iron"), step);
+        String lesson = com.swishhyy.artificialsovereignty.planning.LessonsField.lessons(JsonParser.parseString("[\"" + wordy + "\"]")).getFirst();
+        assertTrue(lesson.length() <= PlanField.MAX_TEXT, lesson);
+    }
+
     @Test void defendListsMobTypesButNeverPlayers() {
         assertEquals(Set.of("zombie", "spider"), DefendField.types(JsonParser.parseString("[\"zombie\",\"minecraft:spider\"]")));
         assertTrue(DefendField.types(JsonParser.parseString("[]")).isEmpty());
