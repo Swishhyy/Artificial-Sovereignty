@@ -238,6 +238,13 @@ class PlayersDiplomacyWave3Test {
         assertFalse(KnownKingdoms.offers("a", self, all).contains("b="));
     }
 
+    @Test void decreesNameKingdomsByWholeId() {
+        var ids = List.of("king_1", "king_2", "king_3", "king_10");
+        assertEquals(List.of("king_3"), KnownKingdoms.namedIn("king_2", "You are king_2. Conquer king_3's realm.", ids));
+        assertEquals(List.of("king_10"), KnownKingdoms.namedIn("king_2", "Raid king_10.", ids));
+        assertEquals(List.of(), KnownKingdoms.namedIn("king_2", "Grow more wheat.", ids));
+    }
+
     @Test void playerViewShowsOnlyTheViewersOwnRecords() {
         KingdomState state = new KingdomState();
         state.government.name = "Northmark";

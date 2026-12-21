@@ -1827,9 +1827,18 @@ public final class SovereigntyGame {
             + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()),
                 providers.settings().maxObservationSectionCharacters())
             // Decrees come from administrators and may be long (decree files); other triggers stay short.
-            + "; trigger: " + safe(reason, reason.startsWith("DECREE: ") ? com.swishhyy.artificialsovereignty.config.DecreeFiles.MAX_CHARS + 8 : 500);
+            + "; trigger: " + safe(reason, reason.startsWith("DECREE: ") ? com.swishhyy.artificialsovereignty.config.DecreeFiles.MAX_TRIGGER_CHARS : 500);
         send(server, settings, state, prompt, observation, replyTo, sentInbox, false);
         return true;
+    }
+
+    /** A decree that names other kingdoms tells the King they exist; where they are is still for scouts to find. */
+    void introduceNamedKingdoms(MinecraftServer server, String id, String decree) {
+        KingdomState state = kingdoms.get(id);
+        if (state == null) return;
+        for (String other : com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.namedIn(id, decree, kingdoms.keySet()))
+            state.relations().foreign().contact(other, server.overworld().getGameTime() / 24000L);
+        dirty.mark(id);
     }
 
     /** Queues a player's words for when the King is free. */

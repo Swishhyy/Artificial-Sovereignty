@@ -1,3 +1,10 @@
+# Artificial Sovereignty 0.1.1.2 — changes since 0.1.1.1
+
+- **Decrees about kingdoms the King has not met:** a decree that names another kingdom by its id now tells the King that
+  kingdom exists (its location still has to be scouted), and every decree says to turn a long order into plan steps
+  instead of refusing because it cannot be finished yet.
+- **King speech is no longer cut at 200 characters:** chat and the journal keep the full 500 a King may say.
+
 # Artificial Sovereignty 0.1.1.1 — changes since 0.1.1.0
 
 - **Responsive mob self-defence & unarmed punching:** active fights now step every 5 ticks (instead of waiting for routine
