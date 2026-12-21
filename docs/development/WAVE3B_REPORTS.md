@@ -32,7 +32,7 @@ I branched feature/w3b-client-admin from 02d6bae and made 4 commits. `gradlew bu
 
 **Docs:** ADMIN_GUIDE (console, a new Chat section, request pacing, field-editor rules, limits), PLAYER_GUIDE (chat format) and TESTING (the shared smoke helpers, marked as syntax-checked only).
 
-**Main files touched** (all under `C:\Users\dylan\OneDrive\Documents\GitHub\Artificial Sovereignty\.claude\worktrees\wf_923d6f93-a4c-5`):
+**Main files touched** (all under `<worktree>/`):
 - New: `src/main/java/com/swishhyy/artificialsovereignty/chat/{MessageTone,ChatText,RepeatGate}.java`, `src/main/java/com/swishhyy/artificialsovereignty/world/chat/KingdomChat.java`, `scripts/smoke-lib.sh`, `scripts/smoke_common.py`, `src/test/java/com/swishhyy/artificialsovereignty/KingdomChatTextTest.java`
 - Changed: `DecisionExecutor`, `SovereigntyGame`, `PlayersHandler`, `EventImportance`, `AdminView`, `AdminRequestLimiter`, `AdminPanelState`, `ArtificialSovereigntyClient`, `FieldEditorScreen`, `RowList`, `SovereigntyScreen`, `CitizenAppearance`, `AppearanceBook`, `AdminPanelTest`, build.gradle, fabric.mod.json, the 3 smoke scripts, `live-model-session.py`, and the docs above.
 

@@ -26,7 +26,7 @@ public final class DecreeFiles {
         if (!name.matches("[A-Za-z0-9_-]{1,32}"))
             throw new IllegalArgumentException("Decree file names are 1-32 letters, digits, '_' or '-', for example file:war");
         Path file = configDirectory.resolve(FOLDER).resolve(name + ".txt");
-        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("No decree file " + file.toAbsolutePath());
+        if (!Files.isRegularFile(file)) throw new IllegalArgumentException("No decree file " + FOLDER + "/" + name + ".txt");
         String text = Files.readString(file, StandardCharsets.UTF_8).replaceAll("\\s+", " ").strip();
         if (text.isEmpty()) throw new IllegalArgumentException("Decree file " + file.getFileName() + " is empty");
         if (text.length() > MAX_CHARS)
