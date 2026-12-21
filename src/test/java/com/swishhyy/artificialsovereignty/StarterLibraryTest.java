@@ -61,4 +61,35 @@ class StarterLibraryTest {
         assertTrue(StarterLibrary.active().jobs().containsKey("woodcutter"), "missing shipped files are copied");
         assertTrue(Files.exists(config.resolve("library/buildings/small_house.json")));
     }
+
+    @Test
+    void everyShippedNightStateExitsAtDawn() {
+        StarterLibrary library = StarterLibrary.load(SHIPPED);
+        for (var entry : library.jobs().entrySet()) {
+            var night = entry.getValue().machine().states().get("night");
+            if (night == null) continue;
+            assertNotEquals("night", night.onSuccess(), entry.getKey() + " night.onSuccess loops forever");
+            assertNotEquals("night", night.onFailure(), entry.getKey() + " night.onFailure loops forever");
+        }
+        // Simulate settle_in crossing night and returning to work at dawn.
+        var interpreter = new com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter(library.jobs().get("settle_in").machine());
+        boolean[] isNight = {true};
+        com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.ActionAdapter adapter = new com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.ActionAdapter() {
+            @Override public com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome perform(String primitive, java.util.Map<String, String> arguments) {
+                return "sleep".equals(primitive) ? com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome.FAILURE
+                    : com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome.RUNNING;
+            }
+            @Override public boolean check(java.util.Map<String, String> condition) {
+                return "time".equals(condition.get("condition")) && isNight[0];
+            }
+        };
+        interpreter.tick(adapter, 8, 100, null);
+        // At night, the interrupt puts the body into night and keeps it there while night lasts.
+        interpreter.tick(adapter, 8, 200, null);
+        assertEquals("night", interpreter.currentState());
+        // Dawn arrives: after cooldown expires, sleep fails (daytime) and the body returns to felling trees.
+        isNight[0] = false;
+        interpreter.tick(adapter, 8, 1400, null);
+        assertEquals("fell", interpreter.currentState());
+    }
 }

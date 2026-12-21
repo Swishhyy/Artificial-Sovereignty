@@ -42,6 +42,25 @@ public final class Pantry {
         return total;
     }
 
+    /** Total bread-equivalent food units in loaded non-treasury storages of this dimension. */
+    public static int foodUnits(ServerLevel level, KingdomState kingdom) {
+        int total = 0;
+        for (var entry : sources(level, kingdom)) {
+            Container container = entry.container();
+            for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                var stack = container.getItem(slot);
+                if (stack.isEmpty()) continue;
+                if (stack.is(Items.BREAD)) total += stack.getCount();
+                else {
+                    Integer value = com.swishhyy.artificialsovereignty.farming.VanillaFoods.VALUES.get(
+                        BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+                    if (value != null) total += value * stack.getCount();
+                }
+            }
+        }
+        return total;
+    }
+
     private record Source(String name, Container container) {}
 
     private static List<Source> sources(ServerLevel level, KingdomState kingdom) {

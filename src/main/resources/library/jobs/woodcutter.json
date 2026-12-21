@@ -39,8 +39,8 @@
     "night": {
       "action": "sleep",
       "arguments": {},
-      "onSuccess": "night",
-      "onFailure": "night",
+      "onSuccess": "fell",
+      "onFailure": "fell",
       "cooldownTicks": 1200
     },
     "seek": {

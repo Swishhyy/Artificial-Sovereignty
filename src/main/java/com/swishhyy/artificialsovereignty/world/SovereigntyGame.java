@@ -134,15 +134,14 @@ public final class SovereigntyGame {
         String id = active.managed.get(villager.getUUID());
         if (id == null) return false;
         KingdomState state = active.kingdoms.get(id);
-        return state != null && !state.collapsed && active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
+        return state != null && !state.collapsed && active.enabledKings.contains(id);
     }
 
     /** Another enabled, standing kingdom by ID for logistics and trade primitives; null if absent, disabled or collapsed. */
     public static KingdomState standingKingdom(String id) {
         if (active == null || id == null) return null;
         KingdomState state = active.kingdoms.get(id);
-        boolean enabled = active.config.kings().stream().anyMatch(k -> k.enabled() && k.id().equals(id));
-        return state == null || state.collapsed || !enabled ? null : state;
+        return state == null || state.collapsed || !active.enabledKings.contains(id) ? null : state;
     }
 
     /** That kingdom's King entity if it is loaded; never evidence of death when null. */
@@ -230,6 +229,8 @@ public final class SovereigntyGame {
     private final DecisionExecutor decisions = new DecisionExecutor(this);
     private final Path configDirectory;
     private ModConfiguration config;
+    private java.util.Set<String> enabledKings = java.util.Set.of();
+    private final Map<String, ScheduledWorker> workerScratch = new LinkedHashMap<>();
     private SuccessionSettings successionSettings;
     private Map<String, KingdomState> kingdoms = new HashMap<>();
     private Path stateFile;
@@ -271,6 +272,7 @@ public final class SovereigntyGame {
     private SovereigntyGame(Path configDirectory, ModConfiguration config, PerformanceSettings performanceSettings) {
         this.configDirectory = configDirectory;
         this.config = config;
+        refreshEnabledKings();
         this.performance = new PerformanceMonitor(performanceSettings);
         this.successionSettings = SuccessionSettings.load(configDirectory);
         com.swishhyy.artificialsovereignty.military.WarfareSettings.activate(com.swishhyy.artificialsovereignty.military.WarfareSettings.load(configDirectory));
@@ -341,6 +343,9 @@ public final class SovereigntyGame {
             game.founding.clear();
             com.swishhyy.artificialsovereignty.world.survival.HurtMemory.clear();
             com.swishhyy.artificialsovereignty.world.survival.SurvivalReflex.clear();
+            com.swishhyy.artificialsovereignty.world.military.SelfDefense.clear();
+            com.swishhyy.artificialsovereignty.world.navigation.CitizenMotion.clear();
+            game.workerScratch.clear();
             game.appearance.clear();
             game.adminRequests.clear();
             game.stateFile = null;
@@ -450,6 +455,7 @@ public final class SovereigntyGame {
         var survivalSettings = com.swishhyy.artificialsovereignty.world.survival.SurvivalSettings.load(configDirectory);
         var extras = ConfigurationLayers.loadExtras(configDirectory, succession, playerSettings);
         config = ModConfiguration.load(configDirectory);
+        refreshEnabledKings();
         successionSettings = succession;
         com.swishhyy.artificialsovereignty.military.WarfareSettings.activate(warfare);
         performance.apply(performanceSettings);
@@ -477,7 +483,14 @@ public final class SovereigntyGame {
     void updateConfiguration(ModConfiguration updated) throws IOException {
         updated.save(configDirectory);
         config = updated;
+        refreshEnabledKings();
         invalidatePendingDecisions();
+    }
+
+    private void refreshEnabledKings() {
+        var ids = new java.util.HashSet<String>();
+        for (var king : config.kings()) if (king.enabled()) ids.add(king.id());
+        enabledKings = java.util.Set.copyOf(ids);
     }
 
     /**
@@ -864,19 +877,20 @@ public final class SovereigntyGame {
 
     /** Steps the workers that are due this tick, within the per-tick budget. Returns how many loaded workers were stepped. */
     private int tickWorkers(MinecraftServer server) {
-        Map<String, ScheduledWorker> candidates = new LinkedHashMap<>();
+        workerScratch.clear();
         for (var settings : config.kings()) {
             if (!settings.enabled()) continue;
             KingdomState state = kingdoms.get(settings.id());
             if (!stepsWorkers(state)) continue;
-            for (CitizenState worker : state.workers) candidates.put(worker.uuid, new ScheduledWorker(settings, state, worker));
+            for (CitizenState worker : state.workers) workerScratch.put(worker.uuid, new ScheduledWorker(settings, state, worker));
         }
+        if (workerScratch.isEmpty()) return 0;
         long now = server.getTickCount();
         var settings = performance.settings();
         var work = com.swishhyy.artificialsovereignty.performance.WorkBudget.CITIZEN_WORK;
         work.beginTick();
-        List<String> due = performance.scheduler().due(candidates.keySet(), now, settings.citizenUpdatesPerTick(), settings.nearIntervalTicks(),
-            uuid -> idle(candidates.get(uuid).worker()));
+        List<String> due = performance.scheduler().due(workerScratch.keySet(), now, settings.citizenUpdatesPerTick(), settings.nearIntervalTicks(),
+            uuid -> idle(workerScratch.get(uuid).worker()));
         int stepped = 0;
         for (int index = 0; index < due.size(); index++) {
             if (work.exhausted(settings) != null) {
@@ -885,7 +899,7 @@ public final class SovereigntyGame {
                 break;
             }
             String uuid = due.get(index);
-            ScheduledWorker scheduled = candidates.get(uuid);
+            ScheduledWorker scheduled = workerScratch.get(uuid);
             // An earlier step this tick may have killed a citizen or ended the reign.
             if (!stepsWorkers(scheduled.state()) || !scheduled.state().workers.contains(scheduled.worker())) continue;
             SimulationTier[] tier = new SimulationTier[1];
@@ -947,7 +961,7 @@ public final class SovereigntyGame {
         }
         if (com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.engage(state, citizen, server.getTickCount())) dirty.mark(settings.id());
         if (citizen.template == null || citizen.completed) return;
-        dirty.mark(settings.id());
+        String previousState = citizen.savedState;
         BehaviorMachine machine = state.templates.get(citizen.template);
         if (machine == null) {
             appendEvent(server, settings.id(), "behavior_unassigned", citizen.uuid + " idles: template " + citizen.template + " no longer exists");
@@ -1031,8 +1045,10 @@ public final class SovereigntyGame {
                 appendEvent(server, settings.id(), "behavior_notice", who(citizen) + " " + safe(String.join("; ", notices), 300));
             }
             citizen.savedState = citizen.interpreter.resumeToken();
+            if (!Objects.equals(previousState, citizen.savedState)) dirty.mark(settings.id());
             String stalled = com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.rescueStalled(state, citizen);
             if (stalled != null) {
+                dirty.mark(settings.id());
                 appendEvent(server, settings.id(), "job_stalled", com.swishhyy.artificialsovereignty.identity.PersonalNames.of(citizen.uuid, citizen.givenName)
                     + " (" + citizen.uuid + ")'s job " + stalled + " failed " + com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.STALLED_FAILURES
                     + " steps with no real work done between them (waiting does not count; last: " + citizen.lastFailure + "). It runs "
@@ -1046,6 +1062,7 @@ public final class SovereigntyGame {
                 boolean subroutine = com.swishhyy.artificialsovereignty.world.behavior.CallStack.returnToCaller(citizen, citizen.interpreter.endedInSuccess());
                 if (subroutine && reason == null) return;
                 citizen.completed = !subroutine;
+                dirty.mark(settings.id());
                 appendEvent(server, settings.id(), reason == null ? "behavior_finished" : "behavior_stopped",
                     citizen.uuid + (reason == null ? " finished " + ended : " " + ended + ": " + safe(reason, 200)));
                 state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
@@ -1143,7 +1160,7 @@ public final class SovereigntyGame {
         String id = managed.get(entity.getUUID());
         if (id == null) return;
         var state = kingdoms.get(id);
-        if (state == null || state.collapsed || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(id))) return;
+        if (state == null || state.collapsed || !enabledKings.contains(id)) return;
         com.swishhyy.artificialsovereignty.world.survival.SurvivalRecorder.hurt(state, entity, source, server.getTickCount(),
             server.overworld().getGameTime() / 24000L);
         dirty.mark(id);
@@ -1178,7 +1195,7 @@ public final class SovereigntyGame {
         for (var entry : kingdoms.entrySet()) {
             var state = entry.getValue();
             if (state.collapsed || !inClaim(state, level, pos)
-                || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(entry.getKey()))) continue;
+                || !enabledKings.contains(entry.getKey())) continue;
             ServerPlayer actor = level.getServer().getPlayerList().getPlayerByName(player);
             if (actor == null || actor.isSpectator()) continue;
             Visit visit = visits.computeIfAbsent(entry.getKey() + ":" + actor.getUUID(), ignored -> new Visit());
@@ -1270,6 +1287,8 @@ public final class SovereigntyGame {
                 successor.setCustomNameVisible(true);
                 state.contracts = null; // Contracts were the previous sovereign's promises.
                 king.bedDimension = dimension((ServerLevel) successor.level());
+                state.kingSeen = seen(successor);
+                keepAt(server, state.kingSeen, com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.active().bodyChunks());
                 state.nextReviewTick = server.getTickCount() + 20;
                 appendEvent(server, settings.id(), "succession", "New independent sovereign #" + state.generation + " chosen by "
                     + mode.id() + (choice.fallback() ? " (the preferred successor stayed unloaded)" : "") + "; devise your own ideals.");
@@ -1602,7 +1621,7 @@ public final class SovereigntyGame {
                 String destination = args.get("king");
                 KingdomState other = kingdoms.get(destination);
                 if (other == null || other == state || other.collapsed
-                    || config.kings().stream().noneMatch(k -> k.enabled() && k.id().equals(destination))
+                    || !enabledKings.contains(destination)
                     || other.government.hostileTo("king:" + settings.id())
                     || com.swishhyy.artificialsovereignty.world.logistics.TradeLog.sanctioned(state, settings.id(), other, destination))
                     yield BehaviorInterpreter.Outcome.FAILURE;

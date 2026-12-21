@@ -27,6 +27,7 @@ public final class SelfDefense {
 
     // shortcut: process-wide and unsaved, like HurtMemory; a restart only drops a fight in progress.
     private static final Map<UUID, LivingEntity> FIGHTS = new HashMap<>();
+    private static final Map<UUID, Integer> LAST_SCAN = new HashMap<>();
 
     private SelfDefense() {}
 
@@ -37,7 +38,10 @@ public final class SelfDefense {
             FIGHTS.remove(body.getUUID());
             fight = null;
         }
-        if (fight != null || body.tickCount % SCAN_TICKS != 0) return fight;
+        if (fight != null) return fight;
+        Integer lastScan = LAST_SCAN.get(body.getUUID());
+        if (lastScan != null && body.tickCount >= lastScan && body.tickCount - lastScan < SCAN_TICKS) return null;
+        LAST_SCAN.put(body.getUUID(), body.tickCount);
         LivingEntity attacker = body.getLastHurtByMob();
         if (attacker instanceof Mob && !(attacker instanceof Player) && attacker.isAlive()
                 && body.tickCount - body.getLastHurtByMobTimestamp() < RETALIATE_TICKS && body.distanceTo(attacker) <= LEASH) fight = attacker;
@@ -63,5 +67,11 @@ public final class SelfDefense {
 
     public static void forget(UUID member) {
         FIGHTS.remove(member);
+        LAST_SCAN.remove(member);
+    }
+
+    public static void clear() {
+        FIGHTS.clear();
+        LAST_SCAN.clear();
     }
 }

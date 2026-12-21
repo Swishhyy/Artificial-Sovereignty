@@ -117,6 +117,8 @@ public final class KingFounding {
         state.kingDimension = dimension(level);
         // Recorded now: a King whose chunk unloads before the next refresh must still be found and reloaded.
         state.kingSeen = new com.swishhyy.artificialsovereignty.world.loading.LastSeen(dimension(level), pos.getX(), pos.getZ());
+        com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(level, pos.getX(), pos.getZ(),
+            com.swishhyy.artificialsovereignty.world.loading.LoadingSettings.active().bodyChunks());
         // Code that reads the center without checking the claim sees the spawn point, as before scouting existed.
         state.centerX = x;
         state.centerZ = z;

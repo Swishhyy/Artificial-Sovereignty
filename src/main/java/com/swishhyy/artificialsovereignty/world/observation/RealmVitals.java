@@ -31,7 +31,7 @@ public final class RealmVitals {
 
     /** Raw counts gathered from the world; {@code loaded} includes the King. */
     public record Counts(int citizens, int loaded, float healthFraction, float averageArmour, int armed,
-                         int housed, int foodUnits, int dailyNeed, int hurt, int deaths) {}
+                         int housed, int foodUnits, int dailyNeed, int hurt, int deaths, int hungry) {}
 
     private record Stat(String name, int score, String detail, String advice) {}
 
@@ -48,7 +48,7 @@ public final class RealmVitals {
             loaded++;
             health += member.getHealth() / Math.max(1f, member.getMaxHealth());
             armourTotal += member.getArmorValue();
-            boolean weapon = isWeapon(member.getMainHandItem());
+            boolean weapon = isWeapon(member.getMainHandItem()) || isWeapon(member.getOffhandItem());
             var inventory = member.getInventory();
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
                 ItemStack stack = inventory.getItem(slot);
@@ -58,12 +58,20 @@ public final class RealmVitals {
             }
             if (weapon) armed++;
         }
+        if (context.king() != null && context.king().level() instanceof net.minecraft.server.level.ServerLevel level) {
+            foodUnits += com.swishhyy.artificialsovereignty.world.logistics.Pantry.foodUnits(level, context.kingdom());
+        } else if (context.kingdom().claimEstablished) {
+            var level = com.swishhyy.artificialsovereignty.world.construction.Sites.level(context.server(), context.kingdom().kingDimension);
+            if (level != null) foodUnits += com.swishhyy.artificialsovereignty.world.logistics.Pantry.foodUnits(level, context.kingdom());
+        }
         int housed = (int) context.kingdom().workers.stream().filter(worker -> worker.bed != null).count();
+        int hungry = (context.kingdom().kingBehavior != null && context.kingdom().kingBehavior.hungerDays > 0 ? 1 : 0)
+            + (int) context.kingdom().workers.stream().filter(worker -> worker.hungerDays > 0).count();
         int population = context.kingdom().workers.size() + 1;
         int need = PopulationEconomy.dailyBreadRequired(population, context.config().rules().dailyUpkeepBread());
         int[] harm = harm(context.kingdom().survival, context.day());
         return render(new Counts(context.kingdom().workers.size(), loaded, loaded == 0 ? 0 : health / loaded,
-            loaded == 0 ? 0 : (float) armourTotal / loaded, armed, housed, foodUnits, need, harm[0], harm[1]));
+            loaded == 0 ? 0 : (float) armourTotal / loaded, armed, housed, foodUnits, need, harm[0], harm[1], hungry));
     }
 
     /** The scorecard text; the lowest score is named so a plan can target it. */
@@ -71,8 +79,11 @@ public final class RealmVitals {
         List<Stat> stats = new ArrayList<>();
         int foodScore = counts.dailyNeed() <= 0 ? 100
             : Math.min(100, counts.foodUnits() * 100 / (counts.dailyNeed() * FULL_FOOD_DAYS));
-        stats.add(new Stat("food", foodScore,
-            counts.dailyNeed() <= 0 ? "no upkeep" : counts.foodUnits() / counts.dailyNeed() + " days carried",
+        if (counts.hungry() > 0) foodScore = Math.min(foodScore, Math.max(0, 40 - 15 * counts.hungry()));
+        String foodDetail = counts.dailyNeed() <= 0 ? "no upkeep"
+            : counts.foodUnits() / counts.dailyNeed() + " days stocked";
+        if (counts.hungry() > 0) foodDetail += ", " + counts.hungry() + " hungry";
+        stats.add(new Stat("food", foodScore, foodDetail,
             "farm wheat and bake bread, breed and cook animals, fish"));
         if (counts.loaded() > 0) {
             stats.add(new Stat("health", Math.round(counts.healthFraction() * 100), "average of loaded members",
@@ -81,7 +92,7 @@ public final class RealmVitals {
                 String.format("average %.1f of %d points", counts.averageArmour(), FULL_ARMOUR),
                 "craft and equip leather, then iron armour"));
             stats.add(new Stat("weapons", counts.armed() * 100 / counts.loaded(),
-                counts.armed() + " of " + counts.loaded() + " carry a sword or axe", "craft stone, then iron swords and axes"));
+                counts.armed() + " of " + counts.loaded() + " carry a weapon", "craft stone, then iron swords, axes or bows"));
         }
         if (counts.citizens() > 0)
             stats.add(new Stat("shelter", counts.housed() * 100 / counts.citizens(),
@@ -103,7 +114,8 @@ public final class RealmVitals {
     }
 
     private static boolean isWeapon(ItemStack stack) {
-        return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.SPEARS);
+        return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.SPEARS)
+            || stack.is(Items.BOW) || stack.is(Items.CROSSBOW) || stack.is(Items.MACE) || stack.is(Items.TRIDENT);
     }
 
     private static int foodValue(ItemStack stack) {

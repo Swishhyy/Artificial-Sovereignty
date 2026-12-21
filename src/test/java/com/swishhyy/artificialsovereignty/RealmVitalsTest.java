@@ -30,4 +30,15 @@ class RealmVitalsTest {
         assertTrue(!text.contains("armour") && !text.contains("weapons"), text);
         assertTrue(text.contains("Only loaded members counted"), text);
     }
+
+    @Test void hungryMembersDragFoodScoreDown() {
+        String text = RealmVitalsAccess.render(2, 3, 1f, 15f, 3, 2, 100, 3, 0, 0, 2);
+        assertTrue(text.contains("2 hungry"), text);
+        assertTrue(text.contains("Weakest: food"), text);
+    }
+
+    @Test void realmVitalsSurvivesTightObservationBudget() {
+        assertTrue(com.swishhyy.artificialsovereignty.world.observation.ObservationPriority.of("realm vitals")
+            == com.swishhyy.artificialsovereignty.world.observation.ObservationBudget.Priority.ESSENTIAL);
+    }
 }

@@ -40,8 +40,8 @@
     "night": {
       "action": "sleep",
       "arguments": {},
-      "onSuccess": "night",
-      "onFailure": "night",
+      "onSuccess": "breed",
+      "onFailure": "breed",
       "cooldownTicks": 1200
     }
   },

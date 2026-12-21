@@ -679,6 +679,12 @@ final class WorldActions {
     }
 
     private Outcome sleep() {
+        if (!actor.isSleeping()
+            && !com.swishhyy.artificialsovereignty.behavior.ConditionCatalog.withinDayWindow(12541, 23460, level.getOverworldClockTime())
+            && !level.isThundering()) {
+            report.accept("sleep: it is daytime.");
+            return Outcome.FAILURE;
+        }
         if (citizen.bed == null) {
             report.accept("sleep: no bed is assigned to this citizen.");
             return Outcome.FAILURE;

@@ -6,6 +6,6 @@
   "states": {
     "watch": {"action": "guard", "arguments": {"radius": "8", "watch": "60"}, "onSuccess": "watch", "onFailure": "rest"},
     "rest": {"action": "wait", "arguments": {"ticks": "100"}, "onSuccess": "watch", "onFailure": "watch"},
-    "night": {"action": "sleep", "arguments": {}, "onSuccess": "night", "onFailure": "watch", "cooldownTicks": 1200}
+    "night": {"action": "sleep", "arguments": {}, "onSuccess": "watch", "onFailure": "watch", "cooldownTicks": 1200}
   }
 }

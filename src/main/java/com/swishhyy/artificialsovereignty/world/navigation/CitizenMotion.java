@@ -87,4 +87,8 @@ public final class CitizenMotion {
         Body body = BODIES.get(villager.getUUID());
         return body != null && Passage.openGateToward(level, villager, goal, body.mayEdit, body.opened);
     }
+
+    public static void clear() {
+        BODIES.clear();
+    }
 }

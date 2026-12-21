@@ -12,7 +12,7 @@ public final class ObservationPriority {
     private static final Map<String, Priority> PRIORITIES = new HashMap<>();
 
     static {
-        set(Priority.ESSENTIAL, "your last rejected decision", "your plan", "jobs", "threats", "alarm", "injured", "food");
+        set(Priority.ESSENTIAL, "realm vitals", "your last rejected decision", "your plan", "jobs", "threats", "alarm", "injured", "food");
         set(Priority.HIGH, "lessons learned", "defend on sight", "tasks and departments", "housing", "citizen condition", "storage", "construction", "military",
             "relevant knowledge", "recalled events", "foreign affairs", "civic affairs", "player petitions and agreements", "justice", "treaties");
         set(Priority.LOW, "known facts", "ender eye bearings", "citizen names", "portals", "reconnaissance",
