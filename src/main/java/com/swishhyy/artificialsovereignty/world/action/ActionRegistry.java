@@ -77,6 +77,7 @@ public final class ActionRegistry {
         register("demolish_project", new com.swishhyy.artificialsovereignty.world.construction.DemolishProjectAction());
         register("operate", new com.swishhyy.artificialsovereignty.world.construction.OperateAction());
         register("haul", new com.swishhyy.artificialsovereignty.world.logistics.HaulAction());
+        register("fetch", new com.swishhyy.artificialsovereignty.world.logistics.FetchAction());
         register("store", new com.swishhyy.artificialsovereignty.world.logistics.StoreAction());
         register("hunt_player", new com.swishhyy.artificialsovereignty.world.retaliation.HuntPlayerAction());
         register("harm_pet", new com.swishhyy.artificialsovereignty.world.retaliation.HarmPetAction());

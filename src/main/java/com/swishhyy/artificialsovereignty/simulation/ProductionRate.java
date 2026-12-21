@@ -19,7 +19,7 @@ public final class ProductionRate {
     public static final Set<String> PRODUCING = Set.of("harvest", "harvest_plant", "shear", "milk",
         "furnace", "craft", "stonecut", "smith");
     /** Primitives that only move existing goods (including into or out of equipment slots); neither their gains nor their losses are production. */
-    public static final Set<String> TRANSFERS = Set.of("transfer_items", "haul", "store", "inventory_storage", "collect_items",
+    public static final Set<String> TRANSFERS = Set.of("transfer_items", "haul", "store", "fetch", "inventory_storage", "collect_items",
         "equip", "unequip", "equip_armor", "unequip_armor", "select_tool");
     static final int MAX_ITEMS = 32;
     static final int MAX_SOURCES = 16;

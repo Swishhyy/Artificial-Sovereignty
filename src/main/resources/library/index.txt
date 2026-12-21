@@ -3,6 +3,7 @@ buildings/farm_plot.json
 buildings/small_house.json
 buildings/storage_shed.json
 buildings/wall_section.json
+jobs/crafter.json
 jobs/farmer.json
 jobs/field_maker.json
 jobs/fisher.json
@@ -15,6 +16,7 @@ jobs/hunter.json
 jobs/miner.json
 jobs/rancher.json
 jobs/scout.json
+jobs/seed_gatherer.json
 jobs/settle_in.json
 jobs/shepherd.json
 jobs/woodcutter.json

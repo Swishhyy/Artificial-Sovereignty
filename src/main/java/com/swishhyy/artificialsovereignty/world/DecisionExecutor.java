@@ -260,14 +260,21 @@ final class DecisionExecutor {
 
     private void applyAssignments(MinecraftServer server, ModConfiguration.King settings, KingdomState state, JsonObject response) {
         java.util.function.BiConsumer<String, String> events = (category, text) -> game.appendEvent(server, settings.id(), category, text);
+        Runnable handOver = () -> {}; // after the citizens' own assignments, which would otherwise replace it
         if (response.has("kingBehavior")) {
             String template = response.get("kingBehavior").getAsString();
             if (!com.swishhyy.artificialsovereignty.world.library.LibraryJobs.ensure(state, template, events)) skipped(server, settings, "kingBehavior", template);
             else {
                 String labour = state.workers.isEmpty() || game.configuration().rules().kingMayLabour() ? null : com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.labour(state.templates.get(template));
                 if (labour == null) state.kingBehavior.assign(template);
-                else game.appendEvent(server, settings.id(), "assignment_skipped", "kingBehavior: " + safe(template, 64) + " uses " + labour
-                    + ", which is labour; a King with citizens assigns labour to them and keeps court (hold_court) or leads, guards, scouts and trades.");
+                else handOver = () -> {
+                    CitizenState hand = com.swishhyy.artificialsovereignty.world.behavior.StarterRoutine.handFor(state, template);
+                    if (template.equals(hand.template) && !hand.completed) return;
+                    hand.assign(template);
+                    game.appendEvent(server, settings.id(), "decision_note", "kingBehavior: " + safe(template, 64) + " uses " + labour
+                        + ", which is labour, so your citizen " + com.swishhyy.artificialsovereignty.identity.PersonalNames.of(hand.uuid, hand.givenName)
+                        + " does it while you keep court. Name citizens in assignments to choose who.");
+                };
             }
         } else if (state.workers.isEmpty() && response.has("behavior") && !response.has("assignments") && !response.has("assign")
             && (state.kingBehavior.template == null || state.kingBehavior.completed)) {
@@ -298,6 +305,7 @@ final class DecisionExecutor {
             if (!named.isEmpty()) game.appendEvent(server, settings.id(), "decision_note", "assignments skipped " + named
                 + ": no citizen has that UUID or name (use all for every citizen, kingBehavior for yourself)");
         }
+        handOver.run();
         if (response.has("titles") && response.get("titles").isJsonObject()) {
             var titles = response.getAsJsonObject("titles");
             for (var citizen : state.workers) if (keyFor(titles, citizen) != null)

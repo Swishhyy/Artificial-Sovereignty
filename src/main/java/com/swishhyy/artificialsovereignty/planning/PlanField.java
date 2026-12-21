@@ -42,10 +42,11 @@ public final class PlanField implements DecisionField {
         String goal = plan.has("goal") ? text(plan.get("goal"), "plan.goal") : null;
         List<String> steps = null;
         if (plan.has("steps")) {
-            if (!plan.get("steps").isJsonArray() || plan.getAsJsonArray("steps").isEmpty() || plan.getAsJsonArray("steps").size() > MAX_STEPS)
+            if (!plan.get("steps").isJsonArray() || plan.getAsJsonArray("steps").isEmpty())
                 throw new IllegalArgumentException("plan.steps must be a list of 1-" + MAX_STEPS + " short texts");
+            // Later steps than fit are dropped: the King plans again long before it reaches them.
             steps = new ArrayList<>();
-            for (JsonElement step : plan.getAsJsonArray("steps")) steps.add(text(step, "plan.steps"));
+            for (JsonElement step : plan.getAsJsonArray("steps")) if (steps.size() < MAX_STEPS) steps.add(text(step, "plan.steps"));
         }
         if (steps != null && goal == null) throw new IllegalArgumentException("plan.steps needs a goal with it");
         List<Integer> done = new ArrayList<>();

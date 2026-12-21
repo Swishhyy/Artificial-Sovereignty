@@ -1,0 +1,15 @@
+{
+  "summary": "Breaks short grass for wheat seeds, the way to a first field, and stores what it finds.",
+  "id": "seed_gatherer",
+  "initialState": "find",
+  "parameters": { "storage": "stores" },
+  "interrupts": [{ "when": { "condition": "time", "from": "12600", "to": "23400" }, "to": "night" }],
+  "states": {
+    "find": { "action": "find_block", "arguments": { "block": "short_grass", "radius": "16" }, "onSuccess": "go", "onFailure": "store" },
+    "go": { "action": "move_to", "arguments": { "target": "block" }, "onSuccess": "cut", "onFailure": "store" },
+    "cut": { "action": "mine_block", "arguments": {}, "onSuccess": "find", "onFailure": "store" },
+    "store": { "action": "store", "arguments": { "storage": "${storage}", "keep": "bread" }, "onSuccess": "rest", "onFailure": "rest" },
+    "rest": { "action": "wait", "arguments": { "ticks": "600" }, "onSuccess": "find", "onFailure": "find" },
+    "night": { "action": "sleep", "arguments": {}, "onSuccess": "find", "onFailure": "find", "cooldownTicks": 1200 }
+  }
+}

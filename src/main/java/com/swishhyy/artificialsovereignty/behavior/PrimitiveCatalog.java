@@ -30,7 +30,8 @@ public final class PrimitiveCatalog {
         add("collect_items", "optional item ID, picks up nearby dropped items physically.");
         add("place_block", "item ID and remembered block or x,y,z; requires physical block item and valid placement.\n"
             + "  Doors and beds use two blocks. place_block supports facing north/south/east/west.");
-        add("craft", "item ID from the basic craft list in the prompt (primitive:craft gives their inputs); consumes physical materials; 3x3 recipes (bread, beds, chests, tools) need a placed crafting_table, walked to within 16 blocks.\n"
+        add("craft", "item ID from the basic craft list in the prompt (primitive:craft gives their inputs); consumes physical materials; 3x3 recipes (bread, beds, chests, tools) need a crafting_table: walks to one within 16 blocks, else places a carried or newly made one.\n"
+            + "  Any wood's planks work; planks and sticks are made from carried logs. Optional storage=<name> fetches missing materials there first.\n"
             + "  Advanced recipes: grid as comma-separated item IDs row-major, \"-\" for empty, size=2 or 3,\n"
             + "  with optional expected item ID. Uses the actual Minecraft recipe registry, including mods.\n"
             + "  Example 2x2: oak_planks,oak_planks,oak_planks,oak_planks creates a crafting table.");
@@ -185,6 +186,8 @@ public final class PrimitiveCatalog {
         add("entomb", "player=Name, item=<carried block>. Walls in a visible player within 6 blocks (sides and above) with your blocks.");
         add("seize_from_container", "player=Name (online), x,y,z or remembered container, optional item, count 1-64. Takes their goods.\n"
             + "  Retaliations (harm_pet, entomb, seize) are each switchable by the server and limited per player per day.");
+        add("fetch", "storage=<registered storage>, item, count 1-64 (default 1). Walks there and takes items until it carries that many\n"
+            + "  (at least one); succeeds at once when it already does. The way to get a stored tool, seeds or materials.");
         add("store", "storage=<registered storage>, optional item=ID (only that), optional keep=ID,ID (kept back). Walks there and puts\n"
             + "  carried items in: everything except tools, weapons and armor unless item is given. Stores what fits; fails when full.");
         add("haul", "from=<storage>, to=<storage> or project:<id>, item, count 1-64, optional route=<name>. Walks to the source, takes\n"

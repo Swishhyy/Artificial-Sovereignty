@@ -70,7 +70,7 @@ public final class CitizenSpeech {
             case "collect_items" -> "picking up items";
             case "build", "place_block" -> "building";
             case "craft", "furnace" -> "crafting";
-            case "store", "transfer_items" -> "storing goods";
+            case "store", "fetch", "transfer_items" -> "storing goods";
             case "fish" -> "fishing";
             case "hunt", "attack" -> "hunting";
             case "breed", "feed_animal" -> "tending animals";

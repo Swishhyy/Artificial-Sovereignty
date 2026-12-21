@@ -1,5 +1,5 @@
 {
-  "summary": "Tills and plants a named field (from the fields decision) with a carried hoe and seeds.",
+  "summary": "Tills and plants a named field (from the fields decision), crafting the hoe from storage if it has none; seeds must be carried or stored.",
   "id": "field_maker",
   "initialState": "free",
   "states": {
@@ -14,8 +14,8 @@
       "arguments": {
         "item": "${hoe}"
       },
-      "onSuccess": "till",
-      "onFailure": "till"
+      "onSuccess": "seeds",
+      "onFailure": "make"
     },
     "till": {
       "action": "field_cell",
@@ -74,8 +74,8 @@
       "arguments": {
         "ticks": "1200"
       },
-      "onSuccess": "till",
-      "onFailure": "till"
+      "onSuccess": "free",
+      "onFailure": "free"
     },
     "night": {
       "action": "sleep",
@@ -83,12 +83,33 @@
       "onSuccess": "free",
       "onFailure": "free",
       "cooldownTicks": 1200
+    },
+    "make": {
+      "action": "craft",
+      "arguments": {
+        "item": "${hoe}",
+        "storage": "${storage}"
+      },
+      "onSuccess": "hoe",
+      "onFailure": "seeds"
+    },
+    "seeds": {
+      "action": "fetch",
+      "arguments": {
+        "storage": "${storage}",
+        "item": "${seeds}",
+        "count": "16"
+      },
+      "onSuccess": "till",
+      "onFailure": "till"
     }
   },
   "parameters": {
     "field": "east_wheat",
     "hoe": "wooden_hoe",
-    "plant": "plant_wheat"
+    "plant": "plant_wheat",
+    "storage": "stores",
+    "seeds": "wheat_seeds"
   },
   "interrupts": [
     {

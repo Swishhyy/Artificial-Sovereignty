@@ -21,7 +21,7 @@ public final class StarterRoutine {
         "manage_department", "call", "trade", "interact", "mount", "dismount", "ride", "alarm", "answer_alert", "request_reinforcement",
         "treat", "place_banner", "arrest", "escort_prisoner", "inventory_storage", "transfer_items", "hand_over", "pay_tribute",
         "collect_wages", "use_portal", "follow_route", "hold_formation", "follow_leader", "throw_potion", "climb", "bridge", "scaffold",
-        "dismantle", "claim_task", "finish_task", "deliver_to_king");
+        "dismantle", "fetch", "claim_task", "finish_task", "deliver_to_king");
     /** A job that stopped stays stopped this long (one minute) before the routine takes over, so its result can be read. */
     public static final long STOPPED_GRACE_TICKS = 1200;
 
@@ -53,6 +53,14 @@ public final class StarterRoutine {
     public static String labour(com.swishhyy.artificialsovereignty.behavior.BehaviorMachine machine) {
         return machine.states().values().stream().map(state -> state.action()).filter(action -> !ROYAL_ACTIONS.contains(action))
             .findFirst().orElse(null);
+    }
+
+    /** Who does the labour a King named for himself: whoever has that job, else an idle citizen, else the one failing most. */
+    public static CitizenState handFor(KingdomState kingdom, String template) {
+        return kingdom.workers.stream().max(java.util.Comparator.comparingInt(worker ->
+            worker.template == null || worker.completed ? Integer.MAX_VALUE - 1
+                : worker.template.equals(template) ? Integer.MAX_VALUE
+                : worker.template.equals(JOB) ? Integer.MAX_VALUE - 2 : worker.failStreak)).orElse(null);
     }
 
     /** Puts an idle citizen on the default routine; true when it changed something. */

@@ -50,6 +50,8 @@ public final class KingdomState {
     public List<CitizenState> workers = new ArrayList<>();
     /** The King's standing plan ("plan" field); null when none. */
     public com.swishhyy.artificialsovereignty.planning.Plan plan;
+    /** The administrator's order in force until replaced or cleared; null when none. */
+    public String decree;
     /** One-line lessons the King wrote ("lessons" field), oldest first; null in older saves. */
     public List<String> lessons;
     /** Mob types members attack on sight ("defend" field); null in older saves. */

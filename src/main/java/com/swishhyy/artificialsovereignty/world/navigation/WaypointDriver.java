@@ -38,7 +38,7 @@ final class WaypointDriver {
             // Real progress: keep the runtime's per-state attempt cap from ending a long journey; the journey's own timeout bounds it.
             case ADVANCED -> context.citizen().actionTicks = 1;
             case TURNED -> {
-                if (journey.exhausted() && !com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayEdit()))
+                if (journey.exhausted() && !com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayPass()))
                     return fail(context, "stuck at " + describe(here) + " after trying every heading toward " + describe(goal));
             }
             case STALLED -> CitizenMotion.openGateToward(level, actor, new BlockPos(goal.x(), actor.getBlockY(), goal.z()));
@@ -65,7 +65,7 @@ final class WaypointDriver {
         }
         // Landing, a way down off a canopy, or working the way on (dig, bridge) before giving up on this heading.
         if (com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.airborne(actor)
-                || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayEdit())) return Step.RUNNING;
+                || com.swishhyy.artificialsovereignty.world.behavior.StuckWatch.dropThroughLeaves(actor, context.mayPass())) return Step.RUNNING;
         // The goal is only x,z: aim at its surface where loaded, so a body high above it descends instead of bridging.
         int goalY = level.hasChunkAt(new BlockPos(goal.x(), 0, goal.z()))
             ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, goal.x(), goal.z()) : actor.getBlockY();

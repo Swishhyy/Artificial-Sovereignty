@@ -12,11 +12,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * When no path leads on, a citizen works its way like a player: digs through what blocks it, digs down to a goal
  * below, pillars up to a goal above, or bridges a gap. Mining takes survival time with real tools and drops; placing
- * uses carried blocks and needs the server's navigation building. Everything stays where the kingdom may edit, and
+ * uses carried blocks and needs the server's navigation building. It works on the kingdom's own and unclaimed land, and
  * only natural ground is dug: walls and floors someone built are never tunnelled through on the way.
  */
 public final class Pathmaker {
@@ -51,7 +52,8 @@ public final class Pathmaker {
     }
 
     /** One step of working the way toward goal: RUNNING when it dug, placed or began a climb; null when nothing applies. */
-    public static Outcome step(ActionContext context, BlockPos goal) {
+    public static Outcome step(ActionContext given, BlockPos goal) {
+        ActionContext context = given.passing();
         Citizen actor = context.actor();
         if (!actor.onGround() || actor.getVehicle() != null) return null;
         ServerLevel level = context.level();
@@ -104,10 +106,11 @@ public final class Pathmaker {
         return SiteMining.step(context, pos) == Outcome.FAILURE ? null : Outcome.RUNNING;
     }
 
-    /** Stone, deepslate, netherrack, dirt, sand, gravel, clay, terracotta, end stone, ores and snow, as the world made them. */
+    /** Stone, deepslate, netherrack, dirt, sand, gravel, clay, terracotta, end stone, ores, snow and unplaced leaves, as the world made them. */
     static boolean natural(BlockState state) {
         return state.is(BlockTags.SCULK_REPLACEABLE) || state.is(BlockTags.ORES) || state.is(BlockTags.SNOW)
-            || state.is(BlockTags.BADLANDS_TERRACOTTA) || state.is(BlockTags.NYLIUM);
+            || state.is(BlockTags.BADLANDS_TERRACOTTA) || state.is(BlockTags.NYLIUM)
+            || state.is(BlockTags.LEAVES) && !state.getValueOrElse(BlockStateProperties.PERSISTENT, false);
     }
 
     private static Outcome pillar(ActionContext context, int rise) {

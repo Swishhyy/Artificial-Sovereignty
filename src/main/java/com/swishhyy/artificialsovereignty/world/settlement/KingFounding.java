@@ -281,7 +281,8 @@ public final class KingFounding {
                     for (int dy = -4; dy <= 4; dy++) {
                         BlockPos pos = origin.offset(dx, dy, dz);
                         if (!level.hasChunkAt(pos) || !host.mayEdit(state, level, pos) || !SpawnGround.roomForBody(level, pos)
-                            || !SpawnGround.roomForBody(level, pos.above()) || !level.getBlockState(pos.below()).isSolid()) continue;
+                            || !SpawnGround.roomForBody(level, pos.above()) || !level.getBlockState(pos.below()).isSolid()
+                            || level.getBlockState(pos.below()).is(net.minecraft.tags.BlockTags.LEAVES)) continue;
                         if (!level.setBlock(pos, Blocks.CHEST.defaultBlockState(), 3)) continue;
                         for (String name : STARTER_STORAGE_NAMES)
                             state.construction().storage().register(name, pos.getX(), pos.getY(), pos.getZ(), state.kingDimension, null);

@@ -33,7 +33,7 @@ class PlanAndDefendTest {
         assertThrows(IllegalArgumentException.class, () -> order("{\"steps\":[\"a\"]}"));
         assertThrows(IllegalArgumentException.class, () -> order("{\"goal\":\"g\",\"steps\":[]}"));
         assertThrows(IllegalArgumentException.class, () -> order("{\"done\":[9]}"));
-        assertThrows(IllegalArgumentException.class, () -> order("{\"goal\":\"g\",\"steps\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]}"));
+        assertEquals(8, order("{\"goal\":\"g\",\"steps\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]}").steps().size());
     }
 
     @Test void wordyStepsAndLessonsAreShortenedNotRejected() {

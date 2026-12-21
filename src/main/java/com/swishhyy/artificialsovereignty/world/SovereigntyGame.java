@@ -1153,7 +1153,8 @@ public final class SovereigntyGame {
                               String action, Map<String, String> args, String reason) {
         if (server.getTickCount() - citizen.lastOutcomeTick < 200) return;
         citizen.lastOutcomeTick = server.getTickCount();
-        String failure = action + " " + args + (reason == null ? "" : ": " + safe(reason, 160));
+        String described = action + " " + args + (reason == null ? "" : ": " + safe(reason, 160));
+        String failure = described.replaceAll("-?\\d+", "#"); // the same failure a few blocks over is still the same
         // The same failure again (a homeless citizen's sleep every night, say) tells the King nothing new.
         if (failure.equals(citizen.journaledFailure) && server.getTickCount() - citizen.journaledFailureTick < REPEATED_FAILURE_QUIET_TICKS) return;
         citizen.journaledFailure = failure;
@@ -1164,7 +1165,7 @@ public final class SovereigntyGame {
         if (shared != null && server.getTickCount() - shared < REPEATED_FAILURE_QUIET_TICKS) return;
         if (state.failureJournaled.size() > 64) state.failureJournaled.clear();
         state.failureJournaled.put(failure, server.getTickCount());
-        appendEvent(server, settings.id(), "action_failure", who(citizen) + " failed " + failure);
+        appendEvent(server, settings.id(), "action_failure", who(citizen) + " failed " + described);
         state.nextReviewTick = ReviewPacing.afterRoutineOutcome(state.nextReviewTick, server.getTickCount(), state.lastRequestTick, state.unchangedReviews);
     }
 
@@ -1736,7 +1737,13 @@ public final class SovereigntyGame {
                     worker.lastObservationText = summary;
                     appendEvent(server, settings.id(), "observation", summary);
                 }
-            });
+            }, pos -> mayPass(state, (ServerLevel) villager.level(), pos, felling));
+    }
+
+    /** Where a blocked traveller may dig natural ground, bridge or pillar: its own land and, if allowed, unclaimed land. */
+    private boolean mayPass(KingdomState state, ServerLevel level, BlockPos position, boolean felling) {
+        return mayEdit(state, level, position, true, felling) || config.world().allowWorldEdits()
+            && com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().wildernessPaths() && mayGather(state, level, position);
     }
 
     private BehaviorInterpreter.Outcome worldAction(MinecraftServer server, ModConfiguration.King settings,
@@ -1832,13 +1839,18 @@ public final class SovereigntyGame {
         return true;
     }
 
-    /** A decree that names other kingdoms tells the King they exist; where they are is still for scouts to find. */
-    void introduceNamedKingdoms(MinecraftServer server, String id, String decree) {
+    /**
+     * Keeps an order in force across reviews until it is replaced or cleared (null). A decree that names other
+     * kingdoms tells the King they exist; where they are is still for scouts to find.
+     */
+    void keepDecree(MinecraftServer server, String id, String decree) {
         KingdomState state = kingdoms.get(id);
         if (state == null) return;
+        state.decree = decree;
+        dirty.mark(id);
+        if (decree == null) return;
         for (String other : com.swishhyy.artificialsovereignty.diplomacy.KnownKingdoms.namedIn(id, decree, kingdoms.keySet()))
             state.relations().foreign().contact(other, server.overworld().getGameTime() / 24000L);
-        dirty.mark(id);
     }
 
     /** Queues a player's words for when the King is free. */

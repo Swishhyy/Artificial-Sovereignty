@@ -3,6 +3,7 @@ package com.swishhyy.artificialsovereignty.world;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.behavior.Blueprint;
 import com.swishhyy.artificialsovereignty.construction.Orientation;
+import com.swishhyy.artificialsovereignty.economy.CraftPlan;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
 import com.swishhyy.artificialsovereignty.economy.SurvivalRecipes;
 import net.minecraft.core.BlockPos;
@@ -490,14 +491,60 @@ final class WorldActions {
                 + " once (it is then remembered), or ask knowledge about " + name + ".");
             return Outcome.FAILURE;
         }
+        CraftPlan.Result plan = CraftPlan.of(name, carriedCounts());
+        if (!plan.missing().isEmpty()) return gatherFor(args, name, plan.missing());
         if (recipe.table()) {
-            Outcome table = atCraftingTable();
+            Outcome table = atCraftingTable(args);
             if (table != Outcome.SUCCESS) return table;
         }
-        Map<Item, Integer> inputs = new HashMap<>();
-        for (var ingredient : recipe.inputs().entrySet()) inputs.merge(item(ingredient.getKey()), ingredient.getValue(), Integer::sum);
-        return com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(new com.swishhyy.artificialsovereignty.economy.ContainerStock(
-            actor.getInventory()), inputs, item(name), recipe.output()) ? Outcome.SUCCESS : Outcome.FAILURE;
+        return carryOut(plan) ? Outcome.SUCCESS : Outcome.FAILURE;
+    }
+
+    private boolean carryOut(CraftPlan.Result plan) {
+        var stock = new com.swishhyy.artificialsovereignty.economy.ContainerStock(actor.getInventory());
+        for (CraftPlan.Step step : plan.steps()) {
+            Map<Item, Integer> inputs = new HashMap<>();
+            step.inputs().forEach((id, count) -> inputs.put(item(id), count));
+            if (!com.swishhyy.artificialsovereignty.economy.ItemExchange.exchange(stock, inputs, item(step.output()), step.count())) {
+                report.accept("craft: no room to carry " + step.output() + "; store something first.");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Map<String, Integer> carriedCounts() {
+        Map<String, Integer> counts = new TreeMap<>();
+        Container inventory = actor.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            Item item = inventory.getItem(slot).getItem();
+            Identifier id = BuiltInRegistries.ITEM.getKey(item);
+            int count = PhysicalInventory.count(inventory, item);
+            if (count > 0 && id.getNamespace().equals("minecraft")) counts.put(id.getPath(), count);
+        }
+        return counts;
+    }
+
+    /** Fetches the first missing material from storage=NAME, or fails naming everything missing. */
+    private Outcome gatherFor(Map<String, String> args, String name, Map<String, Integer> missing) {
+        String storage = args.get("storage");
+        if (storage != null && context != null) {
+            var need = missing.entrySet().iterator().next();
+            Map<String, Integer> sources = new java.util.LinkedHashMap<>();
+            if (need.getKey().equals(CraftPlan.PLANKS)) {
+                for (String wood : CraftPlan.WOODS) sources.put(wood + "_planks", need.getValue());
+                for (String wood : CraftPlan.WOODS) sources.put(wood + "_log", (need.getValue() + CraftPlan.PLANKS_PER_LOG - 1) / CraftPlan.PLANKS_PER_LOG);
+            } else sources.put(need.getKey(), need.getValue());
+            for (var source : sources.entrySet())
+                if (com.swishhyy.artificialsovereignty.world.logistics.FetchAction.known(context, storage, item(source.getKey())) > 0) {
+                    Outcome fetched = com.swishhyy.artificialsovereignty.world.logistics.FetchAction.fetch(context, storage, item(source.getKey()), source.getValue());
+                    return fetched == Outcome.SUCCESS ? Outcome.RUNNING : fetched;
+                }
+        }
+        report.accept("craft: " + name + " still needs " + String.join(", ", missing.entrySet().stream().map(need -> need.getValue() + " "
+            + (need.getKey().equals(CraftPlan.PLANKS) ? "planks of any wood (1 log makes 4)" : need.getKey())).toList())
+            + (storage == null ? "; carry them, or add storage=<name> to fetch them." : "; storage " + storage + " has none of it."));
+        return Outcome.FAILURE;
     }
 
     /**
@@ -507,24 +554,46 @@ final class WorldActions {
     private Outcome craftGrid(Map<String, String> args) {
         int size = number(args, "size", 3, 2, 3);
         if (size == 3) {
-            Outcome table = atCraftingTable();
+            Outcome table = atCraftingTable(args);
             if (table != Outcome.SUCCESS) return table;
         }
         return com.swishhyy.artificialsovereignty.world.crafting.GridCraft.craft(level, actor.getInventory(), size, args.get("grid"), args.get("item"));
     }
 
-    /** Like a player, 3x3 recipes need a crafting table: stand at one, walk to one nearby, or fail saying so. */
-    private Outcome atCraftingTable() {
+    /** Like a player, 3x3 recipes need a crafting table: stand at one, walk to one nearby, or put down a carried or newly made one. */
+    private Outcome atCraftingTable(Map<String, String> args) {
         BlockPos nearest = null;
         int reach = com.swishhyy.artificialsovereignty.world.crafting.WorkstationReach.WALK;
         for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-reach, -4, -reach), actor.blockPosition().offset(reach, 4, reach)))
             if (loaded(p) && level.getBlockState(p).is(Blocks.CRAFTING_TABLE)
                 && (nearest == null || p.distSqr(actor.blockPosition()) < nearest.distSqr(actor.blockPosition()))) nearest = p.immutable();
-        if (nearest == null) {
-            report.accept("craft: this recipe needs a crafting_table within " + reach + " blocks, as for a player; craft one from 4 planks and place it with place_block.");
+        if (nearest != null) return navigate(nearest, 3);
+        BlockPos spot = tableSpot();
+        if (spot == null && args.containsKey("storage") && context != null) { // away from home: craft beside the storage
+            String storage = args.get("storage");
+            var site = com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.site(context, storage);
+            Outcome walk = com.swishhyy.artificialsovereignty.world.logistics.StorageAccess.walkTo(context, storage, site);
+            if (walk != Outcome.SUCCESS) return walk;
+        }
+        if (spot == null) {
+            report.accept("craft: this recipe needs a crafting_table within " + reach + " blocks, and none can be placed here; craft inside your claim.");
             return Outcome.FAILURE;
         }
-        return navigate(nearest, 3);
+        if (PhysicalInventory.count(actor.getInventory(), Items.CRAFTING_TABLE) == 0) {
+            CraftPlan.Result table = CraftPlan.of("crafting_table", carriedCounts());
+            if (!table.missing().isEmpty()) return gatherFor(args, "crafting_table", table.missing());
+            if (!carryOut(table)) return Outcome.FAILURE;
+        }
+        Outcome placed = place(Map.of("item", "crafting_table", "x", "" + spot.getX(), "y", "" + spot.getY(), "z", "" + spot.getZ()));
+        return placed == Outcome.SUCCESS ? Outcome.RUNNING : placed;
+    }
+
+    /** Free, solid, editable ground within two blocks for a crafting table; null when there is none. */
+    private BlockPos tableSpot() {
+        for (BlockPos p : BlockPos.betweenClosed(actor.blockPosition().offset(-2, -1, -2), actor.blockPosition().offset(2, 1, 2)))
+            if (loaded(p) && mayEdit.test(p) && level.getBlockState(p).isAir() && level.getBlockState(p.below()).isSolidRender()
+                && level.getEntitiesOfClass(LivingEntity.class, new AABB(p), LivingEntity::isAlive).isEmpty()) return p.immutable();
+        return null;
     }
 
     private Outcome furnace(Map<String, String> args) {

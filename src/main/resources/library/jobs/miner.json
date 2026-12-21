@@ -1,8 +1,35 @@
 {
-  "summary": "Branch-mines in one direction with a carried pickaxe, stores what it digs.",
+  "summary": "Takes a pickaxe from storage (crafting one if it can), branch-mines in one direction, stores what it digs.",
   "id": "miner",
-  "initialState": "dig",
+  "initialState": "tool",
   "states": {
+    "tool": {
+      "action": "check_condition",
+      "arguments": {
+        "condition": "inventory",
+        "item": "${pickaxe}"
+      },
+      "onSuccess": "dig",
+      "onFailure": "fetch"
+    },
+    "fetch": {
+      "action": "fetch",
+      "arguments": {
+        "storage": "${storage}",
+        "item": "${pickaxe}"
+      },
+      "onSuccess": "dig",
+      "onFailure": "make"
+    },
+    "make": {
+      "action": "craft",
+      "arguments": {
+        "item": "${pickaxe}",
+        "storage": "${storage}"
+      },
+      "onSuccess": "dig",
+      "onFailure": "dig"
+    },
     "dig": {
       "action": "branch_mine",
       "arguments": {
@@ -26,13 +53,14 @@
       "arguments": {
         "ticks": "600"
       },
-      "onSuccess": "dig",
-      "onFailure": "dig"
+      "onSuccess": "tool",
+      "onFailure": "tool"
     }
   },
   "parameters": {
     "storage": "stores",
     "direction": "north",
-    "keep": "torch,bread"
+    "keep": "torch,bread",
+    "pickaxe": "wooden_pickaxe"
   }
 }
