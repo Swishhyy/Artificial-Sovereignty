@@ -394,8 +394,6 @@ final class WorldActions {
             report.accept("place: someone is standing at " + pos.toShortString() + ".");
             return Outcome.FAILURE;
         }
-        Outcome approach = navigate(pos, 3);
-        if (approach != Outcome.SUCCESS) return approach;
         Block block = blockItem.getBlock();
         var state = block.defaultBlockState();
         Direction direction = switch (args.getOrDefault("facing", "north")) {
@@ -404,6 +402,15 @@ final class WorldActions {
             case "east" -> Direction.EAST;
             default -> Direction.NORTH;
         };
+        String footing = com.swishhyy.artificialsovereignty.world.housing.Footing.problem(level, pos, state,
+            block instanceof BedBlock ? pos.relative(direction) : null);
+        if (footing != null) {
+            report.accept("place: " + BuiltInRegistries.ITEM.getKey(item) + " should not go at " + pos.toShortString() + ": "
+                + footing + ". Use stone, dirt or planks.");
+            return Outcome.FAILURE;
+        }
+        Outcome approach = navigate(pos, 3);
+        if (approach != Outcome.SUCCESS) return approach;
         if (block instanceof DoorBlock) {
             BlockPos top = pos.above();
             if (!loaded(top) || !mayEdit.test(top) || !level.getBlockState(top).isAir()

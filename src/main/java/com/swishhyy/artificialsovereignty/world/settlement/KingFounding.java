@@ -310,11 +310,13 @@ public final class KingFounding {
         for (BlockPos pos : List.of(foot, head, light))
             if (!host.mayEdit(state, level, pos) || !level.hasChunkAt(pos) || !SpawnGround.roomForBody(level, pos)
                 || !level.getBlockState(pos.below()).isSolid()) return false;
+        var bed = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
+            .setValue(BedBlock.FACING, Direction.NORTH);
+        if (com.swishhyy.artificialsovereignty.world.housing.Footing.problem(level, foot, bed, head) != null
+            || com.swishhyy.artificialsovereignty.world.housing.Footing.problem(level, light, Blocks.TORCH.defaultBlockState(), null) != null) return false;
         // A citizen spawns standing on the bed, so the two blocks above it must be clear too (low leaves suffocate).
         for (BlockPos pos : List.of(foot.above(), foot.above(2), head.above(), head.above(2)))
             if (!level.hasChunkAt(pos) || !SpawnGround.roomForBody(level, pos)) return false;
-        var bed = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("white_bed")).defaultBlockState()
-            .setValue(BedBlock.FACING, Direction.NORTH);
         level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 2);
         level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
         level.setBlock(light, Blocks.TORCH.defaultBlockState(), 3);

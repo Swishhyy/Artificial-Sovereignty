@@ -1,3 +1,9 @@
+# Artificial Sovereignty 0.1.0.4 — changes since 0.1.0.3
+
+- **Firm ground for beds and torches:** beds and torches are no longer placed on ice, sand or gravel, and torches not
+  within 2 blocks of ice (their light melts it). This covers the founding beds, `place` and building projects; the
+  King is told why and to use stone, dirt or planks.
+
 # Artificial Sovereignty 0.1.0.3 — changes since 0.1.0.2
 
 - **Name tags:** a realm that has not chosen a name yet shows "King Aldric" and "Aldric". "Fallen King" and "Exiled" now

@@ -41,6 +41,8 @@ public final class BlockPlacer {
             return fail(context, "No room at " + (second.toShortString()) + " for the other half of the block at " + where + ".");
         String name = BuiltInRegistries.ITEM.getKey(item).toString();
         if (!canStand(level, pos, item, facing)) return fail(context, name + " cannot stand at " + where + " (needs support).");
+        String footing = com.swishhyy.artificialsovereignty.world.housing.Footing.problem(level, pos, state, second);
+        if (footing != null) return fail(context, name + " should not go at " + where + ": " + footing + ". Use stone, dirt or planks.");
         String exits = ExitGuard.structureProblem(level, pos, state, second);
         if (exits != null) return fail(context, exits);
         Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);
