@@ -16,6 +16,7 @@ public final class ObservationSections {
     private static final List<Section> SECTIONS = new ArrayList<>();
 
     static {
+        register("realm vitals", 900, RealmVitals::render);
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
         register("your plan", 1400, context -> context.kingdom().plan == null
