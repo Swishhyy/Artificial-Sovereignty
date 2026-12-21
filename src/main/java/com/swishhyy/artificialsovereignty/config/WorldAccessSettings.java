@@ -8,8 +8,9 @@ import java.util.List;
  * {@code allowedDimensions} list allows every dimension. Otherwise Kingdoms may only edit blocks in,
  * and send citizens through nether portals into, the listed dimensions. {@code wildernessTrees} (default true) lets citizens
  * fell trees on land no kingdom claims, as a player could; protected areas and other claims still forbid it.
+ * {@code wildernessPaths} (default true) likewise lets a blocked traveller dig natural ground and bridge or pillar there.
  */
-public record WorldAccessSettings(List<String> allowedDimensions, Boolean wildernessTrees) implements SettingsFile.Validated {
+public record WorldAccessSettings(List<String> allowedDimensions, Boolean wildernessTrees, Boolean wildernessPaths) implements SettingsFile.Validated {
     public static final String FILE_NAME = "rules/world-access.json";
     private static final int MAX_DIMENSIONS = 64;
     private static final String DIMENSION_ID = "[a-z0-9_.-]+:[a-z0-9_./-]+";
@@ -20,10 +21,11 @@ public record WorldAccessSettings(List<String> allowedDimensions, Boolean wilder
         // Not List.copyOf: a null entry must reach validate() and be reported, not fail inside Gson.
         allowedDimensions = allowedDimensions == null ? List.of() : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(allowedDimensions));
         if (wildernessTrees == null) wildernessTrees = true; // files written before the setting existed
+        if (wildernessPaths == null) wildernessPaths = true;
     }
 
     public WorldAccessSettings(List<String> allowedDimensions) {
-        this(allowedDimensions, null);
+        this(allowedDimensions, null, null);
     }
 
     public static WorldAccessSettings defaults() {

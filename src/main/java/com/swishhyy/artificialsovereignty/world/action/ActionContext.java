@@ -18,7 +18,18 @@ import java.util.function.Predicate;
 public record ActionContext(MinecraftServer server, ModConfiguration.King settings, KingdomState kingdom,
                             CitizenState citizen, Citizen actor, Citizen king,
                             Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack,
-                            Consumer<String> report) {
+                            Consumer<String> report, Predicate<BlockPos> mayPass) {
+    /** Without a wider right of way, getting past obstacles is allowed only where editing is. */
+    public ActionContext(MinecraftServer server, ModConfiguration.King settings, KingdomState kingdom, CitizenState citizen, Citizen actor,
+                         Citizen king, Predicate<BlockPos> mayEdit, Predicate<LivingEntity> mayAttack, Consumer<String> report) {
+        this(server, settings, kingdom, citizen, actor, king, mayEdit, mayAttack, report, mayEdit);
+    }
+
+    /** This context for working a way past an obstacle: it may also dig, bridge and pillar on unclaimed land. */
+    public ActionContext passing() {
+        return new ActionContext(server, settings, kingdom, citizen, actor, king, mayPass, mayAttack, report, mayPass);
+    }
+
     public ServerLevel level() {
         return (ServerLevel) actor.level();
     }

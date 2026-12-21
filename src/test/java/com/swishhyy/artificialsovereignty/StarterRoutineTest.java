@@ -14,6 +14,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StarterRoutineTest {
     @Test
+    void aKingsLabourGoesToWhoeverHasTheJobThenTheIdleThenTheMostStuck() {
+        var kingdom = new KingdomState();
+        assertNull(StarterRoutine.handFor(kingdom, "carpenter"));
+        var steady = new CitizenState();
+        steady.assign("farmer");
+        var stuck = new CitizenState();
+        stuck.assign("miner");
+        stuck.failStreak = 5;
+        kingdom.workers.addAll(List.of(steady, stuck));
+        assertSame(stuck, StarterRoutine.handFor(kingdom, "carpenter"));
+        var settling = new CitizenState();
+        settling.assign(StarterRoutine.JOB);
+        kingdom.workers.add(settling);
+        assertSame(settling, StarterRoutine.handFor(kingdom, "carpenter"));
+        var jobless = new CitizenState();
+        kingdom.workers.add(jobless);
+        assertSame(jobless, StarterRoutine.handFor(kingdom, "carpenter"));
+        steady.assign("carpenter");
+        assertSame(steady, StarterRoutine.handFor(kingdom, "carpenter"));
+    }
+
+    @Test
     void idleBodiesRunTheDefaultJobButNamedJobsAreLeftAlone() {
         StarterLibrary.install(Path.of("src/main/resources"));
         var kingdom = new KingdomState();

@@ -247,6 +247,17 @@ try:
     settle(120, lambda: "King behavior: stash state=stopped" in command("sovereignty inspect smoke"), 2)
     src, dst = chest_count(sx, sy, sz, "cobblestone"), chest_count(dx_, sy, dz_, "cobblestone")
     check("logistics: store put the carried cobblestone into the named storage", src == 16 and dst == 4, f"src={src} dst={dst}")
+    # craft storage=: from 80 blocks away the King walks home, takes birch logs, makes planks, sticks and a table, and crafts.
+    print(command(f"forceload add {kx-16} {kz-16} {kx+96} {kz+16}"))
+    print(command(f"item replace block {sx} {sy} {sz} container.20 with minecraft:birch_log 3"))
+    print(command(f"tp {KING} {kx+80} {ky} {kz}"))
+    tool = {"id": "tool", "initialState": "make", "states": {
+        "make": {"action": "craft", "arguments": {"item": "wooden_pickaxe", "storage": "src"}, "onSuccess": "put", "onFailure": "STOP", "maxRetries": 3},
+        "put": {"action": "store", "arguments": {"storage": "src", "item": "wooden_pickaxe"}, "onSuccess": "STOP", "onFailure": "STOP", "maxRetries": 3}}}
+    serve("tool", {"objective": "wave2-tool", "behavior": tool, "kingBehavior": "tool"}, "wave2-tool")
+    settle(240, lambda: "King behavior: tool state=stopped" in command("sovereignty inspect smoke"), 2)
+    check("crafting: a far King fetches birch logs from storage and crafts a pickaxe at its own table",
+          chest_count(sx, sy, sz, "wooden_pickaxe") == 1, command("sovereignty inspect smoke")[-1500:])
     # A starter library job is adopted by name with the King's values and becomes its own template.
     before = failures()
     serve("adopt", {"objective": "wave2-adopt", "adopt": {"hauler": {"as": "smoke_hauler", "from": "src", "to": "dst"}}}, "wave2-adopt")

@@ -1,5 +1,8 @@
 package com.swishhyy.artificialsovereignty.world.logistics;
 
+import com.swishhyy.artificialsovereignty.navigation.Point;
+import com.swishhyy.artificialsovereignty.world.navigation.RouteFollower;
+import java.util.List;
 import com.swishhyy.artificialsovereignty.behavior.BehaviorInterpreter.Outcome;
 import com.swishhyy.artificialsovereignty.construction.Materials;
 import com.swishhyy.artificialsovereignty.economy.PhysicalInventory;
@@ -91,19 +94,23 @@ public final class StorageAccess {
         return level.getBlockEntity(pos) instanceof Container container ? container : null;
     }
 
-    /** Walks within reach of the storage; FAILURE with a report when it is unloaded, too far or not editable. */
+    /** Walks within reach of the storage; travelling first when it is far; FAILURE with a report when it is unreachable, unloaded or not editable. */
     public static Outcome walkTo(ActionContext context, String name, StorageSite site) {
         BlockPos pos = pos(site);
+        Point column = new Point(pos.getX(), pos.getZ());
+        var citizen = context.citizen();
+        if (!GatheringSupport.near(context, pos, MAX_WALK)) {
+            // Out of walking range: travel home first. A journey left over from other work is dropped.
+            if (citizen.journey != null && !citizen.journey.destination().equals(column)) citizen.journey = null;
+            return RouteFollower.follow(context, List.of(column)) == Outcome.FAILURE ? Outcome.FAILURE : Outcome.RUNNING;
+        }
+        if (citizen.journey != null && citizen.journey.destination().equals(column)) citizen.journey = null;
         if (!GatheringSupport.loaded(context.level(), pos)) {
             context.report().accept("Storage " + name + " is in an unloaded area; it cannot be reached or counted.");
             return Outcome.FAILURE;
         }
         if (!context.mayEdit().test(pos)) {
             context.report().accept("Storage " + name + " is not where your kingdom may work (claim or protection).");
-            return Outcome.FAILURE;
-        }
-        if (!GatheringSupport.near(context, pos, MAX_WALK)) {
-            context.report().accept("Storage " + name + " is more than " + (int) MAX_WALK + " blocks away; travel closer first.");
             return Outcome.FAILURE;
         }
         Outcome approach = GatheringSupport.approach(context, pos, GatheringSupport.REACH);

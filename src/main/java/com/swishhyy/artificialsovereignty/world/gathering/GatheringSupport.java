@@ -90,7 +90,7 @@ public final class GatheringSupport {
         if (near(context, pos, range)) return Outcome.SUCCESS;
         if (Pathmaker.climbing(context)) return Outcome.RUNNING;
         if (Pathmaker.walk(context.actor(), pos, WALK_SPEED)) return Outcome.RUNNING;
-        if (StuckWatch.airborne(context.actor()) || StuckWatch.dropThroughLeaves(context.actor(), context.mayEdit())) return Outcome.RUNNING;
+        if (StuckWatch.airborne(context.actor()) || StuckWatch.dropThroughLeaves(context.actor(), context.mayPass())) return Outcome.RUNNING;
         Outcome worked = Pathmaker.step(context, pos);
         if (worked != null) return worked;
         context.report().accept("No walkable path to " + pos.toShortString() + " from " + context.actor().blockPosition().toShortString() + ".");

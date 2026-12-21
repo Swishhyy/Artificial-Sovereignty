@@ -17,8 +17,12 @@ public final class FieldCellAction implements WorldAction {
     @Override
     public Outcome perform(ActionContext context, Map<String, String> args) {
         String name = args.get("field");
-        FarmField field = context.kingdom().farming == null ? null : context.kingdom().farming().fields().get(name);
-        if (field == null) throw new IllegalArgumentException("Unknown field " + name + "; name it with the fields decision");
+        Map<String, FarmField> fields = context.kingdom().farming().fields();
+        FarmField field = fields.get(name);
+        // With a single field there is no doubt which one was meant.
+        if (field == null && fields.size() == 1) field = fields.values().iterator().next();
+        if (field == null) throw new IllegalArgumentException("Unknown field " + name + (fields.isEmpty()
+            ? "; define one with the fields decision first" : "; your fields are " + fields.keySet()));
         String need = args.getOrDefault("need", "empty");
         if (!need.matches("untilled|empty|mature|dry")) throw new IllegalArgumentException("need must be untilled, empty, mature or dry");
         ServerLevel level = context.level();

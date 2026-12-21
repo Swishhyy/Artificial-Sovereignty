@@ -1,5 +1,6 @@
 package com.swishhyy.artificialsovereignty.world.observation;
 
+import com.swishhyy.artificialsovereignty.config.DecreeFiles;
 import com.swishhyy.artificialsovereignty.navigation.GeographyMemory;
 import com.swishhyy.artificialsovereignty.world.farming.FoodSection;
 import java.util.ArrayList;
@@ -17,6 +18,10 @@ public final class ObservationSections {
 
     static {
         register("realm vitals", 900, RealmVitals::render);
+        register("standing decree", DecreeFiles.MAX_CHARS + 120, context -> context.kingdom().decree == null ? null
+            : "The administrator's binding order, in force until cleared; keep your plan working toward it: " + context.kingdom().decree);
+        register("server rules", 200, context -> com.swishhyy.artificialsovereignty.farming.FarmingSettings.active().allowHunting() ? null
+            : "hunting is off: the hunt action always fails here. Get wool by shearing and food by farming, fishing or trade.");
         register("your last rejected decision", 400, context -> context.kingdom().providerUsage == null ? null
             : context.kingdom().providerUsage.lastRejection);
         register("your plan", 1400, context -> context.kingdom().plan == null

@@ -1,0 +1,14 @@
+{
+  "summary": "Crafts an item from wood and materials in storage (makes planks, sticks and a crafting table itself) until the storage holds count of it. Tools: wooden_pickaxe, then stone_pickaxe.",
+  "id": "crafter",
+  "initialState": "check",
+  "parameters": { "item": "wooden_pickaxe", "count": "2", "storage": "stores" },
+  "interrupts": [{ "when": { "condition": "time", "from": "12600", "to": "23400" }, "to": "night" }],
+  "states": {
+    "check": { "action": "check_condition", "arguments": { "condition": "storage_has", "storage": "${storage}", "item": "${item}", "count": "${count}" }, "onSuccess": "rest", "onFailure": "make" },
+    "make": { "action": "craft", "arguments": { "item": "${item}", "storage": "${storage}" }, "onSuccess": "store", "onFailure": "rest" },
+    "store": { "action": "store", "arguments": { "storage": "${storage}", "item": "${item}" }, "onSuccess": "check", "onFailure": "rest" },
+    "rest": { "action": "wait", "arguments": { "ticks": "600" }, "onSuccess": "check", "onFailure": "check" },
+    "night": { "action": "sleep", "arguments": {}, "onSuccess": "check", "onFailure": "check", "cooldownTicks": 1200 }
+  }
+}

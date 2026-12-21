@@ -83,6 +83,7 @@ public final class LightPortalAction implements WorldAction {
             return context.actor().getNavigation().moveTo(aside.getX() + .5, aside.getY(), aside.getZ() + .5, 0.6)
                 ? Outcome.RUNNING : Outcome.FAILURE;
         }
+        context.actor().setPortalCooldown(); // leftover walking momentum must not carry the lighter through
         shape.createPortalBlocks(level);
         if (!Portals.isNetherPortal(level, interior)) {
             context.report().accept("light_portal: the frame at " + interior.toShortString() + " did not open.");

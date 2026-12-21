@@ -1,3 +1,22 @@
+# Artificial Sovereignty 0.1.1.3 — changes since 0.1.1.2
+
+- **Crafting works from any wood:** `craft` accepts any planks, makes planks and sticks from carried logs, puts down a
+  crafting table when none is near, and with `storage=<name>` fetches missing materials first. It now says what is missing.
+- **New `fetch` action** (the opposite of `store`) and two starter jobs: `crafter` (makes tools for storage) and
+  `seed_gatherer` (wheat seeds from grass). `miner` now gets or crafts its pickaxe and `field_maker` its hoe and seeds.
+- **Far storage:** citizens walk home to a storage more than 64 blocks away instead of failing.
+- **Starter beds and chest never go on tree leaves,** where they were lost as soon as the tree was felled.
+- **A labour job a King names for himself goes to a citizen** (idle ones first) instead of being dropped.
+- **Decrees stay in force:** the King sees the order at every review until you send another or `decree <king> clear`.
+- **Getting past obstacles on unclaimed land:** blocked travellers may dig natural ground, leaves included, and bridge or
+  pillar there. Never other claims or protected areas; `wildernessPaths: false` in `rules/world-access.json` turns it off.
+- Lighting a Nether portal no longer sometimes carries the lighter through it.
+- Kings are told when hunting is switched off, plans with more than 8 steps keep the first 8, a wrong field name falls back to
+  the only field, and the same failure at different coordinates is journaled once.
+
+Existing installs keep their old `miner` and `field_maker`: delete those two files from
+`config/artificial-sovereignty/library/jobs/` to get the new ones. Kingdoms keep jobs they already adopted.
+
 # Artificial Sovereignty 0.1.1.2 — changes since 0.1.1.1
 
 - **Decrees about kingdoms the King has not met:** a decree that names another kingdom by its id now tells the King that

@@ -365,7 +365,7 @@ Self-protection is behavior the King writes: for example an interrupt on `hurt_r
 The mod ships ready-made jobs and buildings a King may adopt instead of writing its own:
 
 - Jobs: `farmer`, `field_maker`, `woodcutter`, `miner`, `scout`, `herder`, `hunter`, `shepherd`, `fisher`, `hauler`,
-  `guard`, `get_home`, `settle_in`, `rancher` (find two animals, lure them to a pen, breed them), `hold_court`. Most end with the `store` action and sleep at night.
+  `guard`, `get_home`, `settle_in`, `crafter` (makes an item for storage), `seed_gatherer`, `rancher` (find two animals, lure them to a pen, breed them), `hold_court`. Most end with the `store` action and sleep at night.
 - Buildings: `small_house`, `storage_shed`, `animal_pen`, `farm_plot`, `wall_section`.
 
 `{"adopt":{"farmer":{"crop":"carrots","storage":"granary"},"small_house":{"as":"stone_house","wall":"cobblestone"}}}`
@@ -386,12 +386,12 @@ The last 30 are shown at every later review, saved with the kingdom (so a succes
 long-term memory. This is how a kingdom gets better over days without any training.
 
 **Kings lead, citizens labour.** A King with at least one citizen runs `hold_court` (guard his seat, sleep at night)
-when idle, and a labour job (felling, mining, farming, building...) assigned to himself is refused with a reason.
+when idle, and a labour job (felling, mining, farming, building...) he names for himself is given to a citizen instead, idle ones first.
 Server owners can allow it with `rules.kingLabours: true` in `config.json`. A King with no citizens still works.
 
 **Getting past obstacles.** When no path leads to a target, a citizen works its way there like a player: it pillars
 up with carried blocks (up to `maxScaffoldHeight`, default 20), digs down, digs through natural ground (never
-anything placed by someone, never outside its claim) with its best tool, and bridges small gaps.
+anything placed by someone, never in another claim or a protected area; on unclaimed land only while `wildernessPaths` is on) with its best tool, and bridges small gaps.
 
 **Default routine.** Anyone without a job (except a King with citizens, see above) runs `settle_in`: fell nearby trees with the
 best axe carried, replant, pick up the drops, travel to a remembered forest when none are near, and sleep at night.

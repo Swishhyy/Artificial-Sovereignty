@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Keeps beds and bright lights off ground that will not last: ice melts beside light (block light 12 or more),
+ * Keeps beds and bright lights off ground that will not last: ice melts beside light (block light 12 or more), leaves go with their tree,
  * and sand, gravel and concrete powder fall when what is under them goes.
  */
 public final class Footing {
@@ -35,6 +35,7 @@ public final class Footing {
 
     private static String weak(BlockState below) {
         if (below.is(Blocks.ICE) || below.is(Blocks.FROSTED_ICE)) return "ice (it melts near light)";
+        if (below.is(net.minecraft.tags.BlockTags.LEAVES)) return "leaves (they go when the tree is felled or decays)";
         if (below.getBlock() instanceof FallingBlock) return BuiltInRegistries.BLOCK.getKey(below.getBlock()).getPath() + " (it can fall away)";
         return null;
     }

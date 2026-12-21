@@ -72,6 +72,8 @@ public final class PrimitiveArguments {
         add("entomb", rule().require("player").require("item").id("item", IdKind.ITEM).example("{\"player\":\"Steve\",\"item\":\"obsidian\"}"));
         add("seize_from_container", rule().require("player").id("item", IdKind.ITEM).range("count", 1, 64).together(XYZ)
             .example("{\"player\":\"Steve\",\"x\":\"10\",\"y\":\"64\",\"z\":\"-3\",\"item\":\"diamond\"}"));
+        add("fetch", rule().require("storage").require("item").id("item", IdKind.ITEM).range("count", 1, 64)
+            .example("{\"storage\":\"stores\",\"item\":\"stone_pickaxe\"}"));
         add("store", rule().require("storage").id("item", IdKind.ITEM)
             .example("{\"storage\":\"granary\",\"keep\":\"wheat_seeds,bread\"}"));
         add("inventory_storage", rule().require("name").example("{\"name\":\"granary\"}"));

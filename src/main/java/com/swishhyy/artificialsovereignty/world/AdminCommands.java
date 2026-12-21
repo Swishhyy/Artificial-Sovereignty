@@ -95,7 +95,12 @@ final class AdminCommands {
             source.sendFailure(Component.literal(safe(unreadable.getMessage(), 300)));
             return 0;
         }
-        game.introduceNamedKingdoms(source.getServer(), kingId, text);
+        if (text.equalsIgnoreCase("clear")) {
+            game.keepDecree(source.getServer(), kingId, null);
+            source.sendSuccess(() -> Component.literal("Cleared the standing decree of King " + kingId + "."), true);
+            return 1;
+        }
+        game.keepDecree(source.getServer(), kingId, text);
         game.request(source.getServer(), kingId, "DECREE: " + text + com.swishhyy.artificialsovereignty.config.DecreeFiles.BINDING, source.getPlayer());
         int length = text.length();
         source.sendSuccess(() -> Component.literal("Decree sent to King " + kingId + " (" + length + " characters)."), true);
@@ -137,7 +142,8 @@ final class AdminCommands {
                 return 0;
             }
         }
-        return saveAccess(game, source, new WorldAccessSettings(allowed, com.swishhyy.artificialsovereignty.config.WorldAccessSettings.active().wildernessTrees()));
+        return saveAccess(game, source, new WorldAccessSettings(allowed, WorldAccessSettings.active().wildernessTrees(),
+            WorldAccessSettings.active().wildernessPaths()));
     }
 
     private static int saveAccess(SovereigntyGame game, CommandSourceStack source, WorldAccessSettings access) {
