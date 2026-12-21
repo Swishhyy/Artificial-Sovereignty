@@ -1,3 +1,18 @@
+# Artificial Sovereignty 0.1.0.3 — changes since 0.1.0.2
+
+- **Name tags:** a realm that has not chosen a name yet shows "King Aldric" and "Aldric". "Fallen King" and "Exiled" now
+  appear only after a kingdom collapses.
+- **Homes:** Kings are told to pick a home that suits the land (a lit cave, a hill dug-out, a walled keep, a tower), and a
+  new `dwelling` knowledge entry lists the facts: light stops spawns, 2-high walls stop zombies, spiders climb, creepers
+  break most blocks.
+- **Message Kings like players:** `/msg king_2 ...`, `/tell Aldric ...` and `/w` reach a King by config id or by
+  his own name, from anywhere. A real player with that name always wins. `@Aldric` works in chat as well as `@king_2`.
+- **Chunk loading:** every King keeps his area loaded, always, and is woken at his last seen spot after a restart.
+  Citizens no longer each load chunks; only those that wander out of range of the claim and the King do (at most
+  `strayLoaders`, default 8, per kingdom), so a scout or a lost citizen keeps moving and can walk home.
+- **Slow models:** the default request timeout is now 180 seconds instead of 90, so local models and CLI providers
+  stop timing out on full reviews. An explicit `requestTimeoutSeconds` in `server/providers.json` still wins.
+
 # Artificial Sovereignty 0.1.0.2 — changes since 0.1.0.0
 
 - **Plans and lessons:** Kings keep a multi-step `plan` across reviews and set up what the next step needs. They write

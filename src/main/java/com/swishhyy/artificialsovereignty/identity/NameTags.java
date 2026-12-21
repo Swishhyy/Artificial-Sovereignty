@@ -14,24 +14,34 @@ public final class NameTags {
 
     private NameTags() {}
 
-    /** "King Aldric of Ashen Vale"; "King Aldric" when the realm shares his name; "Fallen King Aldric" with no realm. */
+    /** "King Aldric of Ashen Vale"; "King Aldric" when the realm shares his name or has none yet. */
     public static String king(String kingId, KingdomIdentity identity, int generation, String personalName) {
         return king(RealmNames.of(identity, null), personalName);
     }
 
     public static String king(String realm, String personalName) {
-        if (realm == null) return FALLEN + KING + personalName;
+        if (realm == null) return KING + personalName;
         return KING + personalName + (realm.equalsIgnoreCase(personalName) ? "" : " of " + realm);
     }
 
-    /** "Aldric of Ashen Vale", or "Exiled Aldric" with no realm; a default name comes from the UUID. */
+    /** "Aldric of Ashen Vale", or plain "Aldric" before the realm is named; a default name comes from the UUID. */
     public static String citizen(String kingId, KingdomIdentity identity, String title, String uuid, String givenName) {
         return citizen(RealmNames.of(identity, null), uuid, givenName);
     }
 
     public static String citizen(String realm, String uuid, String givenName) {
         String name = PersonalNames.of(uuid, givenName);
-        return realm == null ? EXILED + name : name + " of " + realm;
+        return realm == null ? name : name + " of " + realm;
+    }
+
+    /** A King whose kingdom collapsed: "Fallen King Aldric". */
+    public static String fallenKing(String personalName) {
+        return FALLEN + KING + personalName;
+    }
+
+    /** A citizen whose kingdom collapsed: "Exiled Aldric". */
+    public static String exiled(String uuid, String givenName) {
+        return EXILED + PersonalNames.of(uuid, givenName);
     }
 
     /** True for a tag {@link #king} made, after the {@link #MARK}. */

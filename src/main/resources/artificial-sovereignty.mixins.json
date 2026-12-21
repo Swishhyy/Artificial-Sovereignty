@@ -8,7 +8,8 @@
     "FurnaceRecipesUsedAccessor",
     "CitizenBlockChangeMixin",
     "CitizenBlockScanMixin",
-    "CitizenWorkBudgetMixin"
+    "CitizenWorkBudgetMixin",
+    "KingMessageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,6 +15,8 @@ import java.util.Map;
 public final class KingdomState {
     public String kingUuid;
     public String kingDimension = "minecraft:overworld";
+    /** Where the King was last seen loaded; his chunks are kept loaded there so he wakes after a restart. */
+    public com.swishhyy.artificialsovereignty.world.loading.LastSeen kingSeen;
     public Map<String, Barter> offers = new HashMap<>();
     public String objective = "";
     public String memory = "";

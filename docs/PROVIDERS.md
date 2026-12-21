@@ -37,7 +37,7 @@ Secret environment bindings and authenticated endpoint/provider changes are file
   "maxRetries": 2,
   "baseBackoffMillis": 1000,
   "maxBackoffMillis": 30000,
-  "requestTimeoutSeconds": 90,
+  "requestTimeoutSeconds": 180,
   "unhealthyAfterFailures": 3,
   "fallbackCooldownSeconds": 300,
   "kings": {

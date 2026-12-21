@@ -12,6 +12,8 @@ public final class CitizenState {
     public String title = "Citizen";
     public String bed;
     public String bedDimension;
+    /** Set while the citizen is out of range of its claim and King; its own chunks stay loaded there. */
+    public com.swishhyy.artificialsovereignty.world.loading.LastSeen straySeen;
     public int hungerDays;
     public long lastUpkeepDay = -1;
     public boolean completed;

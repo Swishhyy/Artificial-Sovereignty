@@ -64,14 +64,15 @@ Upkeep is paid from the citizen's own inventory, then from the King's if the cit
 
 ## Chunk loading (`server/loading.json`)
 
-Minecraft only simulates chunks near a player, so without help a kingdom freezes whenever nobody is near it. The mod keeps kingdoms alive with short chunk tickets, refreshed every 5 seconds, that expire by themselves once a kingdom falls, a citizen dies or the setting is turned off. They are not saved with the world.
+Minecraft only simulates chunks near a player, so without help a kingdom freezes whenever nobody is near it. The mod keeps kingdoms alive with short chunk tickets, refreshed every 5 seconds, that expire by themselves once a kingdom falls, a citizen dies or the setting is turned off. The tickets are not saved with the world; the spots they cover are.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `claimChunks` | `2` | Chunks around each founded claim's centre kept fully simulated (2 = a 5×5-chunk area, 80 blocks across). `0` turns it off. Max 8. |
-| `bodyChunks` | `1` | Chunks around each loaded King and citizen kept simulated, like a small player view, so scouts can walk beyond the claim. `0` turns it off. Max 4. |
+| `bodyChunks` | `1` | Chunks kept simulated around each King, and around citizens that wander out of range, like a small player view. `0` turns both off. Max 4. |
+| `strayLoaders` | `8` | Most citizens per kingdom that keep their own chunks loaded while they are out of range of both the claim and the King (scouts, miners, a citizen who wandered off). Citizens in range need no ticket of their own. `0` turns it off. Max 64. |
 
-Each simulated chunk costs server time like a chunk near a player. For many citizens on a small server, lower `bodyChunks` to `0` and rely on the claim area. A citizen that was outside every kept area when the server stopped stays frozen (alive) until a player or a ticket reaches it.
+Every King keeps his chunks loaded, always. His last seen spot is saved, so after a restart his area loads again and he wakes up even with nobody near. A citizen out of range remembers where it was, too, so it wakes after a restart and can walk home. Each simulated chunk costs server time like a chunk near a player; lower `strayLoaders` on a busy server.
 
 ## Memory (`server/memory.json`)
 
