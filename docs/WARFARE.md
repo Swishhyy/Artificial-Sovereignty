@@ -16,10 +16,15 @@ Targets are only chosen from loaded entities the citizen can see (line of sight)
 
 ## Self-defence
 
+Every hostile mob treats citizens and Kings the way it treats players: zombies, skeletons, creepers, spiders (at
+night, as with players), illagers, slimes and the rest target them. Mobs that are neutral to players (endermen,
+zombified piglins, piglins) stay neutral.
+
 Every member fights back at a mob that hurt it in the last 5 seconds, ahead of its job, and returns to the job when the
-mob dies or gets more than 16 blocks away. The King's `defend` field (`{"defend":["zombie","spider"]}`, `[]` clears)
-makes members attack those mob types on sight within 8 blocks. Players are never included: they follow the King's
-relationships and the server's hostility settings. The first time a mob type hurts a member, the King's journal says so.
+mob dies or gets more than 16 blocks away. Members also attack any hostile mob they see within 8 blocks, except
+creepers, which explode when struck. The King's `defend` field (`{"defend":["wolf"]}`, `[]` clears) adds other mob
+types to attack on sight. Players are never included: they follow the King's relationships and the server's hostility
+settings.
 
 ## Primitives
 

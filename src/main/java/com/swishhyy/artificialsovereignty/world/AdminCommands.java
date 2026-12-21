@@ -88,8 +88,16 @@ final class AdminCommands {
             source.sendFailure(Component.literal("No enabled King " + kingId));
             return 0;
         }
-        game.request(source.getServer(), kingId, "DECREE: " + order.strip(), source.getPlayer());
-        source.sendSuccess(() -> Component.literal("Decree sent to King " + kingId + "."), true);
+        String text;
+        try {
+            text = com.swishhyy.artificialsovereignty.config.DecreeFiles.resolve(game.configDirectory(), order);
+        } catch (IOException | IllegalArgumentException unreadable) {
+            source.sendFailure(Component.literal(safe(unreadable.getMessage(), 300)));
+            return 0;
+        }
+        game.request(source.getServer(), kingId, "DECREE: " + text, source.getPlayer());
+        int length = text.length();
+        source.sendSuccess(() -> Component.literal("Decree sent to King " + kingId + " (" + length + " characters)."), true);
         return 1;
     }
 

@@ -1,3 +1,14 @@
+# Artificial Sovereignty 0.1.0.6 — changes since 0.1.0.5
+
+- **Long decrees from files:** Minecraft's chat box stops at 256 characters, which cut decrees off mid-sentence. Write
+  a long order in `config/artificial-sovereignty/decrees/NAME.txt` (up to 2000 characters) and send
+  `/sovereignty decree king_2 file:NAME`. Decrees reach the King up to that length (other triggers stay at 500).
+
+- **Every hostile mob is a threat, and is fought:** creepers, spiders (at night), skeletons, slimes and every other
+  hostile mob now target citizens and Kings like players, not just zombies, skeletons and illagers. Members attack any
+  hostile mob they see within 8 blocks without being told (creepers excepted: melee sets them off), and the King is
+  told hostile mobs hunt its people. `defend` now only adds extra types such as wolves.
+
 # Artificial Sovereignty 0.1.0.5 — changes since 0.1.0.4
 
 - **One bad field no longer wastes a decision:** when a decision fails validation and dropping a single top-level
