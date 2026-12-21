@@ -1,3 +1,13 @@
+# Artificial Sovereignty 0.1.0.3 — changes since 0.1.0.2
+
+- **Name tags:** a realm that has not chosen a name yet shows "King Aldric" and "Aldric". "Fallen King" and "Exiled" now
+  appear only after a kingdom collapses.
+- **Homes:** Kings are told to pick a home that suits the land (a lit cave, a hill dug-out, a walled keep, a tower), and a
+  new `dwelling` knowledge entry lists the facts: light stops spawns, 2-high walls stop zombies, spiders climb, creepers
+  break most blocks.
+- **Slow models:** the default request timeout is now 180 seconds instead of 90, so local models and CLI providers
+  stop timing out on full reviews. An explicit `requestTimeoutSeconds` in `server/providers.json` still wins.
+
 # Artificial Sovereignty 0.1.0.2 — changes since 0.1.0.0
 
 - **Plans and lessons:** Kings keep a multi-step `plan` across reviews and set up what the next step needs. They write

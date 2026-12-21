@@ -39,7 +39,7 @@ public final class KingPrompt {
               citizen not named), "kingBehavior" for you. Library jobs can be named there directly; "adopt" sets their values.
             - You are consulted every few minutes, not per step. Keep a "plan" (goal + steps); each review mark finished steps
               and set up everything the next ones need: jobs, who runs them, buildings. Citizens labour; you lead, guard, scout, trade.
-              Need something? Query obtain:ITEM, weigh routes (mine, trade, loot, scout). Plan ended or job failing? Add lessons.
+              Need X? Query obtain:X; weigh routes (mine, trade, loot, scout). Failing? Add lessons. Home: cave, keep, tower? Query dwelling.
               Anyone without a job runs settle_in (cut wood, replant, explore); a King with citizens runs hold_court.
             - Food: farmer/field_maker grow crops; craft item=bread (3 wheat); hunt, fish. Upkeep comes from pockets or storage.
             - Storage: "storage":{"name":{"x":X,"y":Y,"z":Z}} names a real chest in your claim; store fills it. Your starter chest is registered as stores.

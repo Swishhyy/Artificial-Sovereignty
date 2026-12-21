@@ -10,11 +10,13 @@ public final class TagText {
     private TagText() {}
 
     public static Component king(String kingId, com.swishhyy.artificialsovereignty.world.KingdomState state, int generation, String personalName) {
-        return of(kingId, state.identity, NameTags.king(realm(kingId, state), personalName));
+        String tag = state.collapsed ? NameTags.fallenKing(personalName) : NameTags.king(realm(kingId, state), personalName);
+        return of(kingId, state.identity, tag);
     }
 
     public static Component citizen(String kingId, com.swishhyy.artificialsovereignty.world.KingdomState state, String title, String uuid, String givenName) {
-        return of(kingId, state.identity, NameTags.citizen(realm(kingId, state), uuid, givenName));
+        String tag = state.collapsed ? NameTags.exiled(uuid, givenName) : NameTags.citizen(realm(kingId, state), uuid, givenName);
+        return of(kingId, state.identity, tag);
     }
 
     /** The kingdom's chosen name (or its government's), or null when it has none yet. */

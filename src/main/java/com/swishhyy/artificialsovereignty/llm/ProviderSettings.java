@@ -84,7 +84,7 @@ public record ProviderSettings(Integer maxRetries, Integer baseBackoffMillis, In
         if (maxRetries == null) maxRetries = 2;
         if (baseBackoffMillis == null) baseBackoffMillis = 1000;
         if (maxBackoffMillis == null) maxBackoffMillis = 30_000;
-        if (requestTimeoutSeconds == null) requestTimeoutSeconds = 90;
+        if (requestTimeoutSeconds == null) requestTimeoutSeconds = 180;
         if (unhealthyAfterFailures == null) unhealthyAfterFailures = 3;
         if (fallbackCooldownSeconds == null) fallbackCooldownSeconds = 300;
         kings = kings == null ? Map.of() : Map.copyOf(kings);

@@ -122,7 +122,8 @@ class IdentityAppearanceTest {
     }
 
     @Test void nameTagsUseIdentityNameAndReadPlainly() {
-        assertEquals("Fallen King Edmund", NameTags.king("king_a", null, 2, "Edmund"), "no realm: never the config id");
+        assertEquals("King Edmund", NameTags.king("king_a", null, 2, "Edmund"), "unnamed realm: never the config id");
+        assertEquals("Fallen King Edmund", NameTags.fallenKing("Edmund"), "collapsed realm");
         assertEquals("Iron Pact", com.swishhyy.artificialsovereignty.identity.RealmNames.of(null, "Iron Pact"), "the government's name counts as the realm's");
         assertEquals(com.swishhyy.artificialsovereignty.identity.RealmNames.UNNAMED, com.swishhyy.artificialsovereignty.identity.RealmNames.orUnnamed(null, ""));
         KingdomIdentity identity = parse(VALID);
