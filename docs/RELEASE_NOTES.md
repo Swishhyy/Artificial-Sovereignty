@@ -10,6 +10,7 @@
 - **Decrees stay in force:** the King sees the order at every review until you send another or `decree <king> clear`.
 - **Getting past obstacles on unclaimed land:** blocked travellers may dig natural ground, leaves included, and bridge or
   pillar there. Never other claims or protected areas; `wildernessPaths: false` in `rules/world-access.json` turns it off.
+- Lighting a Nether portal no longer sometimes carries the lighter through it.
 - Kings are told when hunting is switched off, plans with more than 8 steps keep the first 8, a wrong field name falls back to
   the only field, and the same failure at different coordinates is journaled once.
 
