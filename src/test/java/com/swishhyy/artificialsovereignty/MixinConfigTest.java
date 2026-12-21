@@ -26,6 +26,20 @@ class MixinConfigTest {
         check(Path.of("src/client/resources/artificial-sovereignty.client.mixins.json"), Path.of("src/client/java"));
     }
 
+    @Test void xaeroMixinConfigListsExactlyTheClassesInItsPackage() throws IOException {
+        check(Path.of("src/client/resources/artificial-sovereignty.xaero.mixins.json"), Path.of("src/client/java"));
+    }
+
+    @Test void noMixinPackageHoldsAnotherConfigsPackage() throws IOException {
+        List<String> packages = new ArrayList<>();
+        for (Path config : List.of(Path.of("src/main/resources/artificial-sovereignty.mixins.json"),
+                Path.of("src/client/resources/artificial-sovereignty.client.mixins.json"),
+                Path.of("src/client/resources/artificial-sovereignty.xaero.mixins.json")))
+            packages.add(JsonParser.parseString(Files.readString(config)).getAsJsonObject().get("package").getAsString());
+        for (String outer : packages) for (String inner : packages)
+            assertTrue(outer.equals(inner) || !inner.startsWith(outer + "."), inner + " sits inside mixin package " + outer);
+    }
+
     private static void check(Path config, Path sources) throws IOException {
         JsonObject json = JsonParser.parseString(Files.readString(config)).getAsJsonObject();
         String mixinPackage = json.get("package").getAsString();
