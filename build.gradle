@@ -19,6 +19,16 @@ repositories {
 		}
 		filter { includeGroup "com.terraformersmc" }
 	}
+	// Xaero's maps are only on Modrinth's Maven; compile-only, for the optional claim overlay.
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter { includeGroup "maven.modrinth" }
+	}
 }
 
 loom {
@@ -59,6 +69,9 @@ dependencies {
 
 	// Optional: only the client's Mod Menu entrypoint compiles against it; the mod runs without Mod Menu.
 	clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
+	// Optional: claim borders on Xaero's World Map and Minimap; only loaded when those mods are installed.
+	clientCompileOnly("maven.modrinth:xaeros-world-map:${project.xaero_worldmap_version}") { transitive = false }
+	clientCompileOnly("maven.modrinth:xaeros-minimap:${project.xaero_minimap_version}") { transitive = false }
 
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"

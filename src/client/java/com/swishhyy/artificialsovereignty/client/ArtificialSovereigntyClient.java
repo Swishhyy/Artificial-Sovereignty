@@ -43,6 +43,12 @@ public class ArtificialSovereigntyClient implements ClientModInitializer {
                 context.client().setScreenAndShow(new SovereigntyScreen());
         });
         ClientPlayNetworking.registerGlobalReceiver(AppearancePayload.TYPE, (payload, context) -> AppearanceBook.accept(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.swishhyy.artificialsovereignty.network.ClaimMapPayload.TYPE,
+            (payload, context) -> com.swishhyy.artificialsovereignty.client.map.ClaimMap.accept(payload.json()));
+        ClientPlayNetworking.registerGlobalReceiver(com.swishhyy.artificialsovereignty.network.KingMapPayload.TYPE,
+            (payload, context) -> com.swishhyy.artificialsovereignty.client.map.ClaimMap.acceptKings(payload.json()));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+            (handler, client) -> com.swishhyy.artificialsovereignty.client.map.ClaimMap.clear());
         ClientPlayNetworking.registerGlobalReceiver(com.swishhyy.artificialsovereignty.network.KingdomViewPayload.TYPE, (payload, context) -> {
             com.swishhyy.artificialsovereignty.players.PlayerView view;
             try {

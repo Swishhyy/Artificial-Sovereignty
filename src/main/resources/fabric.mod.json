@@ -19,7 +19,8 @@
   },
   "mixins": [
     "artificial-sovereignty.mixins.json",
-    {"config": "artificial-sovereignty.client.mixins.json", "environment": "client"}
+    {"config": "artificial-sovereignty.client.mixins.json", "environment": "client"},
+    {"config": "artificial-sovereignty.xaero.mixins.json", "environment": "client"}
   ],
   "depends": {
     "fabricloader": ">=0.20.1",

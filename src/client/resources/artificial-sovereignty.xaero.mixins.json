@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "package": "com.swishhyy.artificialsovereignty.client.xaero.mixin",
+  "plugin": "com.swishhyy.artificialsovereignty.client.xaero.XaeroMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "WorldMapClaimsMixin",
+    "MinimapClaimsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

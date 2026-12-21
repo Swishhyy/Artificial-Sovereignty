@@ -308,6 +308,10 @@ public final class SovereigntyGame {
             com.swishhyy.artificialsovereignty.network.AppearancePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.AppearanceDetailPayload.TYPE,
             com.swishhyy.artificialsovereignty.network.AppearanceDetailPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.ClaimMapPayload.TYPE,
+            com.swishhyy.artificialsovereignty.network.ClaimMapPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.swishhyy.artificialsovereignty.network.KingMapPayload.TYPE,
+            com.swishhyy.artificialsovereignty.network.KingMapPayload.CODEC);
         net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents.START_TRACKING.register(game.appearance::startTracking);
         PayloadTypeRegistry.serverboundPlay().register(AdminRequest.TYPE, AdminRequest.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(AdminRequest.TYPE,
@@ -343,7 +347,10 @@ public final class SovereigntyGame {
             ConfigurationLayers.leaveWorld();
         });
         ServerPlayConnectionEvents.JOIN.register((listener, sender, server) ->
-            server.execute(() -> { if (game.config.world().automaticSpawn()) game.ensureKingsNearPlayer(listener.player); }));
+            server.execute(() -> {
+                if (game.config.world().automaticSpawn()) game.ensureKingsNearPlayer(listener.player);
+                game.sendClaimMap(listener.player);
+            }));
         ServerPlayConnectionEvents.DISCONNECT.register((listener, server) -> {
             String suffix = ":" + listener.player.getUUID();
             game.visits.keySet().removeIf(key -> key.endsWith(suffix));
@@ -684,7 +691,10 @@ public final class SovereigntyGame {
             performance.updateThrottle(server.getTickTimesNanos());
             tickKingdoms(server);
         }
-        if (server.getTickCount() % com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.REFRESH_TICKS == 0) keepKingdomsLoaded(server);
+        if (server.getTickCount() % com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.REFRESH_TICKS == 0) {
+            keepKingdomsLoaded(server);
+            refreshClaimMap(server);
+        }
         int updates = tickWorkers(server);
         appearance.tick(server);
         performance.recordModTick(System.nanoTime() - started, updates);
@@ -738,6 +748,53 @@ public final class SovereigntyGame {
     private static void keepAt(MinecraftServer server, com.swishhyy.artificialsovereignty.world.loading.LastSeen spot, int radius) {
         if (spot != null)
             com.swishhyy.artificialsovereignty.world.loading.KingdomChunks.keep(com.swishhyy.artificialsovereignty.world.construction.Sites.level(server, spot.dimension), spot.x, spot.z, radius);
+    }
+
+    /** Claim circles last sent to players, for map mods; resent only when a claim changes. */
+    private String claimMapJson = "[]";
+
+    private void refreshClaimMap(MinecraftServer server) {
+        var claims = new java.util.ArrayList<com.swishhyy.artificialsovereignty.map.ClaimShape>();
+        for (var settings : config.kings()) {
+            KingdomState state = kingdoms.get(settings.id());
+            if (!settings.enabled() || state == null || state.collapsed || !state.claimEstablished) continue;
+            String name = com.swishhyy.artificialsovereignty.identity.RealmNames.of(state.identity, state.government.name);
+            claims.add(new com.swishhyy.artificialsovereignty.map.ClaimShape(settings.id(), name == null ? settings.id() : name,
+                com.swishhyy.artificialsovereignty.world.identity.TagText.primary(settings.id(), state.identity), state.kingDimension,
+                state.centerX, state.centerZ, Math.min(state.government.radius, config.world().maxClaimRadius())));
+        }
+        String json = com.swishhyy.artificialsovereignty.map.ClaimShape.encode(claims);
+        if (!json.equals(claimMapJson) && json.length() <= com.swishhyy.artificialsovereignty.network.ClaimMapPayload.MAX_CHARS) {
+            claimMapJson = json;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) sendClaimMap(player);
+        }
+        sendKingMap(server);
+    }
+
+    /** King positions reveal Kings anywhere in the world, so only operators get them. */
+    private void sendKingMap(MinecraftServer server) {
+        var kings = new java.util.ArrayList<com.swishhyy.artificialsovereignty.map.KingMarker>();
+        for (var settings : config.kings()) {
+            KingdomState state = kingdoms.get(settings.id());
+            if (!settings.enabled() || state == null || state.collapsed || state.kingSeen == null) continue;
+            Citizen king = kingEntity(server, state);
+            String name = com.swishhyy.artificialsovereignty.identity.NameTags.king(
+                com.swishhyy.artificialsovereignty.identity.RealmNames.of(state.identity, state.government.name), com.swishhyy.artificialsovereignty.world.identity.KingNames.of(state));
+            kings.add(new com.swishhyy.artificialsovereignty.map.KingMarker(settings.id(), name,
+                com.swishhyy.artificialsovereignty.world.identity.TagText.primary(settings.id(), state.identity), state.kingSeen.dimension,
+                state.kingSeen.x, king == null ? com.swishhyy.artificialsovereignty.map.KingMarker.UNKNOWN_Y : king.getBlockY(), state.kingSeen.z));
+        }
+        var payload = new com.swishhyy.artificialsovereignty.network.KingMapPayload(com.swishhyy.artificialsovereignty.map.KingMarker.encode(kings));
+        if (payload.json().length() > com.swishhyy.artificialsovereignty.network.ClaimMapPayload.MAX_CHARS) return;
+        for (ServerPlayer player : server.getPlayerList().getPlayers())
+            if (player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)
+                && ServerPlayNetworking.canSend(player, com.swishhyy.artificialsovereignty.network.KingMapPayload.TYPE))
+                ServerPlayNetworking.send(player, payload);
+    }
+
+    private void sendClaimMap(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, com.swishhyy.artificialsovereignty.network.ClaimMapPayload.TYPE))
+            ServerPlayNetworking.send(player, new com.swishhyy.artificialsovereignty.network.ClaimMapPayload(claimMapJson));
     }
 
     private void tickKingdoms(MinecraftServer server) {
