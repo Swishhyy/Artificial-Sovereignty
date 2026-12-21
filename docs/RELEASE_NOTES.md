@@ -1,3 +1,22 @@
+# Artificial Sovereignty 0.1.1.0 — changes since 0.1.0.9
+
+- **Citizens and Kings resume work at dawn:** all 11 starter library jobs with a `night` state (`settle_in`, `hold_court`,
+  `farmer`, `field_maker`, `fisher`, `get_home`, `herder`, `hunter`, `rancher`, `shepherd`, `woodcutter`) now return to
+  their work state on `onSuccess` and `onFailure` instead of looping on `night` forever, and `sleep` refuses clear daytime
+  unless already sleeping. Existing installs should clear `config/artificial-sovereignty/library/jobs/` so the fixed
+  library files copy fresh.
+- **Self-defence works for every member:** fixed a modulo phase-lock in `SelfDefense` (`tickCount % 10`) that kept ~90% of
+  Kings and citizens from scanning for or fighting hostile mobs on their 20/60/200-tick schedule.
+- **Realm vitals and chunk loading:** `realm vitals` is now `ESSENTIAL` in the observation budget, counts food in loaded
+  non-treasury storage chests, factors hungry members (`hungerDays > 0`) into the food score, and recognizes offhand
+  items plus bows, crossbows, maces and tridents as weapons. Spawned and newly promoted Kings now receive chunk tickets
+  and updated `kingSeen` coordinates immediately.
+- **Server tick and cleanup optimizations:** cached enabled King IDs for O(1) per-tick `isControlled` checks, reused
+  worker scheduling scratch state with an empty fast-path, stopped unconditional per-tick `dirty.mark()` on unchanged
+  citizens, and cleared static `SelfDefense`/`CitizenMotion` maps on server stop.
+- **Repo and decree hygiene:** untracked committed `logs/*.log.gz` files, added `logs/` and `*.log.gz` to `.gitignore`,
+  scrubbed local workstation paths from dev wave reports, and changed missing decree errors to report a relative path.
+
 # Artificial Sovereignty 0.1.0.9 — changes since 0.1.0.8
 
 - **Realm vitals:** every King review now opens with a 0-100 scorecard for food, health, armour, weapons, shelter
