@@ -1705,7 +1705,8 @@ public final class SovereigntyGame {
             + "; nearby blocks: " + safe(WorldActions.scan(king), 1600) + "; correspondence: " + sentInbox
             + ObservationSections.render(new ObservationContext(server, config, settings, state, king, kingdoms()),
                 providers.settings().maxObservationSectionCharacters())
-            + "; trigger: " + safe(reason, 500);
+            // Decrees come from administrators and may be long (decree files); other triggers stay short.
+            + "; trigger: " + safe(reason, reason.startsWith("DECREE: ") ? com.swishhyy.artificialsovereignty.config.DecreeFiles.MAX_CHARS + 8 : 500);
         send(server, settings, state, prompt, observation, replyTo, sentInbox, false);
         return true;
     }

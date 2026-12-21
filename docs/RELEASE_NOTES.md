@@ -1,3 +1,9 @@
+# Artificial Sovereignty 0.1.0.6 — changes since 0.1.0.5
+
+- **Long decrees from files:** Minecraft's chat box stops at 256 characters, which cut decrees off mid-sentence. Write
+  a long order in `config/artificial-sovereignty/decrees/NAME.txt` (up to 2000 characters) and send
+  `/sovereignty decree king_2 file:NAME`. Decrees reach the King up to that length (other triggers stay at 500).
+
 # Artificial Sovereignty 0.1.0.5 — changes since 0.1.0.4
 
 - **One bad field no longer wastes a decision:** when a decision fails validation and dropping a single top-level
