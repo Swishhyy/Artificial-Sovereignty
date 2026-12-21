@@ -1,3 +1,16 @@
+# Artificial Sovereignty 0.1.0.8 — changes since 0.1.0.7
+
+- **Kingdoms on Xaero's maps:** with Xaero's World Map or Minimap installed (optional, client side), every kingdom's
+  claim is shaded in its colour with a border line and its name on hover, and operators see each King as a temporary
+  waypoint anywhere in the world. See the player guide for the limits.
+
+# Artificial Sovereignty 0.1.0.7 — changes since 0.1.0.6
+
+- **A King who spawns and is left behind no longer freezes:** Kings are kept loaded wherever they are, but the spot was
+  only recorded while the King was loaded. A King whose chunk unloaded before that (a player walked away right after
+  he spawned) was never reloaded, so he could not found his realm, survey sites or act. The spot is now recorded at
+  spawn, and older saves fall back to where he spawned or to his claim.
+
 # Artificial Sovereignty 0.1.0.6 — changes since 0.1.0.5
 
 - **Long decrees from files:** Minecraft's chat box stops at 256 characters, which cut decrees off mid-sentence. Write

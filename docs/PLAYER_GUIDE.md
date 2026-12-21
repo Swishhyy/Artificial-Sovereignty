@@ -25,6 +25,18 @@ Any player can use it; it needs no operator permission.
   sanctions against you), proclamations and your own conversation with the kingdom. Only your own
   records are sent. At most one request per second.
 
+## Kingdoms on Xaero's maps
+
+With [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) or [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap)
+installed on your client (optional; XaeroPlus works too), every standing kingdom's claim is shaded on both maps in its
+colour, with a stronger line along its border. Hover a claimed chunk to see the realm's name. Server operators also see
+each King as a temporary waypoint (♔ and his name) wherever he is; these are never saved to your waypoint list.
+
+- Citizens and Kings near you already show on Xaero's own entity radar.
+- The shading follows the claim's square around its centre, chunk by chunk, so the line can be up to 8 blocks off the
+  exact edge. Outposts and land ceded or annexed by treaty are not shown.
+- Without Xaero's maps nothing changes; the server needs nothing extra.
+
 ## Talking to citizens and the King
 
 - **Sneak-right-click a citizen** (or the King) to see what it carries, wears and holds. The window shows

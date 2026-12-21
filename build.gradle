@@ -46,6 +46,8 @@ loom {
                 // -PsovereigntyClientSmoke=<dir> picks the disposable client run directory (default client-smoke-run).
                 runDir(project.findProperty("sovereigntyClientSmoke") ?: "client-smoke-run")
                 programArgs("--username", "SmokeTester")
+                // -PsovereigntyQuickPlay=<save name> joins that world from the run directory's saves at once (manual checks).
+                if (project.hasProperty("sovereigntyQuickPlay")) programArgs("--quickPlaySingleplayer", project.findProperty("sovereigntyQuickPlay"))
             }
         }
     }

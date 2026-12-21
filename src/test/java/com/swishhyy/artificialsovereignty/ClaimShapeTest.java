@@ -1,6 +1,7 @@
 package com.swishhyy.artificialsovereignty;
 
 import com.swishhyy.artificialsovereignty.map.ClaimShape;
+import com.swishhyy.artificialsovereignty.map.KingMarker;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -27,5 +28,11 @@ class ClaimShapeTest {
         assertEquals(List.of(CLAIM), ClaimShape.decode(ClaimShape.encode(List.of(CLAIM))));
         assertEquals(List.of(), ClaimShape.decode("not json"));
         assertEquals(List.of(), ClaimShape.decode("[{\"name\":\"no id\"}]"));
+    }
+
+    @Test void kingMarkersSurviveTheTripAndBadPacketsMeanNone() {
+        KingMarker king = new KingMarker("king_2", "King Aldric of Hearthstead", 0xC03030, "minecraft:overworld", 10, KingMarker.UNKNOWN_Y, -5);
+        assertEquals(List.of(king), KingMarker.decode(KingMarker.encode(List.of(king))));
+        assertEquals(List.of(), KingMarker.decode("{"));
     }
 }
